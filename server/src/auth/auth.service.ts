@@ -11,6 +11,8 @@ import { EmalOtp } from './entities/email-otp.entity';
 import { RegisterDto } from './dto/register.dto';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
+import { MailService } from 'src/common/mail/mail.service';
+import { generateOtp } from 'src/common/utils/generate-otp';
 
 @Injectable()
 export class AuthService {
@@ -20,9 +22,11 @@ export class AuthService {
 
     @InjectRepository(EmalOtp)
     private readonly emailOtpRepository: Repository<EmalOtp>,
+
+    private readonly mailService: MailService,
   ) {}
 
-  async register(registerDto: RegisterDto): Promise<User> {
+  async register(registerDto: RegisterDto) {
     const { phone, email, fullName } = registerDto;
 
     if (!phone || !email || !fullName) {
@@ -38,7 +42,31 @@ export class AuthService {
     }
 
     const user = this.userRepository.create({ phone, email, fullName });
-    return this.userRepository.save(user);
+
+    await this.userRepository.save(user);
+
+    // Generate OTP
+    const otp = generateOtp();
+
+    // OTP expires in 2.5 minutes
+    const expiresAt = new Date(Date.now() + 2.5 * 60 * 1000);
+
+    // Save OTP
+    const emailOtp = this.emailOtpRepository.create({
+      email,
+      otp,
+      expiresAt,
+    });
+
+    await this.emailOtpRepository.save(emailOtp);
+
+    // Send Email
+    await this.mailService.sendOtp(email, otp);
+
+    return {
+      message: 'OTP sent successfully',
+      userId: user.id,
+    };
   }
 
   async login(loginDto: LoginDto) {
