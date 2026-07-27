@@ -192,7 +192,7 @@ export default function Hero() {
             variants={item}
             className="inline-flex items-center gap-2 rounded-full border border-border bg-pale-blue-grey px-3 py-1 text-xs font-medium text-navy"
           >
-            Built for shops &amp; small businesses in Nepal
+            Built for family &amp; small businesses in Nepal
           </motion.span>
 
           <motion.h1
@@ -209,7 +209,7 @@ export default function Hero() {
             className="mt-5 text-lg leading-relaxed text-charcoal/80"
           >
             Track sales, expenses, and customer credit the way you already do in
-            your ledger book — except it adds itself up, never gets lost, and
+            your ledger book except it adds itself up, never gets lost, and
             tells you who owes what before you have to ask.
           </motion.p>
 
