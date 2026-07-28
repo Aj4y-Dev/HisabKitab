@@ -72,6 +72,19 @@ export class AuthService {
     );
   }
 
+  private async updateRefreshToken(
+    userId: string,
+    refreshToken: string,
+  ): Promise<void> {
+    const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
+
+    await this.userRepository.update(userId, {
+      hashedRefreshToken,
+    });
+  }
+
+  //other services
+
   async register(registerDto: RegisterDto) {
     const { phone, email, fullName } = registerDto;
 
@@ -140,11 +153,22 @@ export class AuthService {
       email: user.email,
     };
 
+    const accessToken = await this.generateAccessToken(user.id);
+
+    const refreshToken = await this.generateRefreshToken(user.id);
+
+    await this.updateRefreshToken(user.id, refreshToken);
+
     return {
-      id: user.id,
-      fullName: user.fullName,
-      email: user.email,
-      phone: user.phone,
+      accessToken,
+      refreshToken,
+
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+      },
     };
   }
 
@@ -253,7 +277,15 @@ export class AuthService {
 
     await this.userRepository.save(user);
 
+    const accessToken = await this.generateAccessToken(user.id);
+
+    const refreshToken = await this.generateRefreshToken(user.id);
+
+    await this.updateRefreshToken(user.id, refreshToken);
+
     return {
+      accessToken,
+      refreshToken,
       message: 'Password set successfully',
     };
   }
