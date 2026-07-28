@@ -4,6 +4,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ChoosePlanDto } from './dto/choose-plan.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -27,5 +28,10 @@ export class AuthController {
   @Post('choose-plan')
   choosePlan(@Body() choosePlanDto: ChoosePlanDto) {
     return this.authService.chooseplan(choosePlanDto);
+  }
+
+  @Post('set-password')
+  setPassword(@Body() setPasswordDto: SetPasswordDto) {
+    return this.authService.setPassword(setPasswordDto);
   }
 }

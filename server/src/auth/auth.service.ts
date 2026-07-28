@@ -16,6 +16,7 @@ import { generateOtp } from 'src/common/utils/generate-otp';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RegistrationStatus } from './enums';
 import { ChoosePlanDto } from './dto/choose-plan.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 
 @Injectable()
 export class AuthService {
@@ -92,7 +93,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return user;
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      phone: user.phone,
+    };
   }
 
   async verifyOtp(verifyOtpDto: VerifyOtpDto) {
@@ -168,6 +174,40 @@ export class AuthService {
 
     return {
       message: 'Plan selected successfully',
+    };
+  }
+
+  async setPassword(setPasswordDto: SetPasswordDto) {
+    const { userId, password } = setPasswordDto;
+
+    const user = await this.userRepository.findOne({
+      where: {
+        id: userId,
+      },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    if (user.registrationStatus !== RegistrationStatus.PENDING_PASSWORD) {
+      throw new BadRequestException(
+        'Please complete previous registration steps.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    user.passwordHash = passwordHash;
+
+    user.isActive = true;
+
+    user.registrationStatus = RegistrationStatus.COMPLETED;
+
+    await this.userRepository.save(user);
+
+    return {
+      message: 'Password set successfully',
     };
   }
 }
