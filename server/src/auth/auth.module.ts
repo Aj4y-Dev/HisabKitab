@@ -9,12 +9,24 @@ import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { MailModule } from 'src/common/mail/mail.module';
-
+import { ConfigModule, ConfigService, ConfigType } from '@nestjs/config';
+import jwtConfig from 'src/config/jwt.config';
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, EmalOtp]),
     PassportModule,
-    JwtModule.register({}),
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [jwtConfig.KEY],
+
+      useFactory: (config: ConfigType<typeof jwtConfig>) => ({
+        secret: config.accessSecret,
+        signOptions: {
+          expiresIn: config.accessExpiresIn,
+          algorithm: 'HS256',
+        },
+      }),
+    }),
     MailModule,
   ],
   controllers: [AuthController],

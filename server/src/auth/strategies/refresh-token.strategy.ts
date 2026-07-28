@@ -15,6 +15,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
       ]),
       ignoreExpiration: false,
       secretOrKey: configservice.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      passReqToCallback: true,
     });
   }
 
@@ -22,7 +23,6 @@ export class RefreshTokenStrategy extends PassportStrategy(
     return {
       userId: payload.userId,
       email: payload.email,
-      role: payload.role,
     };
   }
 }
