@@ -31,7 +31,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
     });
   }
 
-  validate(req: Request, payload: JwtPayload) {
+  async validate(req: Request, payload: any) {
     return {
       userId: payload.sub,
       refreshToken: req.cookies.refreshToken,

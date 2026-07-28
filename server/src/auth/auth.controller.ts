@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Res } from '@nestjs/common';
+import { Body, Controller, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -6,6 +6,8 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ChoosePlanDto } from './dto/choose-plan.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
 import type { Response } from 'express';
+import { RefreshTokenGuard } from './guards/refresh-token.guard';
+import type { AuthRequest } from './types/auth-request.type';
 
 @Controller('auth')
 export class AuthController {
@@ -47,7 +49,41 @@ export class AuthController {
   }
 
   @Post('set-password')
-  setPassword(@Body() setPasswordDto: SetPasswordDto) {
-    return this.authService.setPassword(setPasswordDto);
+  async setPassword(
+    @Body() setPasswordDto: SetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.setPassword(setPasswordDto);
+
+    res.cookie('refreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return {
+      accessToken: result.accessToken,
+      user: result.user,
+    };
+  }
+
+  @Post('refresh')
+  @UseGuards(RefreshTokenGuard)
+  async refresh(
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.refreshTokens(req.user);
+
+    res.cookie('refreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+
+    return {
+      accessToken: result.accessToken,
+    };
   }
 }
