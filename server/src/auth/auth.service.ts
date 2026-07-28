@@ -13,6 +13,8 @@ import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
 import { MailService } from 'src/common/mail/mail.service';
 import { generateOtp } from 'src/common/utils/generate-otp';
+import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { RegistrationStatus } from './enums';
 
 @Injectable()
 export class AuthService {
@@ -28,10 +30,6 @@ export class AuthService {
 
   async register(registerDto: RegisterDto) {
     const { phone, email, fullName } = registerDto;
-
-    if (!phone || !email || !fullName) {
-      throw new BadRequestException('All fields required');
-    }
 
     const existingUser = await this.userRepository.findOne({
       where: { email },
@@ -72,10 +70,6 @@ export class AuthService {
   async login(loginDto: LoginDto) {
     const { identifier, password } = loginDto;
 
-    if (!identifier || !password) {
-      throw new BadRequestException('All fields required');
-    }
-
     const user = await this.userRepository
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
@@ -98,5 +92,49 @@ export class AuthService {
     }
 
     return user;
+  }
+
+  async verifyOtp(verifyOtpDto: VerifyOtpDto) {
+    const { userId, otp } = verifyOtpDto;
+
+    const user = await this.userRepository.findOne({
+      where: {
+        id: userId,
+      },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    const emailOtp = await this.emailOtpRepository.findOne({
+      where: {
+        email: user.email,
+        otp,
+        used: false,
+      },
+    });
+
+    if (!emailOtp) {
+      throw new BadRequestException('Invalid Otp');
+    }
+
+    if (emailOtp.expiresAt < new Date()) {
+      throw new BadRequestException('OTP has expired');
+    }
+
+    emailOtp.used = true;
+
+    await this.emailOtpRepository.save(emailOtp);
+
+    user.isVerified = true;
+
+    user.registrationStatus = RegistrationStatus.PENDING_PLAN;
+
+    await this.userRepository.save(user);
+
+    return {
+      message: 'OTP verified successfully',
+    };
   }
 }

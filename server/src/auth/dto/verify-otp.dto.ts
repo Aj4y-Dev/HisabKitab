@@ -5,5 +5,5 @@ export class VerifyOtpDto {
   userId!: string;
 
   @Length(6, 6)
-  code!: string;
+  otp!: string;
 }
