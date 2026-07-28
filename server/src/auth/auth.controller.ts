@@ -3,23 +3,29 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { ChoosePlanDto } from './dto/choose-plan.dto';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authservice: AuthService) {}
+  constructor(private readonly authService: AuthService) {}
 
   @Post('register')
-  async register(@Body() registerDto: RegisterDto) {
-    return await this.authservice.register(registerDto);
+  register(@Body() registerDto: RegisterDto) {
+    return this.authService.register(registerDto);
   }
 
   @Post('login')
-  async login(@Body() loginDto: LoginDto) {
-    return await this.authservice.login(loginDto);
+  login(@Body() loginDto: LoginDto) {
+    return this.authService.login(loginDto);
   }
 
   @Post('verify-otp')
   async verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
-    return await this.authservice.verifyOtp(verifyOtpDto);
+    return this.authService.verifyOtp(verifyOtpDto);
+  }
+
+  @Post('choose-plan')
+  choosePlan(@Body() choosePlanDto: ChoosePlanDto) {
+    return this.authService.chooseplan(choosePlanDto);
   }
 }

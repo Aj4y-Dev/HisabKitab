@@ -15,6 +15,7 @@ import { MailService } from 'src/common/mail/mail.service';
 import { generateOtp } from 'src/common/utils/generate-otp';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RegistrationStatus } from './enums';
+import { ChoosePlanDto } from './dto/choose-plan.dto';
 
 @Injectable()
 export class AuthService {
@@ -135,6 +136,38 @@ export class AuthService {
 
     return {
       message: 'OTP verified successfully',
+    };
+  }
+
+  async chooseplan(choosePlanDto: ChoosePlanDto) {
+    const { userId, tenantType } = choosePlanDto;
+
+    const user = await this.userRepository.findOne({
+      where: {
+        id: userId,
+      },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    if (!user.isVerified) {
+      throw new BadRequestException('Verify your email first');
+    }
+
+    if (user.registrationStatus !== RegistrationStatus.PENDING_PLAN) {
+      throw new BadRequestException('User is not eligible to choose a plan.');
+    }
+
+    user.intendedTenantType = tenantType;
+
+    user.registrationStatus = RegistrationStatus.PENDING_PASSWORD;
+
+    await this.userRepository.save(user);
+
+    return {
+      message: 'Plan selected successfully',
     };
   }
 }
