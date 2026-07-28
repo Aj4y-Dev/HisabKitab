@@ -160,9 +160,9 @@ export class AuthService {
     await this.updateRefreshToken(user.id, refreshToken);
 
     return {
+      message: 'Login successfully',
       accessToken,
       refreshToken,
-
       user: {
         id: user.id,
         fullName: user.fullName,
@@ -284,9 +284,48 @@ export class AuthService {
     await this.updateRefreshToken(user.id, refreshToken);
 
     return {
+      message: 'Password set successfully',
       accessToken,
       refreshToken,
-      message: 'Password set successfully',
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+      },
+    };
+  }
+
+  async refreshTokens(user: { userId: string; refreshToken: string }) {
+    const existingUser = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.hashedRefreshToken')
+      .where('user.id = :id', { id: user.userId })
+      .getOne();
+
+    if (!existingUser) {
+      throw new UnauthorizedException('Need to Login first');
+    }
+
+    const matches = await bcrypt.compare(
+      user.refreshToken,
+      existingUser.hashedRefreshToken!,
+    );
+
+    if (!matches) {
+      throw new UnauthorizedException();
+    }
+
+    const accessToken = await this.generateAccessToken(existingUser.id);
+
+    const refreshToken = await this.generateRefreshToken(existingUser.id);
+
+    await this.updateRefreshToken(existingUser.id, refreshToken);
+
+    return {
+      message: 'refresh access token successfully',
+      accessToken,
+      refreshToken,
     };
   }
 }
