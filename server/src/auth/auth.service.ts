@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Inject,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -17,18 +18,59 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RegistrationStatus } from './enums';
 import { ChoosePlanDto } from './dto/choose-plan.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
+import type { ConfigType } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { JwtPayload } from './types/jwt-payload.type';
+import jwtConfiguration from 'src/config/jwt.config';
 
 @Injectable()
 export class AuthService {
   constructor(
+    @Inject(jwtConfiguration.KEY)
+    private readonly jwtConfig: ConfigType<typeof jwtConfiguration>,
+
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
 
     @InjectRepository(EmalOtp)
     private readonly emailOtpRepository: Repository<EmalOtp>,
 
+    private readonly jwtService: JwtService,
+
     private readonly mailService: MailService,
   ) {}
+
+  // Private Helper Methods
+
+  private async generateAccessToken(userId: string): Promise<string> {
+    return this.jwtService.signAsync(
+      {
+        sub: userId,
+        iss: 'hisabkitab-api',
+        aud: 'hisabkitab-client',
+      },
+      {
+        secret: this.jwtConfig.accessSecret,
+        expiresIn: this.jwtConfig.accessExpiresIn,
+        algorithm: 'HS256',
+      },
+    );
+  }
+
+  private async generateRefreshToken(userId: string): Promise<string> {
+    return this.jwtService.signAsync(
+      {
+        sub: userId,
+        iss: 'hisabkitab-api',
+        aud: 'hisabkitab-client',
+      },
+      {
+        secret: this.jwtConfig.refreshSecret,
+        expiresIn: this.jwtConfig.refreshExpiresIn,
+        algorithm: 'HS256',
+      },
+    );
+  }
 
   async register(registerDto: RegisterDto) {
     const { phone, email, fullName } = registerDto;
@@ -92,6 +134,11 @@ export class AuthService {
     if (!isMatch) {
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+    };
 
     return {
       id: user.id,

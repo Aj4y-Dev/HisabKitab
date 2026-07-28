@@ -20,7 +20,6 @@ export class AccessTokenStrategy extends PassportStrategy(
     return {
       userId: payload.userId,
       email: payload.email,
-      role: payload.role,
     };
   }
 }

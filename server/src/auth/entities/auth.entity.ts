@@ -49,6 +49,12 @@ export class User {
   @Column({ default: false })
   isActive!: boolean; // note: this should probably default TRUE, see note below
 
+  @Column({
+    nullable: true,
+    select: false,
+  })
+  hashedRefreshToken?: string;
+
   @Column({ nullable: true })
   lastLoginAt?: Date;
 
