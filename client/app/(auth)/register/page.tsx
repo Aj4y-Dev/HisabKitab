@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import {
   User,
@@ -49,6 +50,7 @@ function formatTime(totalSeconds: number) {
 }
 
 export default function RegisterPage() {
+  const router = useRouter();
   const { setAccessToken } = useAuth();
   const [step, setStep] = useState<Step>("register");
 
@@ -110,7 +112,9 @@ export default function RegisterPage() {
   function goBack() {
     const idx = STEP_ORDER.indexOf(step);
     if (idx <= 0) {
-      window.location.href = "/login";
+      // Return to wherever the user actually came from (e.g. homepage
+      // "Get Started" button), instead of forcing them to /login.
+      router.back();
       return;
     }
     setFormError(null);
@@ -323,9 +327,12 @@ export default function RegisterPage() {
           <button
             type="button"
             onClick={goBack}
-            className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-steel-blue)]"
+            className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted-text)] transition-all hover:bg-[var(--color-pale-blue-grey)] hover:text-[var(--color-steel-blue)] cursor-pointer"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
+            <ArrowLeft
+              className="h-4 w-4 transition-transform group-hover:-translate-x-0.5"
+              strokeWidth={2.25}
+            />
             Back
           </button>
         )}

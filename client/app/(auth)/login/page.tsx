@@ -81,9 +81,12 @@ export default function LoginPage() {
       <div className="relative flex items-center justify-center px-6 py-12">
         <Link
           href="/"
-          className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-steel-blue)]"
+          className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted-text)] transition-all hover:bg-[var(--color-pale-blue-grey)] hover:text-[var(--color-steel-blue)]"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
+          <ArrowLeft
+            className="h-4 w-4 transition-transform group-hover:-translate-x-0.5"
+            strokeWidth={2.25}
+          />
           Back
         </Link>
 

@@ -401,7 +401,7 @@ export class AuthService {
     user.passwordHash = await bcrypt.hash(newPassword, 10);
 
     // Invalidate the reset token
-    user.passwordResetExpires = null;
+    user.passwordResetToken = null;
     user.passwordResetExpires = null;
 
     // Optional: log out all devices
