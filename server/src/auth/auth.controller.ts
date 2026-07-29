@@ -10,6 +10,9 @@ import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import type { AuthRequest } from './types/auth-request.type';
 import { ForgetPasswordDto } from './dto/forget-password.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { AccessTokenGuard } from './guards/access-token.guard';
+import type { RequestUser } from './types/request-user.type';
 
 @Controller('auth')
 export class AuthController {
@@ -31,6 +34,7 @@ export class AuthController {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -41,7 +45,7 @@ export class AuthController {
   }
 
   @Post('verify-otp')
-  async verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
+  verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
     return this.authService.verifyOtp(verifyOtpDto);
   }
 
@@ -61,6 +65,7 @@ export class AuthController {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -82,6 +87,7 @@ export class AuthController {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
     });
 
     return {
@@ -90,12 +96,30 @@ export class AuthController {
   }
 
   @Post('forgot-password')
-  async forgetPassword(@Body() forgetPasswordDto: ForgetPasswordDto) {
+  forgetPassword(@Body() forgetPasswordDto: ForgetPasswordDto) {
     return this.authService.forgetPassword(forgetPasswordDto);
   }
 
   @Post('reset-password')
-  async resetPassword(@Body() updatePasswordDto: UpdatePasswordDto) {
+  resetPassword(@Body() updatePasswordDto: UpdatePasswordDto) {
     return this.authService.updatePassword(updatePasswordDto);
+  }
+
+  @Post('logout')
+  @UseGuards(AccessTokenGuard)
+  async logout(
+    @CurrentUser() user: RequestUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.authService.logout(user.userId);
+
+    res.clearCookie('refreshToken', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
+
+    return { message: 'Logged out successfully.' };
   }
 }
