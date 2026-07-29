@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -13,7 +13,10 @@ import {
   Settings,
   LogOut,
   Menu,
+  Loader2,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -26,7 +29,29 @@ const navItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { accessToken, setAccessToken } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await apiFetch("/auth/logout", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+    } catch {
+      // Even if the request fails (e.g. token already expired),
+      // still clear local state and redirect — logout should never
+      // trap the user on a broken session.
+    } finally {
+      setAccessToken(null);
+      router.push("/login");
+    }
+  }
 
   return (
     <aside
@@ -112,16 +137,25 @@ export default function Sidebar() {
           {!collapsed && "Settings"}
         </Link>
         <button
+          onClick={handleLogout}
+          disabled={loggingOut}
           title={collapsed ? "Logout" : undefined}
-          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-charcoal/70 dark:text-dark-muted hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition-colors ${
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-charcoal/70 dark:text-dark-muted hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
             collapsed ? "justify-center" : ""
           }`}
         >
-          <LogOut
-            size={18}
-            className="text-charcoal/50 dark:text-dark-muted shrink-0"
-          />
-          {!collapsed && "Logout"}
+          {loggingOut ? (
+            <Loader2
+              size={18}
+              className="text-charcoal/50 dark:text-dark-muted shrink-0 animate-spin"
+            />
+          ) : (
+            <LogOut
+              size={18}
+              className="text-charcoal/50 dark:text-dark-muted shrink-0"
+            />
+          )}
+          {!collapsed && (loggingOut ? "Logging out..." : "Logout")}
         </button>
       </div>
     </aside>

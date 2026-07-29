@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
 
 type AuthContextValue = {
   accessToken: string | null;
@@ -8,9 +14,29 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const STORAGE_KEY = "hisabkitab-access-token";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [accessToken, setAccessTokenState] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) setAccessTokenState(stored);
+    setHydrated(true);
+  }, []);
+
+  function setAccessToken(token: string | null) {
+    setAccessTokenState(token);
+    if (token) {
+      localStorage.setItem(STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }
+
+  if (!hydrated) return null;
+
   return (
     <AuthContext.Provider value={{ accessToken, setAccessToken }}>
       {children}
