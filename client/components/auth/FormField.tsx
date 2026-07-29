@@ -38,7 +38,7 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
             ref={ref}
             id={id}
             type={inputType}
-            className={`w-full rounded-lg border bg-[var(--color-white)] py-2.5 pl-10 ${
+            className={`[&::-ms-reveal]:hidden [&::-ms-clear]:hidden w-full rounded-lg border bg-[var(--color-white)] py-2.5 pl-10 ${
               isPassword ? "pr-10" : "pr-3.5"
             } text-sm text-[var(--color-charcoal)] outline-none transition-colors placeholder:text-[var(--color-muted-text)] focus:border-[var(--color-steel-blue)] focus:ring-2 focus:ring-[var(--color-sky-accent)]/25 ${
               error ? "border-red-400" : "border-[var(--color-border)]"
@@ -50,13 +50,13 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
               type="button"
               onClick={() => setVisible((v) => !v)}
               tabIndex={-1}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-charcoal)]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-charcoal)]"
               aria-label={visible ? "Hide password" : "Show password"}
             >
               {visible ? (
-                <EyeOff className="h-4.5 w-4.5" strokeWidth={2} />
-              ) : (
                 <Eye className="h-4.5 w-4.5" strokeWidth={2} />
+              ) : (
+                <EyeOff className="h-4.5 w-4.5" strokeWidth={2} />
               )}
             </button>
           )}
