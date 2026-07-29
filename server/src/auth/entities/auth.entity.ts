@@ -27,6 +27,20 @@ export class User {
   @Column({ nullable: true, select: false })
   passwordHash?: string; // stays null until Step 4 (set-password)
 
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    select: false,
+  })
+  passwordResetToken?: string | null;
+
+  @Column({
+    type: 'timestamp',
+    nullable: true,
+    select: false,
+  })
+  passwordResetExpires?: Date | null;
+
   @Column({ default: false })
   isVerified!: boolean; // your existing field — set true after OTP step
 
@@ -50,10 +64,11 @@ export class User {
   isActive!: boolean; // note: this should probably default TRUE, see note below
 
   @Column({
+    type: 'varchar',
     nullable: true,
     select: false,
   })
-  hashedRefreshToken?: string;
+  hashedRefreshToken?: string | null;
 
   @Column({ nullable: true })
   lastLoginAt?: Date;
