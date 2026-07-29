@@ -3,28 +3,39 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, User, Lock, ArrowRight, Loader2 } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
 import FormField from "@/components/auth/FormField";
+import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 export default function LoginPage() {
-  const [form, setForm] = useState({ email: "", password: "" });
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>(
-    {},
-  );
+  const { setAccessToken } = useAuth();
+
+  const [form, setForm] = useState({ identifier: "", password: "" });
+  const [errors, setErrors] = useState<{
+    identifier?: string;
+    password?: string;
+  }>({});
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  function handleChange(field: "email" | "password", value: string) {
+  function handleChange(field: "identifier" | "password", value: string) {
     setForm((f) => ({ ...f, [field]: value }));
     setErrors((e) => ({ ...e, [field]: undefined }));
   }
 
   function validate() {
     const next: typeof errors = {};
-    if (!form.email.trim()) next.email = "Enter your email address.";
-    else if (!/^\S+@\S+\.\S+$/.test(form.email))
-      next.email = "Enter a valid email address.";
+    const value = form.identifier.trim();
+
+    const isEmail = /^\S+@\S+\.\S+$/.test(value);
+    const isPhone = /^(\+?\d{7,15})$/.test(value.replace(/[\s-]/g, ""));
+
+    if (!value) next.identifier = "Enter your email or phone number.";
+    else if (!isEmail && !isPhone)
+      next.identifier = "Enter a valid email address or phone number.";
+
     if (!form.password) next.password = "Enter your password.";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -37,9 +48,8 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await apiFetch("/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
 
@@ -50,6 +60,9 @@ export default function LoginPage() {
             "Couldn't sign you in. Check your details and try again.",
         );
       }
+
+      const data = await res.json(); // { accessToken, user } — refreshToken set as httpOnly cookie
+      setAccessToken(data.accessToken);
 
       window.location.href = "/dashboard";
     } catch (err) {
@@ -65,7 +78,15 @@ export default function LoginPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="flex items-center justify-center px-6 py-12">
+      <div className="relative flex items-center justify-center px-6 py-12">
+        <Link
+          href="/"
+          className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-steel-blue)]"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
+          Back
+        </Link>
+
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -81,15 +102,15 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
             <FormField
-              id="email"
-              label="Email address"
-              icon={Mail}
-              type="email"
-              autoComplete="email"
-              placeholder="you@business.com"
-              value={form.email}
-              onChange={(e) => handleChange("email", e.target.value)}
-              error={errors.email}
+              id="identifier"
+              label="Email or phone number"
+              icon={User}
+              type="text"
+              autoComplete="username"
+              placeholder="you@business.com or 98XXXXXXXX"
+              value={form.identifier}
+              onChange={(e) => handleChange("identifier", e.target.value)}
+              error={errors.identifier}
             />
 
             <FormField
