@@ -28,23 +28,109 @@ export class MailService {
 
   async sendOtp(email: string, code: string) {
     try {
-      console.log('Sending OTP to:', email);
-
       const info = await this.transporter.sendMail({
         from: process.env.MAIL_FROM,
         to: email,
-        subject: 'HisabKitab Verification Code',
+        subject: 'Verify Your HisabKitab Account',
         html: `
-        <h2>Email Verification</h2>
-        <h1>${code}</h1>
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+          <h2 style="color: #2563eb;">Email Verification</h2>
+
+          <p>Hello,</p>
+
+          <p>
+            Thank you for registering with <strong>HisabKitab</strong>.
+            Please use the verification code below to verify your email address.
+          </p>
+
+          <div
+            style="
+              background: #f4f4f5;
+              border: 1px solid #e5e7eb;
+              border-radius: 8px;
+              padding: 20px;
+              text-align: center;
+              margin: 24px 0;
+            "
+          >
+            <h1
+              style="
+                margin: 0;
+                font-size: 36px;
+                letter-spacing: 8px;
+                color: #111827;
+              "
+            >
+              ${code}
+            </h1>
+          </div>
+
+          <p>
+            This verification code will expire in
+            <strong>10 minutes</strong>.
+          </p>
+
+          <p>
+            If you did not create an account, you can safely ignore this email.
+          </p>
+
+          <hr style="margin: 32px 0; border: none; border-top: 1px solid #e5e7eb;" />
+
+          <p style="font-size: 12px; color: #6b7280;">
+            This is an automated email from HisabKitab. Please do not reply to this message.
+          </p>
+        </div>
       `,
       });
 
-      console.log('Email sent successfully!');
-      console.log(info);
-    } catch (err) {
-      console.error('Failed to send email');
-      console.error(err);
+      console.log('OTP email sent successfully');
+      console.log('Message ID:', info.messageId);
+    } catch (error) {
+      console.error('Failed to send OTP email');
+      console.error(error);
+    }
+  }
+
+  async sendForgetPassUrl(email: string, url: string) {
+    try {
+      const info = await this.transporter.sendMail({
+        from: process.env.MAIL_FROM,
+        to: email,
+        subject: 'Reset Your HisabKitab Password',
+        html: `
+        <h2>Password Reset</h2>
+
+        <p>We received a request to reset your password.</p>
+
+        <p>
+          Click the button below to reset it:
+        </p>
+
+        <a
+          href="${url}"
+          style="
+            display:inline-block;
+            padding:12px 24px;
+            background:#2563eb;
+            color:#ffffff;
+            text-decoration:none;
+            border-radius:6px;
+          "
+        >
+          Reset Password
+        </a>
+
+        <p>This link expires in <strong>15 minutes</strong>.</p>
+
+        <p>If you didn't request this, you can safely ignore this email.</p>
+      `,
+      });
+
+      console.log('Password reset email sent');
+      console.log(info.messageId);
+    } catch (error) {
+      console.error('Failed to send reset email');
+      console.error(error);
     }
   }
 }

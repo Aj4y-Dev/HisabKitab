@@ -22,6 +22,10 @@ import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { JwtPayload } from './types/jwt-payload.type';
 import jwtConfiguration from 'src/config/jwt.config';
+import { ForgetPasswordDto } from './dto/forget-password.dto';
+import { generateForgetToken } from 'src/common/utils/generate-forgetToken';
+import { UpdatePasswordDto } from './dto/update-password.dto';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -326,6 +330,87 @@ export class AuthService {
       message: 'refresh access token successfully',
       accessToken,
       refreshToken,
+    };
+  }
+
+  async forgetPassword(forgetPasswordDto: ForgetPasswordDto) {
+    const { identifier } = forgetPasswordDto;
+
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect(['user.passwordResetToken', 'user.passwordResetExpires'])
+      .where('user.email = :identifier', { identifier })
+      .orWhere('user.phone = :identifier', { identifier })
+      .getOne();
+
+    if (!user) {
+      return {
+        message:
+          'If an account with that email or phone exists, a password reset link has been sent.',
+      };
+    }
+
+    // Generate reset token
+    const resetToken = generateForgetToken();
+
+    // Hash the token before storing
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(resetToken)
+      .digest('hex');
+
+    user.passwordResetToken = hashedToken;
+    user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.userRepository.save(user);
+
+    // Build the frontend reset URL
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+
+    // Send email
+    await this.mailService.sendForgetPassUrl(user.email, resetUrl);
+
+    return {
+      message: 'Password reset link sent successfully.',
+    };
+  }
+
+  async updatePassword(updatePasswordDto: UpdatePasswordDto) {
+    const { token, newPassword } = updatePasswordDto;
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect([
+        'user.passwordHash',
+        'user.passwordResetToken',
+        'user.passwordResetExpires',
+      ])
+      .where('user.passwordResetToken = :hashedToken', { hashedToken })
+      .andWhere('user.passwordResetExpires > :now', {
+        now: new Date(),
+      })
+      .getOne();
+
+    if (!user) {
+      throw new BadRequestException('Invalid or expired reset token');
+    }
+
+    // Hash the new password
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+
+    // Invalidate the reset token
+    user.passwordResetExpires = null;
+    user.passwordResetExpires = null;
+
+    // Optional: log out all devices
+    user.hashedRefreshToken = null;
+
+    await this.userRepository.save(user);
+
+    return {
+      message: 'Password updated successfully.',
     };
   }
 }

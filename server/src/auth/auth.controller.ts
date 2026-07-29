@@ -8,6 +8,8 @@ import { SetPasswordDto } from './dto/set-password.dto';
 import type { Response } from 'express';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import type { AuthRequest } from './types/auth-request.type';
+import { ForgetPasswordDto } from './dto/forget-password.dto';
+import { UpdatePasswordDto } from './dto/update-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -85,5 +87,15 @@ export class AuthController {
     return {
       accessToken: result.accessToken,
     };
+  }
+
+  @Post('forgot-password')
+  async forgetPassword(@Body() forgetPasswordDto: ForgetPasswordDto) {
+    return this.authService.forgetPassword(forgetPasswordDto);
+  }
+
+  @Post('reset-password')
+  async resetPassword(@Body() updatePasswordDto: UpdatePasswordDto) {
+    return this.authService.updatePassword(updatePasswordDto);
   }
 }
