@@ -413,4 +413,13 @@ export class AuthService {
       message: 'Password updated successfully.',
     };
   }
+
+  async logout(userId: string) {
+    await this.userRepository.update(
+      { id: userId },
+      { hashedRefreshToken: null },
+    );
+
+    return { message: 'Logged out successfully.' };
+  }
 }
