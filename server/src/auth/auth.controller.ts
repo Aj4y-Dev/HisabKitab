@@ -13,6 +13,7 @@ import { UpdatePasswordDto } from './dto/update-password.dto';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { AccessTokenGuard } from './guards/access-token.guard';
 import type { RequestUser } from './types/request-user.type';
+import { ResendOtpDto } from './dto/resed-otp.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -121,5 +122,10 @@ export class AuthController {
     });
 
     return { message: 'Logged out successfully.' };
+  }
+
+  @Post('resend-code')
+  resendCode(@Body() resendOtpDto: ResendOtpDto) {
+    return this.authService.resendCode(resendOtpDto);
   }
 }
