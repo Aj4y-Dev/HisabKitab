@@ -5,7 +5,18 @@ import {
   AlertCircle,
   ArrowUpRight,
   ArrowDownRight,
+  ReceiptText,
+  ShoppingCart,
+  PackagePlus,
+  Wallet,
 } from "lucide-react";
+
+const today = new Date().toLocaleDateString("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 const stats = [
   {
@@ -39,6 +50,13 @@ const stats = [
   },
 ];
 
+const quickActions = [
+  { label: "New Sale", href: "/dashboard/sales", icon: ShoppingCart },
+  { label: "New Purchase", href: "/dashboard/purchases", icon: ReceiptText },
+  { label: "Add Product", href: "/dashboard/inventory", icon: PackagePlus },
+  { label: "Settle Khata", href: "/dashboard/khata", icon: Wallet },
+];
+
 const recentSales = [
   {
     customer: "Sita Sharma",
@@ -67,30 +85,60 @@ const recentSales = [
 ];
 
 const khataDue = [
-  { name: "Hari Thapa", due: "Rs. 950", days: "Due in 2 days" },
-  { name: "Bikash KC", due: "Rs. 1,800", days: "Due today" },
-  { name: "Sunita Gurung", due: "Rs. 3,200", days: "Overdue 3 days" },
+  {
+    name: "Hari Thapa",
+    due: "Rs. 950",
+    days: "Due in 2 days",
+    urgency: "upcoming",
+  },
+  { name: "Bikash KC", due: "Rs. 1,800", days: "Due today", urgency: "today" },
+  {
+    name: "Sunita Gurung",
+    due: "Rs. 3,200",
+    days: "Overdue 3 days",
+    urgency: "overdue",
+  },
 ];
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
 
 export default function DashboardPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-navy dark:text-dark-text">
-          Dashboard
-        </h1>
-        <p className="text-sm text-muted dark:text-dark-muted mt-1">
-          Welcome back! Here is what is happening with your shop today.
-        </p>
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-navy dark:text-dark-text">
+            Dashboard
+          </h1>
+          <p className="text-sm text-muted dark:text-dark-muted mt-1">
+            Welcome back! Here is what is happening with your shop today.
+          </p>
+        </div>
+        <span className="text-xs font-medium text-muted dark:text-dark-muted bg-pale-blue-grey dark:bg-dark-surface-2 border border-border dark:border-dark-border rounded-full px-3 py-1.5">
+          {today}
+        </span>
       </div>
 
+      {/* Stat cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
               key={stat.label}
-              className="bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg p-5"
+              className={
+                stat.alert
+                  ? "bg-white dark:bg-dark-surface border border-border dark:border-dark-border border-l-4 border-l-marigold rounded-lg p-5 shadow-sm"
+                  : "bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg p-5 shadow-sm"
+              }
             >
               <div className="flex items-center justify-between mb-3">
                 <div
@@ -112,8 +160,8 @@ export default function DashboardPage() {
                 <span
                   className={
                     stat.trend === "up"
-                      ? "flex items-center gap-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-                      : "flex items-center gap-0.5 text-xs font-medium text-marigold-dark dark:text-marigold"
+                      ? "flex items-center gap-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+                      : "flex items-center gap-0.5 text-xs font-semibold text-marigold-dark dark:text-marigold"
                   }
                 >
                   {stat.trend === "up" ? (
@@ -124,7 +172,7 @@ export default function DashboardPage() {
                   {stat.change}
                 </span>
               </div>
-              <p className="text-2xl font-bold text-charcoal dark:text-dark-text">
+              <p className="text-2xl font-bold text-charcoal dark:text-dark-text tracking-tight">
                 {stat.value}
               </p>
               <p className="text-sm text-muted dark:text-dark-muted mt-1">
@@ -135,22 +183,51 @@ export default function DashboardPage() {
         })}
       </div>
 
+      {/* Quick actions */}
+      <div className="bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted dark:text-dark-muted mb-3 px-1">
+          Quick actions
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            return (
+              <a
+                key={action.label}
+                href={action.href}
+                className="flex items-center gap-2.5 rounded-lg border border-border dark:border-dark-border px-3.5 py-3 text-sm font-semibold text-charcoal dark:text-dark-text transition-colors hover:border-steel-blue hover:bg-pale-blue-grey/60 dark:hover:bg-dark-surface-2"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-pale-blue-grey dark:bg-dark-surface-2">
+                  <Icon
+                    size={16}
+                    className="text-steel-blue dark:text-sky-accent"
+                  />
+                </span>
+                {action.label}
+              </a>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Recent sales + Khata due */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg overflow-hidden">
+        <div className="lg:col-span-2 bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg overflow-hidden shadow-sm">
           <div className="px-5 py-4 border-b border-border dark:border-dark-border flex items-center justify-between">
             <h2 className="font-semibold text-charcoal dark:text-dark-text">
               Recent Sales
             </h2>
             <a
               href="/dashboard/sales"
-              className="text-sm text-steel-blue dark:text-sky-accent hover:text-sky-accent"
+              className="flex items-center gap-1 text-sm font-medium text-steel-blue dark:text-sky-accent hover:text-sky-accent"
             >
               View all
+              <ArrowUpRight size={14} />
             </a>
           </div>
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-muted dark:text-dark-muted border-b border-border dark:border-dark-border">
+              <tr className="text-left text-muted dark:text-dark-muted border-b border-border dark:border-dark-border bg-pale-blue-grey/40 dark:bg-dark-surface-2/40">
                 <th className="px-5 py-3 font-medium">Customer</th>
                 <th className="px-5 py-3 font-medium">Item</th>
                 <th className="px-5 py-3 font-medium">Amount</th>
@@ -161,23 +238,30 @@ export default function DashboardPage() {
               {recentSales.map((sale, i) => (
                 <tr
                   key={i}
-                  className="border-b border-border dark:border-dark-border last:border-0"
+                  className="border-b border-border dark:border-dark-border last:border-0 hover:bg-pale-blue-grey/30 dark:hover:bg-dark-surface-2/40"
                 >
-                  <td className="px-5 py-3 text-charcoal dark:text-dark-text font-medium">
-                    {sale.customer}
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-pale-blue-grey dark:bg-dark-surface-2 text-[11px] font-semibold text-steel-blue dark:text-sky-accent">
+                        {initials(sale.customer)}
+                      </span>
+                      <span className="text-charcoal dark:text-dark-text font-medium">
+                        {sale.customer}
+                      </span>
+                    </div>
                   </td>
-                  <td className="px-5 py-3 text-muted dark:text-dark-muted">
+                  <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
                     {sale.item}
                   </td>
-                  <td className="px-5 py-3 text-charcoal dark:text-dark-text">
+                  <td className="px-5 py-3.5 text-charcoal dark:text-dark-text font-medium">
                     {sale.amount}
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-5 py-3.5">
                     <span
                       className={
                         sale.status === "Paid"
-                          ? "text-xs font-semibold px-2 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                          : "text-xs font-semibold px-2 py-1 rounded-full bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold"
+                          ? "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                          : "text-xs font-semibold px-2.5 py-1 rounded-full bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold"
                       }
                     >
                       {sale.status}
@@ -189,33 +273,47 @@ export default function DashboardPage() {
           </table>
         </div>
 
-        <div className="bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg overflow-hidden">
+        <div className="bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg overflow-hidden shadow-sm">
           <div className="px-5 py-4 border-b border-border dark:border-dark-border flex items-center justify-between">
             <h2 className="font-semibold text-charcoal dark:text-dark-text">
               Khata Due Soon
             </h2>
             <a
               href="/dashboard/khata"
-              className="text-sm text-steel-blue dark:text-sky-accent hover:text-sky-accent"
+              className="flex items-center gap-1 text-sm font-medium text-steel-blue dark:text-sky-accent hover:text-sky-accent"
             >
               View all
+              <ArrowUpRight size={14} />
             </a>
           </div>
           <div className="divide-y divide-border dark:divide-dark-border">
             {khataDue.map((khata, i) => (
               <div
                 key={i}
-                className="px-5 py-3.5 flex items-center justify-between"
+                className="px-5 py-3.5 flex items-center justify-between gap-3"
               >
-                <div>
-                  <p className="text-sm font-medium text-charcoal dark:text-dark-text">
-                    {khata.name}
-                  </p>
-                  <p className="text-xs text-muted dark:text-dark-muted">
-                    {khata.days}
-                  </p>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pale-blue-grey dark:bg-dark-surface-2 text-[11px] font-semibold text-steel-blue dark:text-sky-accent">
+                    {initials(khata.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-charcoal dark:text-dark-text truncate">
+                      {khata.name}
+                    </p>
+                    <p
+                      className={
+                        khata.urgency === "overdue"
+                          ? "text-xs font-medium text-red-600 dark:text-red-400"
+                          : khata.urgency === "today"
+                            ? "text-xs font-medium text-marigold-dark dark:text-marigold"
+                            : "text-xs text-muted dark:text-dark-muted"
+                      }
+                    >
+                      {khata.days}
+                    </p>
+                  </div>
                 </div>
-                <span className="badge-due">{khata.due}</span>
+                <span className="badge-due shrink-0">{khata.due}</span>
               </div>
             ))}
           </div>
