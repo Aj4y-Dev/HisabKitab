@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
@@ -90,9 +96,8 @@ export default function RegisterPage() {
   const [resending, setResending] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    if (step !== "otp") return;
-
+  const startCountdown = useCallback(() => {
+    if (intervalRef.current) clearInterval(intervalRef.current);
     setSecondsLeft(OTP_DURATION_SECONDS);
     intervalRef.current = setInterval(() => {
       setSecondsLeft((s) => {
@@ -103,11 +108,16 @@ export default function RegisterPage() {
         return s - 1;
       });
     }, 1000);
+  }, []);
+
+  useEffect(() => {
+    if (step !== "otp") return;
+    startCountdown();
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [step]);
+  }, [step, startCountdown]);
 
   function goBack() {
     const idx = STEP_ORDER.indexOf(step);
@@ -201,25 +211,33 @@ export default function RegisterPage() {
     }
   }
 
-  // NOTE: no dedicated resend-otp route exists on the backend yet — this
-  // re-calls /auth/register as a placeholder. Replace with a real
-  // /auth/resend-otp call once that endpoint exists.
+  // Calls the real resend endpoint backed by AuthService.resendCode().
+  // ResendOtpDto only takes `identifier` (email or phone) — we use the
+  // email collected in step 1 since that's what's shown to the user.
   async function handleResendOtp() {
     setOtpError(null);
     setResending(true);
     try {
-      await submitRegister();
-      setSecondsLeft(OTP_DURATION_SECONDS);
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = setInterval(() => {
-        setSecondsLeft((s) => {
-          if (s <= 1) {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-            return 0;
-          }
-          return s - 1;
-        });
-      }, 1000);
+      const res = await apiFetch("/auth/resend-otp", {
+        method: "POST",
+        body: JSON.stringify({ identifier: registerForm.email }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        // Surfaces backend messages as-is, e.g. "Current OTP is still
+        // valid. Please wait before requesting another." or
+        // "Account is already verified."
+        throw new Error(
+          data?.message ?? "Couldn't resend the code. Try again.",
+        );
+      }
+
+      const data = await res.json(); // { message, userId }
+      if (data.userId) setUserId(data.userId);
+
+      setOtp("");
+      startCountdown();
     } catch (err) {
       setOtpError(
         err instanceof Error

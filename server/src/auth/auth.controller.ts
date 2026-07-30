@@ -124,7 +124,7 @@ export class AuthController {
     return { message: 'Logged out successfully.' };
   }
 
-  @Post('resend-code')
+  @Post('resend-otp')
   resendCode(@Body() resendOtpDto: ResendOtpDto) {
     return this.authService.resendCode(resendOtpDto);
   }
