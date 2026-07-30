@@ -26,6 +26,7 @@ import { ForgetPasswordDto } from './dto/forget-password.dto';
 import { generateForgetToken } from 'src/common/utils/generate-forgetToken';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import * as crypto from 'crypto';
+import { ResendOtpDto } from './dto/resed-otp.dto';
 
 @Injectable()
 export class AuthService {
@@ -421,5 +422,68 @@ export class AuthService {
     );
 
     return { message: 'Logged out successfully.' };
+  }
+
+  async resendCode(resendOtpDto: ResendOtpDto) {
+    const { identifier } = resendOtpDto;
+
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :identifier', { identifier })
+      .orWhere('user.phone = :identifier', { identifier })
+      .getOne();
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (user.isVerified) {
+      throw new BadRequestException('Account is already verified.');
+    }
+
+    const emailOtp = await this.emailOtpRepository.findOne({
+      where: {
+        email: user.email,
+        used: false,
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+
+    if (emailOtp && emailOtp.expiresAt > new Date()) {
+      throw new BadRequestException(
+        'Current OTP is still valid. Please wait before requesting another.',
+      );
+    }
+
+    // Mark old OTP as used
+    if (emailOtp) {
+      await this.emailOtpRepository.remove(emailOtp);
+    }
+
+    // Generate OTP
+    const otp = generateOtp();
+
+    // OTP expires in 2.5 minutes
+    const expiresAt = new Date(Date.now() + 2.5 * 60 * 1000);
+
+    // Save OTP
+    const newOtp = this.emailOtpRepository.create({
+      email: user.email,
+      otp,
+      expiresAt,
+    });
+
+    await this.emailOtpRepository.save(newOtp);
+
+    // Send Email
+    await this.mailService.sendOtp(user.email, otp);
+
+    return {
+      message: 'OTP sent successfully',
+      userId: user.id,
+    };
   }
 }
