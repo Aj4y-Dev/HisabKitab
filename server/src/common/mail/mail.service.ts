@@ -67,7 +67,7 @@ export class MailService {
 
           <p>
             This verification code will expire in
-            <strong>10 minutes</strong>.
+            <strong>2.30 minutes</strong>.
           </p>
 
           <p>

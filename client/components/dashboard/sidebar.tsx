@@ -27,8 +27,8 @@ const navItems = [
   { name: "Khata", href: "/dashboard/khata", icon: BookOpen },
   { name: "Purchases", href: "/dashboard/purchases", icon: Truck },
   { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
-  { name: "Activity Log", href: "/dashboard/activity-log", icon: History },
   { name: "Reminders", href: "/dashboard/reminders", icon: BellRing },
+  { name: "Activity Log", href: "/dashboard/activity-log", icon: History },
 ];
 
 export default function Sidebar() {
