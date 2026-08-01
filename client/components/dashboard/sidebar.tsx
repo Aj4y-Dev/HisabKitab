@@ -17,6 +17,7 @@ import {
   Loader2,
   BellRing,
   Wallet,
+  Barcode,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -30,6 +31,7 @@ const navItems = [
   { name: "Expenses", href: "/dashboard/expenses", icon: Wallet },
   { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
   { name: "Reminders", href: "/dashboard/reminders", icon: BellRing },
+  { name: "Barcodes", href: "/dashboard/barcodes", icon: Barcode },
   { name: "Activity Log", href: "/dashboard/activity-log", icon: History },
 ];
 
