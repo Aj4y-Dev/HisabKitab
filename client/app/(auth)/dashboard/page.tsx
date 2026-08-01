@@ -111,11 +111,11 @@ function initials(name: string) {
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-6">
+    <div className="p-6 lg:p-8">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-navy dark:text-dark-text">
+          <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Dashboard
           </h1>
           <p className="text-sm text-muted dark:text-dark-muted mt-1">
@@ -128,7 +128,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -136,20 +136,20 @@ export default function DashboardPage() {
               key={stat.label}
               className={
                 stat.alert
-                  ? "bg-white dark:bg-dark-surface border border-border dark:border-dark-border border-l-4 border-l-marigold rounded-lg p-5 shadow-sm"
-                  : "bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg p-5 shadow-sm"
+                  ? "bg-white dark:bg-dark-surface border border-border dark:border-dark-border border-l-4 border-l-marigold rounded-xl p-4"
+                  : "bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-xl p-4"
               }
             >
               <div className="flex items-center justify-between mb-3">
                 <div
                   className={
                     stat.alert
-                      ? "w-10 h-10 rounded-lg flex items-center justify-center bg-marigold-light dark:bg-marigold/20"
-                      : "w-10 h-10 rounded-lg flex items-center justify-center bg-pale-blue-grey dark:bg-dark-surface-2"
+                      ? "w-9 h-9 rounded-lg flex items-center justify-center bg-marigold-light dark:bg-marigold/20"
+                      : "w-9 h-9 rounded-lg flex items-center justify-center bg-pale-blue-grey dark:bg-dark-surface-2"
                   }
                 >
                   <Icon
-                    size={20}
+                    size={18}
                     className={
                       stat.alert
                         ? "text-marigold-dark dark:text-marigold"
@@ -172,10 +172,10 @@ export default function DashboardPage() {
                   {stat.change}
                 </span>
               </div>
-              <p className="text-2xl font-bold text-charcoal dark:text-dark-text tracking-tight">
+              <p className="text-xl font-semibold text-charcoal dark:text-dark-text tracking-tight">
                 {stat.value}
               </p>
-              <p className="text-sm text-muted dark:text-dark-muted mt-1">
+              <p className="text-xs font-medium text-muted dark:text-dark-muted mt-1">
                 {stat.label}
               </p>
             </div>
@@ -184,8 +184,8 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick actions */}
-      <div className="bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted dark:text-dark-muted mb-3 px-1">
+      <div className="mt-6 rounded-xl border border-border dark:border-dark-border bg-white dark:bg-dark-surface p-5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted dark:text-dark-muted mb-3">
           Quick actions
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -211,10 +211,10 @@ export default function DashboardPage() {
       </div>
 
       {/* Recent sales + Khata due */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg overflow-hidden shadow-sm">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 rounded-xl border border-border dark:border-dark-border bg-white dark:bg-dark-surface overflow-hidden">
           <div className="px-5 py-4 border-b border-border dark:border-dark-border flex items-center justify-between">
-            <h2 className="font-semibold text-charcoal dark:text-dark-text">
+            <h2 className="text-sm font-semibold text-charcoal dark:text-dark-text">
               Recent Sales
             </h2>
             <a
@@ -273,9 +273,9 @@ export default function DashboardPage() {
           </table>
         </div>
 
-        <div className="bg-white dark:bg-dark-surface border border-border dark:border-dark-border rounded-lg overflow-hidden shadow-sm">
+        <div className="rounded-xl border border-border dark:border-dark-border bg-white dark:bg-dark-surface overflow-hidden">
           <div className="px-5 py-4 border-b border-border dark:border-dark-border flex items-center justify-between">
-            <h2 className="font-semibold text-charcoal dark:text-dark-text">
+            <h2 className="text-sm font-semibold text-charcoal dark:text-dark-text">
               Khata Due Soon
             </h2>
             <a
