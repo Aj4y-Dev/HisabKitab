@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentType, type FormEvent } from "react";
+import Link from "next/link";
 import {
   User,
   Store,
@@ -11,6 +12,10 @@ import {
   Moon,
   Save,
   Check,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldQuestion,
+  ArrowRight,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 
@@ -392,6 +397,55 @@ function NotificationsPanel({
   );
 }
 
+type ActivityStatus = "trusted" | "new" | "suspicious";
+
+type ActivityPreviewItem = {
+  id: string;
+  label: string;
+  device: string;
+  time: string;
+  status: ActivityStatus;
+};
+
+// Slice of the same data that powers /dashboard/activity-log — in
+// practice fetch from the same endpoint (limit=3) so this preview
+// never drifts out of sync with the full page.
+const RECENT_ACTIVITY: ActivityPreviewItem[] = [
+  {
+    id: "1",
+    label: "Signed in",
+    device: "Chrome on Windows 11",
+    time: "Today, 6:12 PM",
+    status: "trusted",
+  },
+  {
+    id: "2",
+    label: "Failed sign-in attempt",
+    device: "Chrome on Android · Frankfurt, Germany",
+    time: "Today, 4:48 PM",
+    status: "suspicious",
+  },
+  {
+    id: "3",
+    label: "Signed in",
+    device: "Safari on iPhone",
+    time: "Yesterday, 9:05 AM",
+    status: "trusted",
+  },
+];
+
+const ACTIVITY_STATUS_ICON: Record<ActivityStatus, IconComponent> = {
+  trusted: ShieldCheck,
+  new: ShieldQuestion,
+  suspicious: ShieldAlert,
+};
+
+const ACTIVITY_STATUS_TONE: Record<ActivityStatus, string> = {
+  trusted: "text-emerald-600 dark:text-emerald-400",
+  new: "text-marigold-dark dark:text-marigold",
+  suspicious: "text-red-500 dark:text-red-400",
+};
+
 function SecurityPanel({
   saved,
   onSave,
@@ -411,49 +465,105 @@ function SecurityPanel({
     setForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
   }
 
+  const hasSuspicious = RECENT_ACTIVITY.some((a) => a.status === "suspicious");
+
   return (
-    <Panel>
-      <PanelHeader title="Security" description="Update your password." />
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <Field label="Current password">
-          <TextInput
-            type="password"
-            value={form.currentPassword}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, currentPassword: e.target.value }))
-            }
-            placeholder="••••••••"
-          />
-        </Field>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="New password">
+    <div className="space-y-6">
+      <Panel>
+        <PanelHeader title="Security" description="Update your password." />
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <Field label="Current password">
             <TextInput
               type="password"
-              value={form.newPassword}
+              value={form.currentPassword}
               onChange={(e) =>
-                setForm((f) => ({ ...f, newPassword: e.target.value }))
+                setForm((f) => ({ ...f, currentPassword: e.target.value }))
               }
               placeholder="••••••••"
             />
           </Field>
-          <Field label="Confirm new password">
-            <TextInput
-              type="password"
-              value={form.confirmPassword}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, confirmPassword: e.target.value }))
-              }
-              placeholder="••••••••"
-            />
-          </Field>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="New password">
+              <TextInput
+                type="password"
+                value={form.newPassword}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, newPassword: e.target.value }))
+                }
+                placeholder="••••••••"
+              />
+            </Field>
+            <Field label="Confirm new password">
+              <TextInput
+                type="password"
+                value={form.confirmPassword}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, confirmPassword: e.target.value }))
+                }
+                placeholder="••••••••"
+              />
+            </Field>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <SaveButton saved={saved} />
+          </div>
+        </form>
+      </Panel>
+
+      <Panel>
+        <div className="flex items-center justify-between border-b border-border dark:border-dark-border pb-4">
+          <div>
+            <h2 className="text-sm font-semibold text-charcoal dark:text-dark-text">
+              Recent activity
+            </h2>
+            <p className="mt-1 text-xs text-muted dark:text-dark-muted">
+              Sign-ins and changes to your account.
+            </p>
+          </div>
+          {hasSuspicious && (
+            <span className="flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 dark:bg-red-500/15 dark:text-red-400">
+              <ShieldAlert className="h-3 w-3" strokeWidth={2.5} />
+              Needs review
+            </span>
+          )}
         </div>
 
-        <div className="flex justify-end pt-2">
-          <SaveButton saved={saved} />
+        <div className="mt-4 divide-y divide-border dark:divide-dark-border">
+          {RECENT_ACTIVITY.map((event) => {
+            const StatusIcon = ACTIVITY_STATUS_ICON[event.status];
+            return (
+              <div
+                key={event.id}
+                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <StatusIcon
+                  className={`h-4 w-4 shrink-0 ${ACTIVITY_STATUS_TONE[event.status]}`}
+                  strokeWidth={2.25}
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-charcoal dark:text-dark-text">
+                    {event.label}
+                  </p>
+                  <p className="truncate text-xs text-muted dark:text-dark-muted">
+                    {event.device} · {event.time}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </form>
-    </Panel>
+
+        <Link
+          href="/dashboard/activity-log"
+          className="mt-4 flex items-center gap-1.5 text-sm font-medium text-steel-blue transition-colors hover:text-sky-accent dark:text-sky-accent dark:hover:text-steel-blue"
+        >
+          View all activity
+          <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.25} />
+        </Link>
+      </Panel>
+    </div>
   );
 }
 
