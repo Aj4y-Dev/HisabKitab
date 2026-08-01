@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   Loader2,
+  BellRing,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -27,6 +28,7 @@ const navItems = [
   { name: "Purchases", href: "/dashboard/purchases", icon: Truck },
   { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
   { name: "Activity Log", href: "/dashboard/activity-log", icon: History },
+  { name: "Reminders", href: "/dashboard/reminders", icon: BellRing },
 ];
 
 export default function Sidebar() {
