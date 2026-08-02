@@ -19,6 +19,7 @@ import {
   Barcode,
   Summary,
   Users,
+  Warehouse,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -30,6 +31,7 @@ const navItems = [
   { name: "Bikri (Sales)", href: "/dashboard/sales", icon: ShoppingCart },
   { name: "Khata", href: "/dashboard/khata", icon: BookOpen },
   { name: "Purchases", href: "/dashboard/purchases", icon: Truck },
+  { name: "Suppliers", href: "/dashboard/suppliers", icon: Warehouse },
   { name: "Expenses", href: "/dashboard/expenses", icon: Wallet },
   { name: "Customers", href: "/dashboard/customers", icon: Users },
   { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
