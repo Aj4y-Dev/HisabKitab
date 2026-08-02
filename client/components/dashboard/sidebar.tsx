@@ -18,12 +18,14 @@ import {
   BellRing,
   Wallet,
   Barcode,
+  Summary,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Today's Summary", href: "/dashboard/today-summary", icon: Summary },
   { name: "Inventory", href: "/dashboard/inventory", icon: Package },
   { name: "Bikri (Sales)", href: "/dashboard/sales", icon: ShoppingCart },
   { name: "Khata", href: "/dashboard/khata", icon: BookOpen },
