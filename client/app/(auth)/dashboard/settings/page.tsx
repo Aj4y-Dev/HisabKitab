@@ -16,8 +16,10 @@ import {
   ShieldAlert,
   ShieldQuestion,
   ArrowRight,
+  History,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
+import ActivityLogContent from "@/components/dashboard/activity-log-content";
 
 type IconComponent = ComponentType<{
   className?: string;
@@ -29,6 +31,7 @@ type TabKey =
   | "business"
   | "notifications"
   | "security"
+  | "activity"
   | "appearance";
 
 const TABS: { key: TabKey; label: string; icon: IconComponent }[] = [
@@ -36,6 +39,7 @@ const TABS: { key: TabKey; label: string; icon: IconComponent }[] = [
   { key: "business", label: "Business", icon: Store },
   { key: "notifications", label: "Notifications", icon: Bell },
   { key: "security", label: "Security", icon: Lock },
+  { key: "activity", label: "Activity Log", icon: History },
   { key: "appearance", label: "Appearance", icon: Palette },
 ];
 
@@ -114,6 +118,19 @@ export default function SettingsPage() {
               saved={savedTab === "security"}
               onSave={() => flashSaved("security")}
             />
+          )}
+          {activeTab === "activity" && (
+            <div className="rounded-xl border border-border dark:border-dark-border bg-white dark:bg-dark-surface p-5 lg:p-6">
+              <div className="border-b border-border dark:border-dark-border pb-4">
+                <h2 className="text-sm font-semibold text-charcoal dark:text-dark-text">
+                  Activity Log
+                </h2>
+                <p className="mt-1 text-xs text-muted dark:text-dark-muted">
+                  Review sign-ins, devices, and locations tied to your account.
+                </p>
+              </div>
+              <ActivityLogContent />
+            </div>
           )}
           {activeTab === "appearance" && <AppearancePanel />}
         </div>

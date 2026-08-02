@@ -10,7 +10,6 @@ import {
   BookOpen,
   Truck,
   BarChart3,
-  History,
   Settings,
   LogOut,
   Menu,
@@ -34,7 +33,6 @@ const navItems = [
   { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
   { name: "Reminders", href: "/dashboard/reminders", icon: BellRing },
   { name: "Barcodes", href: "/dashboard/barcodes", icon: Barcode },
-  { name: "Activity Log", href: "/dashboard/activity-log", icon: History },
 ];
 
 export default function Sidebar() {
