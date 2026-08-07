@@ -1,4 +1,10 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 export enum SupplierStatus {
   ACTIVE = 'active',
@@ -10,8 +16,19 @@ export class Supplier {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'business_id', type: 'uuid' })
-  businessId!: string;
+  /**
+   * TEMPORARY:
+   * Currently associates the supplier with the authenticated user.
+   *
+   * FUTURE:
+   * Replace this with tenantId/businessId when the
+   * Tenant/Business module is implemented.
+   */
+  @Column({
+    name: 'owner_id',
+    type: 'uuid',
+  })
+  ownerId!: string;
 
   @Column({
     type: 'varchar',
@@ -68,4 +85,10 @@ export class Supplier {
     default: SupplierStatus.ACTIVE,
   })
   status!: SupplierStatus;
+
+  @CreateDateColumn()
+  createdAt!: Date;
+
+  @UpdateDateColumn()
+  updatedAt!: Date;
 }
