@@ -1,26 +1,77 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+
+import { InjectRepository } from '@nestjs/typeorm';
+
+import { Repository } from 'typeorm';
+
+import { Supplier } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 
 @Injectable()
 export class SupplierService {
-  create(createSupplierDto: CreateSupplierDto) {
-    return 'This action adds a new supplier';
+  constructor(
+    @InjectRepository(Supplier)
+    private readonly supplierRepository: Repository<Supplier>,
+  ) {}
+
+  /**
+   * TEMPORARY:
+   * ownerId currently represents the authenticated user's ID.
+   *
+   * FUTURE:
+   * Replace ownerId with tenantId/businessId.
+   */
+  async create(ownerId: string, dto: CreateSupplierDto) {
+    const supplier = this.supplierRepository.create({
+      ...dto,
+      ownerId,
+    });
+
+    return this.supplierRepository.save(supplier);
   }
 
-  findAll() {
-    return `This action returns all supplier`;
+  async findAll(ownerId: string) {
+    return this.supplierRepository.find({
+      where: {
+        ownerId,
+      },
+      order: {
+        name: 'ASC',
+      },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} supplier`;
+  async findOne(ownerId: string, id: string) {
+    const supplier = await this.supplierRepository.findOne({
+      where: {
+        id,
+        ownerId,
+      },
+    });
+
+    if (!supplier) {
+      throw new NotFoundException('Supplier not found');
+    }
+
+    return supplier;
   }
 
-  update(id: number, updateSupplierDto: UpdateSupplierDto) {
-    return `This action updates a #${id} supplier`;
+  async update(ownerId: string, id: string, dto: UpdateSupplierDto) {
+    const supplier = await this.findOne(ownerId, id);
+
+    Object.assign(supplier, dto);
+
+    return this.supplierRepository.save(supplier);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} supplier`;
+  async remove(ownerId: string, id: string) {
+    const supplier = await this.findOne(ownerId, id);
+
+    await this.supplierRepository.remove(supplier);
+
+    return {
+      message: 'Supplier deleted successfully',
+    };
   }
 }
