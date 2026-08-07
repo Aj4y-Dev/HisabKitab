@@ -1,4 +1,11 @@
 import { Body, Controller, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiCookieAuth,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -15,15 +22,21 @@ import { AccessTokenGuard } from './guards/access-token.guard';
 import type { RequestUser } from './types/request-user.type';
 import { ResendOtpDto } from './dto/resed-otp.dto';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @ApiOperation({ summary: 'Register a new user' })
+  @ApiResponse({ status: 201, description: 'User registered successfully' })
   @Post('register')
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
   }
 
+  @ApiOperation({ summary: 'Login and receive access token + refresh cookie' })
+  @ApiResponse({ status: 200, description: 'Login successful' })
+  @ApiResponse({ status: 401, description: 'Invalid credentials' })
   @Post('login')
   async login(
     @Body() loginDto: LoginDto,
@@ -45,16 +58,24 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Verify OTP sent during registration' })
+  @ApiResponse({ status: 200, description: 'OTP verified successfully' })
   @Post('verify-otp')
   verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
     return this.authService.verifyOtp(verifyOtpDto);
   }
 
+  @ApiOperation({ summary: 'Choose a plan after registration' })
+  @ApiResponse({ status: 200, description: 'Plan selected successfully' })
   @Post('choose-plan')
   choosePlan(@Body() choosePlanDto: ChoosePlanDto) {
     return this.authService.chooseplan(choosePlanDto);
   }
 
+  @ApiOperation({
+    summary: 'Set password and receive access token + refresh cookie',
+  })
+  @ApiResponse({ status: 200, description: 'Password set successfully' })
   @Post('set-password')
   async setPassword(
     @Body() setPasswordDto: SetPasswordDto,
@@ -76,6 +97,10 @@ export class AuthController {
     };
   }
 
+  @ApiCookieAuth('refreshToken')
+  @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
+  @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing refresh token' })
   @Post('refresh')
   @UseGuards(RefreshTokenGuard)
   async refresh(
@@ -96,16 +121,23 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Request a password reset OTP' })
+  @ApiResponse({ status: 200, description: 'Reset OTP sent successfully' })
   @Post('forgot-password')
   forgetPassword(@Body() forgetPasswordDto: ForgetPasswordDto) {
     return this.authService.forgetPassword(forgetPasswordDto);
   }
 
+  @ApiOperation({ summary: 'Reset password using OTP' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully' })
   @Post('reset-password')
   resetPassword(@Body() updatePasswordDto: UpdatePasswordDto) {
     return this.authService.updatePassword(updatePasswordDto);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Logout current user' })
+  @ApiResponse({ status: 200, description: 'Logged out successfully' })
   @Post('logout')
   @UseGuards(AccessTokenGuard)
   async logout(
@@ -124,6 +156,8 @@ export class AuthController {
     return { message: 'Logged out successfully.' };
   }
 
+  @ApiOperation({ summary: 'Resend OTP code' })
+  @ApiResponse({ status: 200, description: 'OTP resent successfully' })
   @Post('resend-otp')
   resendCode(@Body() resendOtpDto: ResendOtpDto) {
     return this.authService.resendCode(resendOtpDto);
