@@ -1,26 +1,51 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 
 @Injectable()
 export class CustomerService {
-  create(createCustomerDto: CreateCustomerDto) {
-    return 'This action adds a new customer';
+  constructor(
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
+  ) {}
+  async create(businessId: string, dto: CreateCustomerDto): Promise<Customer> {
+    const customer = this.customerRepository.create({ businessId, ...dto });
+    return this.customerRepository.save(customer);
   }
 
-  findAll() {
-    return `This action returns all customer`;
+  async findAll(businessId: string): Promise<Customer[]> {
+    return this.customerRepository.find({ where: { businessId } });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} customer`;
+  async findOne(businessId: string, id: string): Promise<Customer> {
+    const customer = await this.customerRepository.findOne({
+      where: { id, businessId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    return customer;
   }
 
-  update(id: number, updateCustomerDto: UpdateCustomerDto) {
-    return `This action updates a #${id} customer`;
+  async update(
+    businessId: string,
+    id: string,
+    dto: UpdateCustomerDto,
+  ): Promise<Customer> {
+    const customer = await this.findOne(businessId, id);
+
+    Object.assign(customer, dto);
+
+    return this.customerRepository.save(customer);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} customer`;
+  async remove(businessId: string, id: string): Promise<void> {
+    const customer = await this.findOne(businessId, id);
+    await this.customerRepository.remove(customer);
   }
 }
