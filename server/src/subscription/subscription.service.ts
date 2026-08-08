@@ -56,9 +56,10 @@ export class SubscriptionService {
   }
 
   async create(
+    accountId: string,
     createSubscriptionDto: CreateSubscriptionDto,
   ): Promise<Subscription> {
-    const { accountId, planType, billingCycle, startsAt, expiresAt } =
+    const { planType, billingCycle, startsAt, expiresAt } =
       createSubscriptionDto;
 
     const subscription = this.subscriptionRepository.create({
