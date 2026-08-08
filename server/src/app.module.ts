@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { SupplierModule } from './supplier/supplier.module';
+import { SubscriptionModule } from './subscription/subscription.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -25,6 +26,7 @@ import jwtConfig from './config/jwt.config';
     }),
     AuthModule,
     SupplierModule,
+    SubscriptionModule,
   ],
   controllers: [AppController],
   providers: [AppService],
