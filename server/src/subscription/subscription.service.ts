@@ -1,26 +1,105 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { Subscription } from './entities/subscription.entity';
+import { PlanType, BillingCycle, SubscriptionStatus } from './enums';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { SubscriptionController } from './subscription.controller';
 
 @Injectable()
 export class SubscriptionService {
-  create(createSubscriptionDto: CreateSubscriptionDto) {
-    return 'This action adds a new subscription';
+  constructor(
+    @InjectRepository(Subscription)
+    private readonly subscriptionRepository: Repository<Subscription>,
+  ) {}
+
+  async createInitialSubscription(
+    accountId: string,
+    manager?: EntityManager,
+  ): Promise<Subscription> {
+    const repo = manager
+      ? manager.getRepository(Subscription)
+      : this.subscriptionRepository;
+
+    const now = new Date();
+    const trialEnd = new Date(now);
+    trialEnd.setDate(trialEnd.getDate() + 14);
+
+    const subscription = repo.create({
+      accountId,
+      planType: PlanType.FREE,
+      billingCycle: BillingCycle.MONTHLY,
+      status: SubscriptionStatus.TRIAL,
+      startsAt: now,
+      expiresAt: trialEnd,
+    });
+
+    return repo.save(subscription);
   }
 
-  findAll() {
-    return `This action returns all subscription`;
+  async findByAccount(accountId: string): Promise<Subscription> {
+    const subscription = await this.subscriptionRepository.findOne({
+      where: { accountId },
+      order: { createdAt: 'DESC' },
+    });
+
+    if (!subscription) {
+      throw new NotFoundException('No subscription found for this account');
+    }
+
+    return subscription;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} subscription`;
+  async create(
+    createSubscriptionDto: CreateSubscriptionDto,
+  ): Promise<Subscription> {
+    const { accountId, planType, billingCycle, startsAt, expiresAt } =
+      createSubscriptionDto;
+
+    const subscription = this.subscriptionRepository.create({
+      accountId,
+      planType,
+      billingCycle,
+      startsAt,
+      expiresAt,
+    });
+
+    return this.subscriptionRepository.save(subscription);
   }
 
-  update(id: number, updateSubscriptionDto: UpdateSubscriptionDto) {
-    return `This action updates a #${id} subscription`;
+  async upgrade(
+    accountId: string,
+    updateSubscriptionDto: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    const { planType, billingCycle, startsAt, expiresAt } =
+      updateSubscriptionDto;
+
+    const subscription = await this.findByAccount(accountId);
+
+    if (planType) subscription.planType = planType;
+    if (billingCycle) subscription.billingCycle = billingCycle;
+    if (startsAt) subscription.startsAt = new Date(startsAt);
+    if (expiresAt) subscription.expiresAt = new Date(expiresAt);
+
+    subscription.status = SubscriptionStatus.ACTIVE;
+
+    return this.subscriptionRepository.save(subscription);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} subscription`;
+  async cancel(accountId: string): Promise<Subscription> {
+    const subscription = await this.findByAccount(accountId);
+
+    if (subscription.status === SubscriptionStatus.CANCELLED) {
+      throw new BadRequestException('Subscription already cancelled');
+    }
+
+    subscription.status = SubscriptionStatus.CANCELLED;
+
+    return this.subscriptionRepository.save(subscription);
   }
 }
