@@ -1,0 +1,59 @@
+/**
+ * Shared formatting and date utilities.
+ * Extracted from duplicated implementations across 6+ feature pages.
+ */
+
+/** Format a number as Nepali Rupees: Rs. 1,23,456 */
+export function formatNPR(amount: number): string {
+  return `Rs. ${amount.toLocaleString("en-IN")}`;
+}
+
+/** Format a number as compact NPR: Rs. 2.4L, Rs. 45K */
+export function formatCompactNPR(amount: number): string {
+  if (amount >= 100000) return `Rs. ${(amount / 100000).toFixed(1)}L`;
+  if (amount >= 1000) return `Rs. ${(amount / 1000).toFixed(0)}K`;
+  return `Rs. ${amount}`;
+}
+
+/** Format an ISO date string as a readable label: "15 Jul, 2026" */
+export function formatDateLabel(dateStr: string): string {
+  return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/** Get ISO date string (yyyy-mm-dd) from a Date object */
+export function isoDate(date: Date): string {
+  return date.toISOString().split("T")[0];
+}
+
+/** Get an ISO date string for a date N days from now */
+export function addDays(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return isoDate(d);
+}
+
+/** Get today's ISO date string */
+export function todayISO(): string {
+  return isoDate(new Date());
+}
+
+/** Get initials from a full name: "Sita Sharma" → "SS" */
+export function initials(name: string): string {
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+/** Format seconds as "m:ss" for countdown timers */
+export function formatTime(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
