@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * HisabKitab — Pricing / Subscription section
- *
- * Built on the existing design system in globals.css:
- * navy / steel-blue / sky-accent for structure and primary actions,
- * marigold for anything that should draw the eye — which is exactly
- * what .badge-due already uses it for, so the Pro plan's "stamp" badge
- * and its CTA reuse that same meaning: this is the one that matters.
- *
- * No extra fonts are loaded — inherits the system-ui stack from body.
- */
-
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Check, Minus } from "lucide-react";
@@ -188,9 +176,6 @@ function StampBadge() {
       className="pointer-events-none absolute -top-3 -right-2 -rotate-[9deg] select-none"
     >
       <div className="rounded-sm border-[1.5px] border-marigold-dark bg-marigold px-2 py-0.5 text-charcoal shadow-sm">
-        <span className="block text-[9px] font-bold tracking-[0.12em]">
-          सिफारिस
-        </span>
         <span className="block text-[8px] font-semibold tracking-[0.08em] opacity-80">
           RECOMMENDED
         </span>
