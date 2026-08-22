@@ -1,47 +1,18 @@
-import type { ComponentType } from "react";
+import type { LucideIcon } from "lucide-react";
 
 /**
- * Common icon component type used across all features.
- * Compatible with lucide-react icon components.
+ * Shared icon component type — matches the actual prop signature
+ * exposed by lucide-react icons (size, className, strokeWidth, color, etc).
  */
-export type IconComponent = ComponentType<{
-  className?: string;
-  strokeWidth?: number;
-}>;
+export type IconComponent = LucideIcon;
 
 /**
- * Shared payment status used across sales, purchases, suppliers, expenses.
+ * Color tone used for icon backgrounds/foregrounds across stat cards
+ * and similar UI elements.
  */
-export type PaymentStatus = "paid" | "partial" | "due" | "pending";
+export type Tone = "blue" | "green" | "red" | "marigold";
 
 /**
- * Shared payment method used across sales, expenses, and other features.
- */
-export type PaymentMethod =
-  | "cash"
-  | "bank"
-  | "esewa"
-  | "khalti"
-  | "fonepay"
-  | "khata"
-  | "digital";
-
-/**
- * Shared recurring schedule type used across expenses and reminders.
- */
-export type Recurring = "none" | "daily" | "weekly" | "monthly" | "yearly";
-
-/**
- * Shared trend direction for stat cards.
+ * Direction of a trend indicator (e.g. used with ArrowUpRight / ArrowDownRight).
  */
 export type TrendDirection = "up" | "down";
-
-/**
- * Tone variants used across status badges and stat cards.
- */
-export type Tone =
-  | "neutral"
-  | "green"
-  | "marigold"
-  | "red"
-  | "blue";

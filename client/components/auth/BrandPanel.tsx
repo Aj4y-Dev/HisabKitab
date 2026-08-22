@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, type Variants } from "motion/react";
 import { GeistMono } from "geist/font/mono";
 import { CheckCircle2 } from "lucide-react";
 
@@ -18,17 +18,17 @@ const rows: LedgerRow[] = [
   { label: "Hari Kirana", detail: "Monthly stock", amount: "8,450" },
 ];
 
-const container = {
+const container: Variants = {
   hidden: {},
   show: { transition: { staggerChildren: 0.12, delayChildren: 0.5 } },
 };
 
-const rowVariant = {
+const rowVariant: Variants = {
   hidden: { opacity: 0, x: -8 },
   show: {
     opacity: 1,
     x: 0,
-    transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] as const },
   },
 };
 
