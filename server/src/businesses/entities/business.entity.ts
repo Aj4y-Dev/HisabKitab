@@ -1,0 +1,84 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+} from 'typeorm';
+import { User } from 'src/auth/entities/auth.entity';
+
+export enum BusinessStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+  SUSPENDED = 'SUSPENDED',
+}
+
+@Entity('businesses')
+export class Business {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ name: 'account_id', type: 'uuid' })
+  accountId!: string;
+
+  @ManyToOne(() => User, (user) => user.businesses, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'account_id' })
+  account!: User;
+
+  @Column({ type: 'varchar' })
+  name!: string;
+
+  @Column({ name: 'pan_number', type: 'varchar', nullable: true })
+  panNumber!: string;
+
+  @Column({ name: 'vat_number', type: 'varchar', nullable: true })
+  vatNumber!: string;
+
+  @Column({ name: 'reg_number', type: 'varchar', nullable: true })
+  regNumber!: string;
+
+  @Column({ name: 'logo_url', type: 'varchar', nullable: true })
+  logoUrl!: string;
+
+  @Column({ name: 'business_type', type: 'varchar', nullable: true })
+  businessType!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  industry!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  currency!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  timezone!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  language!: string;
+
+  @Column({ name: 'fiscal_year', type: 'varchar', nullable: true })
+  fiscalYear!: string;
+
+  @Column({ type: 'text', nullable: true })
+  address!: string;
+
+  @Column({ name: 'contact_number', type: 'varchar', nullable: true })
+  contactNumber!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  email!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  website!: string;
+
+  @Column({
+    type: 'varchar',
+    default: BusinessStatus.ACTIVE,
+  })
+  status!: BusinessStatus;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  createdAt!: Date;
+}
