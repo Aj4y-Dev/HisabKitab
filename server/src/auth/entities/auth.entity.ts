@@ -5,9 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  OneToMany,
 } from 'typeorm';
 import { RegistrationStatus, TenantType } from '../enums';
-
+import { Business } from 'src/businesses/entities/business.entity';
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -69,6 +70,9 @@ export class User {
     select: false,
   })
   hashedRefreshToken?: string | null;
+
+  @OneToMany(() => Business, (business) => business.account)
+  businesses!: Business[];
 
   @Column({ nullable: true })
   lastLoginAt?: Date;
