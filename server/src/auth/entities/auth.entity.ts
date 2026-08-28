@@ -9,6 +9,8 @@ import {
 } from 'typeorm';
 import { RegistrationStatus, TenantType } from '../enums';
 import { Business } from 'src/businesses/entities/business.entity';
+import { Family } from 'src/families/entities/family.entity';
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -73,6 +75,9 @@ export class User {
 
   @OneToMany(() => Business, (business) => business.account)
   businesses!: Business[];
+
+  @OneToMany(() => Family, (family) => family.account)
+  families!: Family[];
 
   @Column({ nullable: true })
   lastLoginAt?: Date;
