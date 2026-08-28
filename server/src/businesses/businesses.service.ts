@@ -1,26 +1,66 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Business, BusinessStatus } from './entities/business.entity';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
 
 @Injectable()
-export class BusinessesService {
-  create(createBusinessDto: CreateBusinessDto) {
-    return 'This action adds a new business';
+export class BusinessService {
+  constructor(
+    @InjectRepository(Business)
+    private readonly businessRepo: Repository<Business>,
+  ) {}
+
+  async create(accountId: string, dto: CreateBusinessDto): Promise<Business> {
+    const business = this.businessRepo.create({
+      ...dto,
+      accountId,
+    });
+    return this.businessRepo.save(business);
   }
 
-  findAll() {
-    return `This action returns all businesses`;
+  async findAll(accountId: string): Promise<Business[]> {
+    return this.businessRepo.find({
+      where: { accountId },
+      order: { createdAt: 'DESC' },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} business`;
+  async findOne(id: string, accountId: string): Promise<Business> {
+    const business = await this.businessRepo.findOne({
+      where: { id, accountId },
+    });
+
+    if (!business) {
+      throw new NotFoundException('Business not found');
+    }
+
+    return business;
   }
 
-  update(id: number, updateBusinessDto: UpdateBusinessDto) {
-    return `This action updates a #${id} business`;
+  async update(
+    id: string,
+    accountId: string,
+    dto: UpdateBusinessDto,
+  ): Promise<Business> {
+    const business = await this.findOne(id, accountId);
+    Object.assign(business, dto);
+    return this.businessRepo.save(business);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} business`;
+  async remove(id: string, accountId: string): Promise<void> {
+    const business = await this.findOne(id, accountId);
+    await this.businessRepo.remove(business);
+  }
+
+  async updateStatus(
+    id: string,
+    accountId: string,
+    status: BusinessStatus,
+  ): Promise<Business> {
+    const business = await this.findOne(id, accountId);
+    business.status = status;
+    return this.businessRepo.save(business);
   }
 }
