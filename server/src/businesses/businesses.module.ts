@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
-import { BusinessesService } from './businesses.service';
-import { BusinessesController } from './businesses.controller';
+import { BusinessService } from './businesses.service';
+import { BusinessController } from './businesses.controller';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Business } from './entities/business.entity';
 
 @Module({
-  controllers: [BusinessesController],
-  providers: [BusinessesService],
+  imports: [TypeOrmModule.forFeature([Business])],
+  controllers: [BusinessController],
+  providers: [BusinessService],
 })
 export class BusinessesModule {}
