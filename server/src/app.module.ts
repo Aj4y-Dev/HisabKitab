@@ -9,6 +9,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
 import { CustomerModule } from './customer/customer.module';
 import { FamilyMembersModule } from './family-members/family-members.module';
 import { BusinessesModule } from './businesses/businesses.module';
+import { FamiliesModule } from './families/families.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -33,6 +34,7 @@ import jwtConfig from './config/jwt.config';
     CustomerModule,
     FamilyMembersModule,
     BusinessesModule,
+    FamiliesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
