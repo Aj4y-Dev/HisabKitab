@@ -88,6 +88,70 @@ export class AuthService {
     });
   }
 
+  private async resumeRegistration(
+    user: User,
+    phone: string,
+    fullName: string,
+  ) {
+    // keep details in sync in case they changed them on retry
+    user.phone = phone;
+    user.fullName = fullName;
+    await this.userRepository.save(user);
+
+    switch (user.registrationStatus) {
+      case RegistrationStatus.PENDING_PLAN:
+        return {
+          message: 'Continue registration',
+          userId: user.id,
+          nextStep: 'choose-plan',
+        };
+      case RegistrationStatus.PENDING_PASSWORD:
+        return {
+          message: 'Continue registration',
+          userId: user.id,
+          nextStep: 'set-password',
+        };
+      default: // not yet verified — treat as pre-OTP stage
+        return this.issueOtpAndRespond(user);
+    }
+  }
+
+  private async issueOtpAndRespond(user: User) {
+    const existing = await this.emailOtpRepository.findOne({
+      where: { email: user.email, used: false },
+      order: { createdAt: 'DESC' },
+    });
+
+    if (existing && existing.expiresAt > new Date()) {
+      return {
+        message: 'OTP already sent, check your email',
+        userId: user.id,
+        nextStep: 'verify-otp',
+      };
+    }
+
+    if (existing) {
+      await this.emailOtpRepository.remove(existing);
+    }
+
+    const otp = generateOtp();
+    const expiresAt = new Date(Date.now() + 2.5 * 60 * 1000);
+
+    const emailOtp = this.emailOtpRepository.create({
+      email: user.email,
+      otp,
+      expiresAt,
+    });
+    await this.emailOtpRepository.save(emailOtp);
+    await this.mailService.sendOtp(user.email, otp);
+
+    return {
+      message: 'OTP sent successfully',
+      userId: user.id,
+      nextStep: 'verify-otp',
+    };
+  }
+
   //other services
 
   async register(registerDto: RegisterDto) {
@@ -98,35 +162,16 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new ConflictException('Email already exists');
+      if (existingUser.registrationStatus === RegistrationStatus.COMPLETED) {
+        throw new ConflictException('Email already exists');
+      }
+      // abandoned mid-flow — resume instead of blocking
+      return this.resumeRegistration(existingUser, phone, fullName);
     }
 
     const user = this.userRepository.create({ phone, email, fullName });
-
     await this.userRepository.save(user);
-
-    // Generate OTP
-    const otp = generateOtp();
-
-    // OTP expires in 2.5 minutes
-    const expiresAt = new Date(Date.now() + 2.5 * 60 * 1000);
-
-    // Save OTP
-    const emailOtp = this.emailOtpRepository.create({
-      email,
-      otp,
-      expiresAt,
-    });
-
-    await this.emailOtpRepository.save(emailOtp);
-
-    // Send Email
-    await this.mailService.sendOtp(email, otp);
-
-    return {
-      message: 'OTP sent successfully',
-      userId: user.id,
-    };
+    return this.issueOtpAndRespond(user);
   }
 
   async login(loginDto: LoginDto) {
@@ -141,6 +186,22 @@ export class AuthService {
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (
+      user.registrationStatus !== RegistrationStatus.COMPLETED ||
+      !user.passwordHash
+    ) {
+      throw new UnauthorizedException({
+        message: 'Registration incomplete',
+        userId: user.id,
+        nextStep:
+          user.registrationStatus === RegistrationStatus.PENDING_PLAN
+            ? 'choose-plan'
+            : user.registrationStatus === RegistrationStatus.PENDING_PASSWORD
+              ? 'set-password'
+              : 'verify-otp',
+      });
     }
 
     if (!user.isActive) {
