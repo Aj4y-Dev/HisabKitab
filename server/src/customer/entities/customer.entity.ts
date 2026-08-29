@@ -1,50 +1,93 @@
 import {
   Entity,
-  Column,
   PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
   CreateDateColumn,
-  Index,
+  ValueTransformer,
 } from 'typeorm';
+import { Business } from 'src/businesses/entities/business.entity';
+
+// Postgres numeric/decimal columns come back as strings from the driver.
+// This keeps entity values as real numbers without losing precision on write.
+const decimalTransformer: ValueTransformer = {
+  to: (value?: number) => value,
+  from: (value?: string) =>
+    value === null || value === undefined ? value : parseFloat(value),
+};
 
 @Entity('customers')
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Index()
-  @Column()
-  businessId!: string; // TEMPORARY: holds the authenticated user's id until Business entity exists
+  @Column({ name: 'business_id', type: 'uuid' })
+  businessId!: string;
 
-  @Column()
+  @ManyToOne(() => Business, (business) => business.customers, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'business_id' })
+  business!: Business;
+
+  @Column({ type: 'varchar' })
   name!: string;
 
-  @Column({ nullable: true })
-  phone?: string;
+  @Column({ type: 'varchar', nullable: true })
+  phone!: string;
 
-  @Column({ nullable: true })
-  email?: string;
-
-  @Column({ nullable: true })
-  address?: string;
-
-  @Column({ nullable: true })
-  pan?: string;
+  @Column({ type: 'varchar', nullable: true })
+  email!: string;
 
   @Column({ type: 'text', nullable: true })
-  notes?: string;
+  address!: string;
 
-  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({ type: 'varchar', nullable: true })
+  pan!: string;
+
+  @Column({ type: 'text', nullable: true })
+  notes!: string;
+
+  @Column({
+    name: 'total_purchases',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
   totalPurchases!: number;
 
-  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({
+    name: 'total_credit',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
   totalCredit!: number;
 
-  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
-  outstanding!: number;
-
-  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  @Column({
+    name: 'total_payments',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
   totalPayments!: number;
 
-  @CreateDateColumn()
+  @Column({
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  outstanding!: number;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
 }

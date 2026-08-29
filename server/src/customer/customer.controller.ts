@@ -1,85 +1,87 @@
 import {
-  Body,
   Controller,
-  Delete,
   Get,
-  Param,
-  Patch,
   Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
   UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
-} from '@nestjs/swagger';
-
 import { CustomerService } from './customer.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { RecordTransactionDto } from './dto/record-transaction.dto';
 
-import { AccessTokenGuard } from '../auth/guards/access-token.guard';
-import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/types/jwt-payload.type';
-
-@ApiTags('Customer')
-@ApiBearerAuth()
-@Controller('customers')
-@UseGuards(AccessTokenGuard)
+// Nested under /businesses/:businessId/customers — pair with a guard
+// confirming req.user manages :businessId, same as Staff/Permission.
+@Controller('businesses/:businessId/customers')
 export class CustomerController {
   constructor(private readonly customerService: CustomerService) {}
 
-  @ApiOperation({ summary: 'Create a new customer' })
-  @ApiResponse({ status: 201, description: 'Customer created successfully' })
   @Post()
-  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateCustomerDto) {
-    /**
-     * TEMPORARY:
-     * Using authenticated user's ID as owner.
-     *
-     * FUTURE:
-     * Replace user.sub with businessId.
-     */
-    return this.customerService.create(user.sub, dto);
+  create(
+    @Param('businessId') businessId: string,
+    @Body() dto: CreateCustomerDto,
+  ) {
+    return this.customerService.create(businessId, dto);
   }
 
-  @ApiOperation({ summary: 'Get all customers for the current business' })
-  @ApiResponse({ status: 200, description: 'List of customers' })
   @Get()
-  findAll(@CurrentUser() user: JwtPayload) {
-    return this.customerService.findAll(user.sub);
+  findAll(@Param('businessId') businessId: string) {
+    return this.customerService.findAll(businessId);
   }
 
-  @ApiOperation({ summary: 'Get a single customer by ID' })
-  @ApiParam({ name: 'id', description: 'Customer UUID' })
-  @ApiResponse({ status: 200, description: 'Customer found' })
-  @ApiResponse({ status: 404, description: 'Customer not found' })
   @Get(':id')
-  findOne(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
-    return this.customerService.findOne(user.sub, id);
+  findOne(@Param('id') id: string, @Param('businessId') businessId: string) {
+    return this.customerService.findOne(id, businessId);
   }
 
-  @ApiOperation({ summary: 'Update a customer by ID' })
-  @ApiParam({ name: 'id', description: 'Customer UUID' })
-  @ApiResponse({ status: 200, description: 'Customer updated successfully' })
-  @ApiResponse({ status: 404, description: 'Customer not found' })
   @Patch(':id')
   update(
-    @CurrentUser() user: JwtPayload,
     @Param('id') id: string,
+    @Param('businessId') businessId: string,
     @Body() dto: UpdateCustomerDto,
   ) {
-    return this.customerService.update(user.sub, id, dto);
+    return this.customerService.update(id, businessId, dto);
   }
 
-  @ApiOperation({ summary: 'Delete a customer by ID' })
-  @ApiParam({ name: 'id', description: 'Customer UUID' })
-  @ApiResponse({ status: 200, description: 'Customer deleted successfully' })
-  @ApiResponse({ status: 404, description: 'Customer not found' })
   @Delete(':id')
-  remove(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
-    return this.customerService.remove(user.sub, id);
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('businessId') businessId: string) {
+    return this.customerService.remove(id, businessId);
+  }
+
+  @Post(':id/purchases')
+  recordPurchase(
+    @Param('id') id: string,
+    @Param('businessId') businessId: string,
+    @Body() dto: RecordTransactionDto,
+  ) {
+    return this.customerService.recordPurchase(id, businessId, dto.amount);
+  }
+
+  @Post(':id/credit-purchases')
+  recordCreditPurchase(
+    @Param('id') id: string,
+    @Param('businessId') businessId: string,
+    @Body() dto: RecordTransactionDto,
+  ) {
+    return this.customerService.recordCreditPurchase(
+      id,
+      businessId,
+      dto.amount,
+    );
+  }
+
+  @Post(':id/payments')
+  recordPayment(
+    @Param('id') id: string,
+    @Param('businessId') businessId: string,
+    @Body() dto: RecordTransactionDto,
+  ) {
+    return this.customerService.recordPayment(id, businessId, dto.amount);
   }
 }
