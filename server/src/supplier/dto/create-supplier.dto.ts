@@ -1,44 +1,38 @@
 import {
-  IsEmail,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
   IsString,
+  IsOptional,
+  IsEmail,
+  IsEnum,
   MaxLength,
 } from 'class-validator';
+import { SupplierStatus } from '../entities/supplier.entity';
 
 export class CreateSupplierDto {
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
+  @MaxLength(255)
   name!: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(150)
   company?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(255)
-  address?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
   phone?: string;
 
   @IsOptional()
   @IsEmail()
-  @MaxLength(150)
   email?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  address?: string;
+
+  @IsOptional()
+  @IsString()
   pan?: string;
 
   @IsOptional()
-  @IsNumber()
-  outstanding?: number;
+  @IsEnum(SupplierStatus)
+  status?: SupplierStatus;
 }

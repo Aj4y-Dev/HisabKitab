@@ -1,9 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-
 import { InjectRepository } from '@nestjs/typeorm';
-
 import { Repository } from 'typeorm';
-
 import { Supplier } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
@@ -12,42 +9,24 @@ import { UpdateSupplierDto } from './dto/update-supplier.dto';
 export class SupplierService {
   constructor(
     @InjectRepository(Supplier)
-    private readonly supplierRepository: Repository<Supplier>,
+    private readonly supplierRepo: Repository<Supplier>,
   ) {}
 
-  /**
-   * TEMPORARY:
-   * ownerId currently represents the authenticated user's ID.
-   *
-   * FUTURE:
-   * Replace ownerId with tenantId/businessId.
-   */
-  async create(ownerId: string, dto: CreateSupplierDto) {
-    const supplier = this.supplierRepository.create({
+  async create(businessId: string, dto: CreateSupplierDto): Promise<Supplier> {
+    const supplier = this.supplierRepo.create({
       ...dto,
-      ownerId,
+      businessId,
     });
-
-    return this.supplierRepository.save(supplier);
+    return this.supplierRepo.save(supplier);
   }
 
-  async findAll(ownerId: string) {
-    return this.supplierRepository.find({
-      where: {
-        ownerId,
-      },
-      order: {
-        name: 'ASC',
-      },
-    });
+  async findAll(businessId: string): Promise<Supplier[]> {
+    return this.supplierRepo.find({ where: { businessId } });
   }
 
-  async findOne(ownerId: string, id: string) {
-    const supplier = await this.supplierRepository.findOne({
-      where: {
-        id,
-        ownerId,
-      },
+  async findOne(id: string, businessId: string): Promise<Supplier> {
+    const supplier = await this.supplierRepo.findOne({
+      where: { id, businessId },
     });
 
     if (!supplier) {
@@ -57,21 +36,55 @@ export class SupplierService {
     return supplier;
   }
 
-  async update(ownerId: string, id: string, dto: UpdateSupplierDto) {
-    const supplier = await this.findOne(ownerId, id);
-
+  async update(
+    id: string,
+    businessId: string,
+    dto: UpdateSupplierDto,
+  ): Promise<Supplier> {
+    const supplier = await this.findOne(id, businessId);
     Object.assign(supplier, dto);
-
-    return this.supplierRepository.save(supplier);
+    return this.supplierRepo.save(supplier);
   }
 
-  async remove(ownerId: string, id: string) {
-    const supplier = await this.findOne(ownerId, id);
+  async remove(id: string, businessId: string): Promise<void> {
+    const supplier = await this.findOne(id, businessId);
+    await this.supplierRepo.remove(supplier);
+  }
 
-    await this.supplierRepository.remove(supplier);
+  /**
+   * Records a purchase made on credit from this supplier — increases
+   * what you owe them.
+   */
+  async recordPurchase(
+    id: string,
+    businessId: string,
+    amount: number,
+  ): Promise<void> {
+    await this.assertBelongsToBusiness(id, businessId);
+    await this.supplierRepo.increment({ id }, 'outstanding', amount);
+  }
 
-    return {
-      message: 'Supplier deleted successfully',
-    };
+  /**
+   * Records a payment made to this supplier — reduces what you owe them.
+   */
+  async recordPayment(
+    id: string,
+    businessId: string,
+    amount: number,
+  ): Promise<void> {
+    await this.assertBelongsToBusiness(id, businessId);
+    await this.supplierRepo.decrement({ id }, 'outstanding', amount);
+  }
+
+  private async assertBelongsToBusiness(
+    id: string,
+    businessId: string,
+  ): Promise<void> {
+    const exists = await this.supplierRepo.exists({
+      where: { id, businessId },
+    });
+    if (!exists) {
+      throw new NotFoundException('Supplier not found');
+    }
   }
 }
