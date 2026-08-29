@@ -9,8 +9,7 @@ import {
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { User } from 'src/auth/entities/auth.entity';
-//import { Permission } from 'src/permission/entities/permission.entity'; need to add further
-
+import { Permission } from 'src/permissions/entities/permission.entity';
 export enum StaffStatus {
   INVITED = 'INVITED', // record created, no linked account yet
   ACTIVE = 'ACTIVE',
@@ -60,8 +59,8 @@ export class Staff {
   })
   status!: StaffStatus;
 
-  //   @OneToMany(() => Permission, (permission) => permission.staff)
-  //   permissions!: Permission[];
+  @OneToMany(() => Permission, (permission) => permission.staff)
+  permissions!: Permission[];
 
   @CreateDateColumn({ name: 'joined_at', type: 'timestamp' })
   joinedAt!: Date;
