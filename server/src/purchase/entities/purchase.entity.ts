@@ -6,9 +6,11 @@ import {
   JoinColumn,
   CreateDateColumn,
   ValueTransformer,
+  OneToMany,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Supplier } from 'src/supplier/entities/supplier.entity';
+import { PurchaseItem } from 'src/purchase-item/entities/purchase-item.entity';
 
 const decimalTransformer: ValueTransformer = {
   to: (value?: number) => value,
@@ -98,6 +100,9 @@ export class Purchase {
     default: PurchaseStatus.ORDERED,
   })
   status!: PurchaseStatus;
+
+  @OneToMany(() => PurchaseItem, (item) => item.purchase)
+  items!: PurchaseItem[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
