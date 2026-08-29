@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Repository, EntityManager } from 'typeorm';
 import { KhataEntry, KhataEntryType } from './entities/khata-entry.entity';
 import { Customer } from 'src/customer/entities/customer.entity';
 
@@ -42,15 +42,19 @@ export class KhataService {
     amount: number,
     referenceId?: string,
     notes?: string,
+    manager?: EntityManager,
   ) {
-    return this.recordEntry({
-      customerId,
-      businessId,
-      type: KhataEntryType.CREDIT_SALE,
-      amount,
-      referenceId,
-      notes,
-    });
+    return this.recordEntry(
+      {
+        customerId,
+        businessId,
+        type: KhataEntryType.CREDIT_SALE,
+        amount,
+        referenceId,
+        notes,
+      },
+      manager,
+    );
   }
 
   recordPayment(
@@ -59,15 +63,19 @@ export class KhataService {
     amount: number,
     referenceId?: string,
     notes?: string,
+    manager?: EntityManager,
   ) {
-    return this.recordEntry({
-      customerId,
-      businessId,
-      type: KhataEntryType.PAYMENT,
-      amount,
-      referenceId,
-      notes,
-    });
+    return this.recordEntry(
+      {
+        customerId,
+        businessId,
+        type: KhataEntryType.PAYMENT,
+        amount,
+        referenceId,
+        notes,
+      },
+      manager,
+    );
   }
 
   recordRefund(
@@ -76,15 +84,19 @@ export class KhataService {
     amount: number,
     referenceId?: string,
     notes?: string,
+    manager?: EntityManager,
   ) {
-    return this.recordEntry({
-      customerId,
-      businessId,
-      type: KhataEntryType.REFUND,
-      amount,
-      referenceId,
-      notes,
-    });
+    return this.recordEntry(
+      {
+        customerId,
+        businessId,
+        type: KhataEntryType.REFUND,
+        amount,
+        referenceId,
+        notes,
+      },
+      manager,
+    );
   }
 
   recordAdjustment(
@@ -92,27 +104,51 @@ export class KhataService {
     businessId: string,
     amount: number,
     notes: string,
+    manager?: EntityManager,
   ) {
     if (amount === 0) {
       throw new BadRequestException('Adjustment amount cannot be zero');
     }
-    return this.recordEntry({
-      customerId,
-      businessId,
-      type: KhataEntryType.ADJUSTMENT,
-      amount,
-      notes,
-      isSignedAmount: true,
-    });
+    return this.recordEntry(
+      {
+        customerId,
+        businessId,
+        type: KhataEntryType.ADJUSTMENT,
+        amount,
+        notes,
+        isSignedAmount: true,
+      },
+      manager,
+    );
   }
 
   /**
-   * The single choke point every balance-changing operation goes through.
-   * Locks the customer row for the transaction so balance_after is always
-   * computed from a consistent read — two concurrent entries can't race
-   * each other into an inconsistent ledger.
+   * Entry point every balance-changing operation goes through. If a
+   * `manager` is passed (e.g. from InvoiceService), this runs as part of
+   * that caller's transaction. Otherwise it opens its own — so this method
+   * works correctly both standalone and nested.
    */
-  private async recordEntry(params: RecordEntryParams): Promise<KhataEntry> {
+  private async recordEntry(
+    params: RecordEntryParams,
+    manager?: EntityManager,
+  ): Promise<KhataEntry> {
+    if (manager) {
+      return this.executeEntry(params, manager);
+    }
+    return this.dataSource.transaction((txManager) =>
+      this.executeEntry(params, txManager),
+    );
+  }
+
+  /**
+   * Locks the customer row for the transaction so balance_after is always
+   * computed from a consistent read — two concurrent entries (a sale and
+   * a payment landing at the same instant) queue up instead of racing.
+   */
+  private async executeEntry(
+    params: RecordEntryParams,
+    manager: EntityManager,
+  ): Promise<KhataEntry> {
     const {
       customerId,
       businessId,
@@ -127,45 +163,43 @@ export class KhataService {
       throw new BadRequestException('Amount must be positive');
     }
 
-    return this.dataSource.transaction(async (manager) => {
-      const customer = await manager.findOne(Customer, {
-        where: { id: customerId, businessId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!customer) {
-        throw new NotFoundException('Customer not found');
-      }
-
-      const delta = isSignedAmount
-        ? amount
-        : type === KhataEntryType.CREDIT_SALE
-          ? amount
-          : -amount; // PAYMENT and REFUND both reduce outstanding
-
-      const newBalance = Number(customer.outstanding) + delta;
-      customer.outstanding = newBalance;
-
-      if (type === KhataEntryType.CREDIT_SALE) {
-        customer.totalCredit = Number(customer.totalCredit) + amount;
-      }
-      if (type === KhataEntryType.PAYMENT) {
-        customer.totalPayments = Number(customer.totalPayments) + amount;
-      }
-
-      await manager.save(Customer, customer);
-
-      const entry = manager.create(KhataEntry, {
-        businessId,
-        customerId,
-        type,
-        amount,
-        balanceAfter: newBalance,
-        referenceId: referenceId ?? null,
-        notes,
-      });
-
-      return manager.save(KhataEntry, entry);
+    const customer = await manager.findOne(Customer, {
+      where: { id: customerId, businessId },
+      lock: { mode: 'pessimistic_write' },
     });
+
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const delta = isSignedAmount
+      ? amount
+      : type === KhataEntryType.CREDIT_SALE
+        ? amount
+        : -amount; // PAYMENT and REFUND both reduce outstanding
+
+    const newBalance = Number(customer.outstanding) + delta;
+    customer.outstanding = newBalance;
+
+    if (type === KhataEntryType.CREDIT_SALE) {
+      customer.totalCredit = Number(customer.totalCredit) + amount;
+    }
+    if (type === KhataEntryType.PAYMENT) {
+      customer.totalPayments = Number(customer.totalPayments) + amount;
+    }
+
+    await manager.save(Customer, customer);
+
+    const entry = manager.create(KhataEntry, {
+      businessId,
+      customerId,
+      type,
+      amount,
+      balanceAfter: newBalance,
+      referenceId: referenceId ?? null,
+      notes,
+    });
+
+    return manager.save(KhataEntry, entry);
   }
 }
