@@ -7,9 +7,11 @@ import {
   CreateDateColumn,
   Index,
   ValueTransformer,
+  OneToMany,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Category } from 'src/category/entities/category.entity';
+import { StockTransaction } from 'src/stock-transaction/entities/stock-transaction.entity';
 
 const decimalTransformer: ValueTransformer = {
   to: (value?: number) => value,
@@ -110,6 +112,9 @@ export class Product {
     default: ProductStatus.ACTIVE,
   })
   status!: ProductStatus;
+
+  @OneToMany(() => StockTransaction, (txn) => txn.product)
+  stockTransactions!: StockTransaction[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
