@@ -3,7 +3,9 @@ import {
   CreateDateColumn,
   Entity,
   PrimaryGeneratedColumn,
+  OneToMany,
 } from 'typeorm';
+import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
 
 @Entity('family_members')
 export class FamilyMember {
@@ -45,6 +47,9 @@ export class FamilyMember {
 
   @Column({ type: 'varchar', nullable: true })
   status!: string;
+
+  @OneToMany(() => SavingsGoal, (goal) => goal.owner)
+  ownedGoals!: SavingsGoal[];
 
   @CreateDateColumn({ type: 'timestamp' })
   joined_at!: Date;

@@ -1,0 +1,63 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { SavingsGoalService } from './savings-goal.service';
+import { CreateSavingsGoalDto } from './dto/create-savings-goal.dto';
+import { UpdateSavingsGoalDto } from './dto/update-savings-goal.dto';
+import { UpdateSavingsGoalStatusDto } from './dto/update-savings-goal-status.dto';
+
+@Controller('families/:familyId/savings-goals')
+export class SavingsGoalController {
+  constructor(private readonly savingsGoalService: SavingsGoalService) {}
+
+  @Post()
+  create(
+    @Param('familyId') familyId: string,
+    @Body() dto: CreateSavingsGoalDto,
+  ) {
+    return this.savingsGoalService.create(familyId, dto);
+  }
+
+  @Get()
+  findAll(@Param('familyId') familyId: string) {
+    return this.savingsGoalService.findAll(familyId);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.savingsGoalService.findOne(id, familyId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: UpdateSavingsGoalDto,
+  ) {
+    return this.savingsGoalService.update(id, familyId, dto);
+  }
+
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: UpdateSavingsGoalStatusDto,
+  ) {
+    return this.savingsGoalService.updateStatus(id, familyId, dto.status);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.savingsGoalService.remove(id, familyId);
+  }
+}

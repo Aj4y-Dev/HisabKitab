@@ -20,6 +20,7 @@ import { StockTransactionModule } from './stock-transaction/stock-transaction.mo
 import { InvoiceItemModule } from './invoice-item/invoice-item.module';
 import { PurchaseModule } from './purchase/purchase.module';
 import { PurchaseItemModule } from './purchase-item/purchase-item.module';
+import { SavingsGoalModule } from './savings-goal/savings-goal.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -55,6 +56,7 @@ import jwtConfig from './config/jwt.config';
     InvoiceItemModule,
     PurchaseModule,
     PurchaseItemModule,
+    SavingsGoalModule,
   ],
   controllers: [AppController],
   providers: [AppService],
