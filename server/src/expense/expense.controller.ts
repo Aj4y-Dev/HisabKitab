@@ -1,0 +1,69 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { ExpenseService } from './expense.service';
+import { CreateExpenseDto } from './dto/create-expense.dto';
+import { UpdateExpenseDto } from './dto/update-expense.dto';
+
+@Controller('businesses/:businessId/expenses')
+export class ExpenseController {
+  constructor(private readonly expenseService: ExpenseService) {}
+
+  @Post()
+  create(
+    @Param('businessId') businessId: string,
+    @Req() req,
+    @Body() dto: CreateExpenseDto,
+  ) {
+    return this.expenseService.create(businessId, req.user.id, dto); // adjust req.user.id to match your JwtPayload field
+  }
+
+  @Get()
+  findAll(
+    @Param('businessId') businessId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.expenseService.findAll(businessId, from, to);
+  }
+
+  @Get('summary')
+  getCategorySummary(
+    @Param('businessId') businessId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.expenseService.getCategorySummary(businessId, from, to);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @Param('businessId') businessId: string) {
+    return this.expenseService.findOne(id, businessId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Param('businessId') businessId: string,
+    @Body() dto: UpdateExpenseDto,
+  ) {
+    return this.expenseService.update(id, businessId, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('businessId') businessId: string) {
+    return this.expenseService.remove(id, businessId);
+  }
+}
