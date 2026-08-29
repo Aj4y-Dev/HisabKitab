@@ -1,0 +1,37 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { GoalContributionService } from './goal-contribution.service';
+import { CreateGoalContributionDto } from './dto/create-goal-contribution.dto';
+
+@Controller('goals/:goalId/contributions')
+export class GoalContributionController {
+  constructor(private readonly contributionService: GoalContributionService) {}
+
+  @Get()
+  findAll(@Param('goalId') goalId: string) {
+    return this.contributionService.findAllForGoal(goalId);
+  }
+
+  @Post()
+  create(
+    @Param('goalId') goalId: string,
+    @Body() dto: CreateGoalContributionDto,
+  ) {
+    return this.contributionService.recordContribution(goalId, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('goalId') goalId: string) {
+    return this.contributionService.remove(id, goalId);
+  }
+}
