@@ -1,0 +1,229 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, Repository, EntityManager } from 'typeorm';
+import {
+  StockTransaction,
+  StockTransactionType,
+} from './entities/stock-transaction.entity';
+import { Product } from 'src/product/entities/product.entity';
+
+interface RecordTransactionParams {
+  productId: string;
+  businessId: string;
+  type: StockTransactionType;
+  quantity: number;
+  reason?: string;
+  performedBy?: string;
+  isSignedQuantity?: boolean;
+}
+
+@Injectable()
+export class StockTransactionService {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @InjectRepository(StockTransaction)
+    private readonly stockTxnRepo: Repository<StockTransaction>,
+  ) {}
+
+  async findAllForProduct(
+    productId: string,
+    businessId: string,
+  ): Promise<StockTransaction[]> {
+    return this.stockTxnRepo.find({
+      where: { productId, businessId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  recordStockIn(
+    productId: string,
+    businessId: string,
+    quantity: number,
+    reason?: string,
+    performedBy?: string,
+    manager?: EntityManager,
+  ) {
+    return this.recordTransaction(
+      {
+        productId,
+        businessId,
+        type: StockTransactionType.STOCK_IN,
+        quantity,
+        reason,
+        performedBy,
+      },
+      manager,
+    );
+  }
+
+  recordStockOut(
+    productId: string,
+    businessId: string,
+    quantity: number,
+    reason?: string,
+    performedBy?: string,
+    manager?: EntityManager,
+  ) {
+    return this.recordTransaction(
+      {
+        productId,
+        businessId,
+        type: StockTransactionType.STOCK_OUT,
+        quantity,
+        reason,
+        performedBy,
+      },
+      manager,
+    );
+  }
+
+  recordSale(
+    productId: string,
+    businessId: string,
+    quantity: number,
+    reason?: string,
+    manager?: EntityManager,
+  ) {
+    return this.recordTransaction(
+      {
+        productId,
+        businessId,
+        type: StockTransactionType.SALE,
+        quantity,
+        reason,
+      },
+      manager,
+    );
+  }
+
+  recordReturn(
+    productId: string,
+    businessId: string,
+    quantity: number,
+    reason?: string,
+    manager?: EntityManager,
+  ) {
+    return this.recordTransaction(
+      {
+        productId,
+        businessId,
+        type: StockTransactionType.RETURN,
+        quantity,
+        reason,
+      },
+      manager,
+    );
+  }
+
+  recordAdjustment(
+    productId: string,
+    businessId: string,
+    quantity: number,
+    reason: string,
+    performedBy?: string,
+    manager?: EntityManager,
+  ) {
+    if (quantity === 0) {
+      throw new BadRequestException('Adjustment quantity cannot be zero');
+    }
+    return this.recordTransaction(
+      {
+        productId,
+        businessId,
+        type: StockTransactionType.ADJUSTMENT,
+        quantity,
+        reason,
+        performedBy,
+        isSignedQuantity: true,
+      },
+      manager,
+    );
+  }
+
+  /**
+   * Accepts an optional external `manager` so callers (e.g. invoice line
+   * items, once those exist) can join this into a larger transaction —
+   * same pattern as KhataService.
+   */
+  private async recordTransaction(
+    params: RecordTransactionParams,
+    manager?: EntityManager,
+  ): Promise<StockTransaction> {
+    if (manager) {
+      return this.executeTransaction(params, manager);
+    }
+    return this.dataSource.transaction((txManager) =>
+      this.executeTransaction(params, txManager),
+    );
+  }
+
+  /**
+   * Locks the product row for the transaction so new_stock is always
+   * computed from a consistent read — a sale and a restock landing at the
+   * same instant queue up instead of racing.
+   */
+  private async executeTransaction(
+    params: RecordTransactionParams,
+    manager: EntityManager,
+  ): Promise<StockTransaction> {
+    const {
+      productId,
+      businessId,
+      type,
+      quantity,
+      reason,
+      performedBy,
+      isSignedQuantity,
+    } = params;
+
+    if (!isSignedQuantity && quantity <= 0) {
+      throw new BadRequestException('Quantity must be positive');
+    }
+
+    const product = await manager.findOne(Product, {
+      where: { id: productId, businessId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const increasesStock =
+      type === StockTransactionType.STOCK_IN ||
+      type === StockTransactionType.RETURN;
+
+    const delta = isSignedQuantity
+      ? quantity
+      : increasesStock
+        ? quantity
+        : -quantity; // STOCK_OUT and SALE both reduce stock
+
+    const prevStock = product.currentStock;
+    const newStock = prevStock + delta;
+
+    if (newStock < 0) {
+      throw new BadRequestException('Insufficient stock for this transaction');
+    }
+
+    product.currentStock = newStock;
+    await manager.save(Product, product);
+
+    const txn = manager.create(StockTransaction, {
+      businessId,
+      productId,
+      type,
+      quantity: Math.abs(quantity),
+      prevStock,
+      newStock,
+      reason,
+      performedBy: performedBy ?? null,
+    });
+
+    return manager.save(StockTransaction, txn);
+  }
+}
