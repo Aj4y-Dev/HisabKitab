@@ -5,8 +5,10 @@ import {
   ManyToOne,
   JoinColumn,
   CreateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { User } from 'src/auth/entities/auth.entity';
+import { Staff } from 'src/staff/entities/staff.entity';
 
 export enum BusinessStatus {
   ACTIVE = 'ACTIVE',
@@ -78,6 +80,9 @@ export class Business {
     default: BusinessStatus.ACTIVE,
   })
   status!: BusinessStatus;
+
+  @OneToMany(() => Staff, (staff) => staff.business)
+  staff!: Staff[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;

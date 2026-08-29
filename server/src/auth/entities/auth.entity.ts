@@ -10,6 +10,7 @@ import {
 import { RegistrationStatus, TenantType } from '../enums';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Family } from 'src/families/entities/family.entity';
+import { Staff } from 'src/staff/entities/staff.entity';
 
 @Entity('users')
 export class User {
@@ -78,6 +79,12 @@ export class User {
 
   @OneToMany(() => Family, (family) => family.account)
   families!: Family[];
+
+  @OneToMany(() => Staff, (staff) => staff.business)
+  staff!: Staff[];
+
+  @OneToMany(() => Staff, (staff) => staff.account)
+  staffMemberships!: Staff[];
 
   @Column({ nullable: true })
   lastLoginAt?: Date;
