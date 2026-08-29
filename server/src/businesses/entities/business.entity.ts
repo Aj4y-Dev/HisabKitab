@@ -11,6 +11,7 @@ import { User } from 'src/auth/entities/auth.entity';
 import { Staff } from 'src/staff/entities/staff.entity';
 import { Customer } from 'src/customer/entities/customer.entity';
 import { Supplier } from 'src/supplier/entities/supplier.entity';
+import { Product } from 'src/product/entities/product.entity';
 
 export enum BusinessStatus {
   ACTIVE = 'ACTIVE',
@@ -91,6 +92,9 @@ export class Business {
 
   @OneToMany(() => Supplier, (supplier) => supplier.business)
   suppliers!: Supplier[];
+
+  @OneToMany(() => Product, (product) => product.business)
+  products!: Product[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
