@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { User } from 'src/auth/entities/auth.entity';
 import { Staff } from 'src/staff/entities/staff.entity';
+import { Customer } from 'src/customer/entities/customer.entity';
 
 export enum BusinessStatus {
   ACTIVE = 'ACTIVE',
@@ -83,6 +84,9 @@ export class Business {
 
   @OneToMany(() => Staff, (staff) => staff.business)
   staff!: Staff[];
+
+  @OneToMany(() => Customer, (customer) => customer.business)
+  customers!: Customer[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
