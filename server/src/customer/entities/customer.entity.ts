@@ -10,6 +10,8 @@ import {
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { KhataEntry } from 'src/khata-entry/entities/khata-entry.entity';
+import { Invoice } from 'src/invoice/entities/invoice.entity';
+
 // Postgres numeric/decimal columns come back as strings from the driver.
 // This keeps entity values as real numbers without losing precision on write.
 const decimalTransformer: ValueTransformer = {
@@ -91,6 +93,9 @@ export class Customer {
 
   @OneToMany(() => KhataEntry, (entry) => entry.customer)
   khataEntries!: KhataEntry[];
+
+  @OneToMany(() => Invoice, (invoice) => invoice.customer)
+  invoices!: Invoice[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
