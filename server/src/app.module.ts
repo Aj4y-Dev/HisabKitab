@@ -11,6 +11,7 @@ import { FamilyMembersModule } from './family-members/family-members.module';
 import { BusinessesModule } from './businesses/businesses.module';
 import { FamiliesModule } from './families/families.module';
 import { StaffModule } from './staff/staff.module';
+import { PermissionsModule } from './permissions/permissions.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -37,6 +38,7 @@ import jwtConfig from './config/jwt.config';
     BusinessesModule,
     FamiliesModule,
     StaffModule,
+    PermissionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
