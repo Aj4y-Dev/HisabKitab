@@ -5,8 +5,10 @@ import {
   ManyToOne,
   JoinColumn,
   ValueTransformer,
+  OneToMany,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
+import { Purchase } from 'src/purchase/entities/purchase.entity';
 
 const decimalTransformer: ValueTransformer = {
   to: (value?: number) => value,
@@ -59,6 +61,9 @@ export class Supplier {
     transformer: decimalTransformer,
   })
   outstanding!: number;
+
+  @OneToMany(() => Purchase, (purchase) => purchase.supplier)
+  purchases!: Purchase[];
 
   @Column({
     type: 'varchar',
