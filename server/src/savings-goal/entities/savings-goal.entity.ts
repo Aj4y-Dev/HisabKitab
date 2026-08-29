@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 import { Family } from 'src/families/entities/family.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
-// import { GoalContribution } from 'src/goal-contribution/entities/goal-contribution.entity';
+import { GoalContribution } from 'src/goal-contribution/entities/goal-contribution.entity';
 
 const decimalTransformer: ValueTransformer = {
   to: (value?: number) => value,
@@ -82,6 +82,6 @@ export class SavingsGoal {
   })
   status!: SavingsGoalStatus;
 
-  //   @OneToMany(() => GoalContribution, (c) => c.goal)
-  //   contributions!: GoalContribution[];
+  @OneToMany(() => GoalContribution, (c) => c.goal)
+  contributions!: GoalContribution[];
 }

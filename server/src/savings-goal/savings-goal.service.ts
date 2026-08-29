@@ -30,7 +30,7 @@ export class SavingsGoalService {
   async findOne(id: string, familyId: string): Promise<SavingsGoal> {
     const goal = await this.savingsGoalRepo.findOne({
       where: { id, familyId },
-      // relations: { owner: true, contributions: true },
+      relations: { owner: true, contributions: true },
     });
 
     if (!goal) {
