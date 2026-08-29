@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { User } from 'src/auth/entities/auth.entity';
 import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
+import { Allowance } from 'src/allowance/entities/allowance.entity';
 
 export enum PrivacyMode {
   PRIVATE = 'PRIVATE',
@@ -63,6 +64,9 @@ export class Family {
 
   @OneToMany(() => SavingsGoal, (goal) => goal.family)
   savingsGoals!: SavingsGoal[];
+
+  @OneToMany(() => Allowance, (allowance) => allowance.family)
+  allowances!: Allowance[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;

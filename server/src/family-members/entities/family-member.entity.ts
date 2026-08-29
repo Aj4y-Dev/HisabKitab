@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
 import { GoalContribution } from 'src/goal-contribution/entities/goal-contribution.entity';
+import { Allowance } from 'src/allowance/entities/allowance.entity';
 
 @Entity('family_members')
 export class FamilyMember {
@@ -54,6 +55,12 @@ export class FamilyMember {
 
   @OneToMany(() => GoalContribution, (c) => c.member)
   contributions!: GoalContribution[];
+
+  @OneToMany(() => Allowance, (allowance) => allowance.child)
+  allowancesReceived!: Allowance[];
+
+  @OneToMany(() => Allowance, (allowance) => allowance.parent)
+  allowancesGranted!: Allowance[];
 
   @CreateDateColumn({ type: 'timestamp' })
   joined_at!: Date;

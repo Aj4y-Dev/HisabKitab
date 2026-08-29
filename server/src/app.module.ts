@@ -22,6 +22,7 @@ import { PurchaseModule } from './purchase/purchase.module';
 import { PurchaseItemModule } from './purchase-item/purchase-item.module';
 import { SavingsGoalModule } from './savings-goal/savings-goal.module';
 import { GoalContributionModule } from './goal-contribution/goal-contribution.module';
+import { AllowanceModule } from './allowance/allowance.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -59,6 +60,7 @@ import jwtConfig from './config/jwt.config';
     PurchaseItemModule,
     SavingsGoalModule,
     GoalContributionModule,
+    AllowanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
