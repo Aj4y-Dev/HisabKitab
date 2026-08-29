@@ -1,0 +1,122 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, IsNull } from 'typeorm';
+import { Category } from './entities/category.entity';
+import { CreateCategoryDto } from './dto/create-category.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
+
+@Injectable()
+export class CategoryService {
+  constructor(
+    @InjectRepository(Category)
+    private readonly categoryRepo: Repository<Category>,
+  ) {}
+
+  async create(businessId: string, dto: CreateCategoryDto): Promise<Category> {
+    if (dto.parentId) {
+      await this.assertBelongsToBusiness(dto.parentId, businessId);
+    }
+
+    const category = this.categoryRepo.create({ ...dto, businessId });
+    return this.categoryRepo.save(category);
+  }
+
+  async findAll(businessId: string): Promise<Category[]> {
+    return this.categoryRepo.find({
+      where: { businessId },
+      order: { name: 'ASC' },
+    });
+  }
+
+  /**
+   * Returns only top-level categories with their direct children attached —
+   * handy for rendering a nested picker in one query instead of N+1.
+   */
+  async findTree(businessId: string): Promise<Category[]> {
+    return this.categoryRepo.find({
+      where: { businessId, parentId: IsNull() },
+      relations: { children: true },
+      order: { name: 'ASC' },
+    });
+  }
+
+  async findOne(id: string, businessId: string): Promise<Category> {
+    const category = await this.categoryRepo.findOne({
+      where: { id, businessId },
+    });
+
+    if (!category) {
+      throw new NotFoundException('Category not found');
+    }
+
+    return category;
+  }
+
+  async update(
+    id: string,
+    businessId: string,
+    dto: UpdateCategoryDto,
+  ): Promise<Category> {
+    const category = await this.findOne(id, businessId);
+
+    if (dto.parentId) {
+      if (dto.parentId === id) {
+        throw new BadRequestException('A category cannot be its own parent');
+      }
+      await this.assertBelongsToBusiness(dto.parentId, businessId);
+      await this.assertNoCycle(id, dto.parentId, businessId);
+    }
+
+    Object.assign(category, dto);
+    return this.categoryRepo.save(category);
+  }
+
+  async remove(id: string, businessId: string): Promise<void> {
+    const category = await this.findOne(id, businessId);
+    // onDelete: 'SET NULL' on children means removing a parent just
+    // orphans its children to top-level rather than cascading deletes —
+    // confirm that's the behavior you want before this ships.
+    await this.categoryRepo.remove(category);
+  }
+
+  private async assertBelongsToBusiness(
+    id: string,
+    businessId: string,
+  ): Promise<void> {
+    const exists = await this.categoryRepo.exists({
+      where: { id, businessId },
+    });
+    if (!exists) {
+      throw new NotFoundException('Parent category not found');
+    }
+  }
+
+  /**
+   * Walks up the ancestor chain of the proposed new parent to make sure
+   * you're not about to create a cycle (e.g. A → B → C → A), which would
+   * make findTree() and any recursive lookup infinite-loop.
+   */
+  private async assertNoCycle(
+    categoryId: string,
+    newParentId: string,
+    businessId: string,
+  ): Promise<void> {
+    let currentId: string | null = newParentId;
+
+    while (currentId) {
+      if (currentId === categoryId) {
+        throw new BadRequestException(
+          'This change would create a circular category hierarchy',
+        );
+      }
+      const current = await this.categoryRepo.findOne({
+        where: { id: currentId, businessId },
+      });
+      currentId = current?.parentId ?? null;
+    }
+  }
+}

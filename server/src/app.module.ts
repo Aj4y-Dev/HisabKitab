@@ -13,6 +13,7 @@ import { FamiliesModule } from './families/families.module';
 import { StaffModule } from './staff/staff.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProductModule } from './product/product.module';
+import { CategoryModule } from './category/category.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -41,6 +42,7 @@ import jwtConfig from './config/jwt.config';
     StaffModule,
     PermissionsModule,
     ProductModule,
+    CategoryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

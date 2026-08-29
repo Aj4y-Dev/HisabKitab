@@ -9,7 +9,7 @@ import {
   ValueTransformer,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
-// import { Category } from 'src/category/entities/category.entity';
+import { Category } from 'src/category/entities/category.entity';
 
 const decimalTransformer: ValueTransformer = {
   to: (value?: number) => value,
@@ -41,12 +41,12 @@ export class Product {
   @Column({ name: 'category_id', type: 'uuid', nullable: true })
   categoryId!: string | null;
 
-  //   @ManyToOne(() => Category, (category) => category.products, {
-  //     onDelete: 'SET NULL',
-  //     nullable: true,
-  //   })
-  //   @JoinColumn({ name: 'category_id' })
-  //   category: Category | null;
+  @ManyToOne(() => Category, (category) => category.products, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
+  @JoinColumn({ name: 'category_id' })
+  category!: Category | null;
 
   @Column({ type: 'varchar' })
   name!: string;
