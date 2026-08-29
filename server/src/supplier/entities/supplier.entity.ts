@@ -1,14 +1,22 @@
 import {
-  Column,
-  CreateDateColumn,
   Entity,
   PrimaryGeneratedColumn,
-  UpdateDateColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  ValueTransformer,
 } from 'typeorm';
+import { Business } from 'src/businesses/entities/business.entity';
+
+const decimalTransformer: ValueTransformer = {
+  to: (value?: number) => value,
+  from: (value?: string) =>
+    value === null || value === undefined ? value : parseFloat(value),
+};
 
 export enum SupplierStatus {
-  ACTIVE = 'active',
-  INACTIVE = 'inactive',
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
 }
 
 @Entity('suppliers')
@@ -16,79 +24,45 @@ export class Supplier {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  /**
-   * TEMPORARY:
-   * Currently associates the supplier with the authenticated user.
-   *
-   * FUTURE:
-   * Replace this with tenantId/businessId when the
-   * Tenant/Business module is implemented.
-   */
-  @Column({
-    name: 'owner_id',
-    type: 'uuid',
-  })
-  ownerId!: string;
+  @Column({ name: 'business_id', type: 'uuid' })
+  businessId!: string;
 
-  @Column({
-    type: 'varchar',
-    length: 100,
+  @ManyToOne(() => Business, (business) => business.suppliers, {
+    onDelete: 'CASCADE',
   })
+  @JoinColumn({ name: 'business_id' })
+  business!: Business;
+
+  @Column({ type: 'varchar' })
   name!: string;
 
-  @Column({
-    type: 'varchar',
-    length: 150,
-    nullable: true,
-  })
-  company?: string;
+  @Column({ type: 'varchar', nullable: true })
+  company!: string;
 
-  @Column({
-    type: 'varchar',
-    length: 255,
-    nullable: true,
-  })
-  address?: string;
+  @Column({ type: 'varchar', nullable: true })
+  phone!: string;
 
-  @Column({
-    type: 'varchar',
-    length: 20,
-    nullable: true,
-  })
-  phone?: string;
+  @Column({ type: 'varchar', nullable: true })
+  email!: string;
 
-  @Column({
-    type: 'varchar',
-    length: 150,
-    nullable: true,
-  })
-  email?: string;
+  @Column({ type: 'text', nullable: true })
+  address!: string;
 
-  @Column({
-    type: 'varchar',
-    length: 20,
-    nullable: true,
-  })
-  pan?: string;
+  @Column({ type: 'varchar', nullable: true })
+  pan!: string;
 
   @Column({
     type: 'decimal',
-    precision: 12,
+    precision: 14,
     scale: 2,
     default: 0,
+    transformer: decimalTransformer,
   })
   outstanding!: number;
 
   @Column({
-    type: 'enum',
-    enum: SupplierStatus,
+    type: 'varchar',
     default: SupplierStatus.ACTIVE,
   })
   status!: SupplierStatus;
-
-  @CreateDateColumn()
-  createdAt!: Date;
-
-  @UpdateDateColumn()
-  updatedAt!: Date;
 }
