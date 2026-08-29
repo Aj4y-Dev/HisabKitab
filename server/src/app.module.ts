@@ -15,6 +15,7 @@ import { PermissionsModule } from './permissions/permissions.module';
 import { ProductModule } from './product/product.module';
 import { CategoryModule } from './category/category.module';
 import { KhataEntryModule } from './khata-entry/khata-entry.module';
+import { InvoiceModule } from './invoice/invoice.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -45,6 +46,7 @@ import jwtConfig from './config/jwt.config';
     ProductModule,
     CategoryModule,
     KhataEntryModule,
+    InvoiceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
