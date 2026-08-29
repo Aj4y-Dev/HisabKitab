@@ -7,10 +7,12 @@ import {
   CreateDateColumn,
   Index,
   ValueTransformer,
+  OneToMany,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Customer } from 'src/customer/entities/customer.entity';
 import { User } from 'src/auth/entities/auth.entity';
+import { InvoiceItem } from 'src/invoice-item/entities/invoice-item.entity';
 
 const decimalTransformer: ValueTransformer = {
   to: (value?: number) => value,
@@ -114,6 +116,9 @@ export class Invoice {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'created_by' })
   creator!: User;
+
+  @OneToMany(() => InvoiceItem, (item) => item.invoice)
+  items!: InvoiceItem[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;

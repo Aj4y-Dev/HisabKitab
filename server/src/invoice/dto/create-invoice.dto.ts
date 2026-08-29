@@ -5,27 +5,44 @@ import {
   Min,
   IsEnum,
   IsString,
+  IsArray,
+  ValidateNested,
+  IsInt,
+  IsPositive,
+  ArrayMinSize,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { PaymentMethod } from '../entities/invoice.entity';
+
+export class CreateInvoiceItemDto {
+  @IsUUID()
+  productId!: string;
+
+  @IsInt()
+  @IsPositive()
+  quantity!: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  discount?: number;
+}
 
 export class CreateInvoiceDto {
   @IsOptional()
   @IsUUID()
   customerId?: string;
 
-  @IsNumber()
-  @Min(0)
-  subtotal!: number;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateInvoiceItemDto)
+  items!: CreateInvoiceItemDto[];
 
   @IsOptional()
   @IsNumber()
   @Min(0)
-  taxAmount?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  discount?: number;
+  invoiceDiscount?: number;
 
   @IsEnum(PaymentMethod)
   paymentMethod!: PaymentMethod;

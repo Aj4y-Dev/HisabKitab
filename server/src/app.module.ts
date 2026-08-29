@@ -17,6 +17,7 @@ import { CategoryModule } from './category/category.module';
 import { KhataEntryModule } from './khata-entry/khata-entry.module';
 import { InvoiceModule } from './invoice/invoice.module';
 import { StockTransactionModule } from './stock-transaction/stock-transaction.module';
+import { InvoiceItemModule } from './invoice-item/invoice-item.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -49,6 +50,7 @@ import jwtConfig from './config/jwt.config';
     KhataEntryModule,
     InvoiceModule,
     StockTransactionModule,
+    InvoiceItemModule,
   ],
   controllers: [AppController],
   providers: [AppService],
