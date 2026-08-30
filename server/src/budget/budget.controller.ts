@@ -1,0 +1,55 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { BudgetService } from './budget.service';
+import { CreateBudgetDto } from './dto/create-budget.dto';
+import { UpdateBudgetDto } from './dto/update-budget.dto';
+
+@Controller('families/:familyId/budgets')
+export class BudgetController {
+  constructor(private readonly budgetService: BudgetService) {}
+
+  @Post()
+  create(@Param('familyId') familyId: string, @Body() dto: CreateBudgetDto) {
+    return this.budgetService.create(familyId, dto);
+  }
+
+  @Get()
+  findAll(@Param('familyId') familyId: string) {
+    return this.budgetService.findAllForFamily(familyId);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.budgetService.findOne(id, familyId);
+  }
+
+  @Get(':id/progress')
+  getProgress(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.budgetService.getProgress(id, familyId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: UpdateBudgetDto,
+  ) {
+    return this.budgetService.update(id, familyId, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.budgetService.remove(id, familyId);
+  }
+}

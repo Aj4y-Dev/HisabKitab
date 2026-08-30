@@ -12,6 +12,7 @@ import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
 import { Allowance } from 'src/allowance/entities/allowance.entity';
 import { FamilyIncome } from 'src/family-income/entities/family-income.entity';
 import { FamilyExpense } from 'src/family-expense/entities/family-expense.entity';
+import { Budget } from 'src/budget/entities/budget.entity';
 
 export enum PrivacyMode {
   PRIVATE = 'PRIVATE',
@@ -75,6 +76,9 @@ export class Family {
 
   @OneToMany(() => FamilyExpense, (expense) => expense.family)
   expenses!: FamilyExpense[];
+
+  @OneToMany(() => Budget, (budget) => budget.family)
+  budgets!: Budget[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt!: Date;
