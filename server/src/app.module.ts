@@ -24,6 +24,7 @@ import { SavingsGoalModule } from './savings-goal/savings-goal.module';
 import { GoalContributionModule } from './goal-contribution/goal-contribution.module';
 import { AllowanceModule } from './allowance/allowance.module';
 import { ExpenseModule } from './expense/expense.module';
+import { FamilyIncomeModule } from './family-income/family-income.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -63,6 +64,7 @@ import jwtConfig from './config/jwt.config';
     GoalContributionModule,
     AllowanceModule,
     ExpenseModule,
+    FamilyIncomeModule,
   ],
   controllers: [AppController],
   providers: [AppService],
