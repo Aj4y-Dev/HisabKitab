@@ -28,6 +28,7 @@ import { FamilyIncomeModule } from './family-income/family-income.module';
 import { FamilyExpenseModule } from './family-expense/family-expense.module';
 import { BudgetModule } from './budget/budget.module';
 import { BillModule } from './bill/bill.module';
+import { LoanModule } from './loan/loan.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -71,6 +72,7 @@ import jwtConfig from './config/jwt.config';
     FamilyExpenseModule,
     BudgetModule,
     BillModule,
+    LoanModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,60 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { LoanService } from './loan.service';
+import { CreateLoanDto } from './dto/create-loan.dto';
+import { UpdateLoanDto } from './dto/update-loan.dto';
+import { RecordLoanPaymentDto } from './dto/record-loan-payment.dto';
+
+@Controller('families/:familyId/loans')
+export class LoanController {
+  constructor(private readonly loanService: LoanService) {}
+
+  @Post()
+  create(@Param('familyId') familyId: string, @Body() dto: CreateLoanDto) {
+    return this.loanService.create(familyId, dto);
+  }
+
+  @Get()
+  findAll(@Param('familyId') familyId: string) {
+    return this.loanService.findAllForFamily(familyId);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.loanService.findOne(id, familyId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: UpdateLoanDto,
+  ) {
+    return this.loanService.update(id, familyId, dto);
+  }
+
+  @Post(':id/payments')
+  recordPayment(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: RecordLoanPaymentDto,
+  ) {
+    return this.loanService.recordPayment(id, familyId, dto.amount);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.loanService.remove(id, familyId);
+  }
+}
