@@ -1,0 +1,67 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { FamilyIncomeService } from './family-income.service';
+import { CreateFamilyIncomeDto } from './dto/create-family-income.dto';
+import { UpdateFamilyIncomeDto } from './dto/update-family-income.dto';
+
+@Controller('families/:familyId/incomes')
+export class FamilyIncomeController {
+  constructor(private readonly familyIncomeService: FamilyIncomeService) {}
+
+  @Post()
+  create(
+    @Param('familyId') familyId: string,
+    @Body() dto: CreateFamilyIncomeDto,
+  ) {
+    return this.familyIncomeService.create(familyId, dto);
+  }
+
+  @Get()
+  findAll(
+    @Param('familyId') familyId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.familyIncomeService.findAllForFamily(familyId, from, to);
+  }
+
+  @Get('summary')
+  getMemberSummary(
+    @Param('familyId') familyId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.familyIncomeService.getMemberSummary(familyId, from, to);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.familyIncomeService.findOne(id, familyId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: UpdateFamilyIncomeDto,
+  ) {
+    return this.familyIncomeService.update(id, familyId, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.familyIncomeService.remove(id, familyId);
+  }
+}

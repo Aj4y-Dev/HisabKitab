@@ -8,6 +8,7 @@ import {
 import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
 import { GoalContribution } from 'src/goal-contribution/entities/goal-contribution.entity';
 import { Allowance } from 'src/allowance/entities/allowance.entity';
+import { FamilyIncome } from 'src/family-income/entities/family-income.entity';
 
 @Entity('family_members')
 export class FamilyMember {
@@ -61,6 +62,9 @@ export class FamilyMember {
 
   @OneToMany(() => Allowance, (allowance) => allowance.parent)
   allowancesGranted!: Allowance[];
+
+  @OneToMany(() => FamilyIncome, (income) => income.member)
+  incomes!: FamilyIncome[];
 
   @CreateDateColumn({ type: 'timestamp' })
   joined_at!: Date;
