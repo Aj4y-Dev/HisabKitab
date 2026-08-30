@@ -7,6 +7,8 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.getHttpAdapter().getInstance().set('trust proxy', 1); // trust first hop (your reverse proxy) — without this, x-forwarded-for is ignored and req.ip is wrong in production
+
   app.use(cookieParser());
 
   app.useGlobalPipes(
