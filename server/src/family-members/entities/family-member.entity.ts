@@ -12,6 +12,7 @@ import { FamilyIncome } from 'src/family-income/entities/family-income.entity';
 import { FamilyExpense } from 'src/family-expense/entities/family-expense.entity';
 import { Budget } from 'src/budget/entities/budget.entity';
 import { Bill } from 'src/bill/entities/bill.entity';
+import { Loan } from 'src/loan/entities/loan.entity';
 
 @Entity('family_members')
 export class FamilyMember {
@@ -77,6 +78,9 @@ export class FamilyMember {
 
   @OneToMany(() => Bill, (bill) => bill.payer)
   billsPaid!: Bill[];
+
+  @OneToMany(() => Loan, (loan) => loan.member)
+  loans!: Loan[];
 
   @CreateDateColumn({ type: 'timestamp' })
   joined_at!: Date;
