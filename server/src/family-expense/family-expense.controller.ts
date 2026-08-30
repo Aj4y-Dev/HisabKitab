@@ -1,0 +1,67 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { FamilyExpenseService } from './family-expense.service';
+import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
+import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
+
+@Controller('families/:familyId/expenses')
+export class FamilyExpenseController {
+  constructor(private readonly familyExpenseService: FamilyExpenseService) {}
+
+  @Post()
+  create(
+    @Param('familyId') familyId: string,
+    @Body() dto: CreateFamilyExpenseDto,
+  ) {
+    return this.familyExpenseService.create(familyId, dto);
+  }
+
+  @Get()
+  findAll(
+    @Param('familyId') familyId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.familyExpenseService.findAllForFamily(familyId, from, to);
+  }
+
+  @Get('summary')
+  getCategorySummary(
+    @Param('familyId') familyId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.familyExpenseService.getCategorySummary(familyId, from, to);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.familyExpenseService.findOne(id, familyId);
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @Body() dto: UpdateFamilyExpenseDto,
+  ) {
+    return this.familyExpenseService.update(id, familyId, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string, @Param('familyId') familyId: string) {
+    return this.familyExpenseService.remove(id, familyId);
+  }
+}
