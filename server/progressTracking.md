@@ -100,3 +100,5 @@ pnpm add -D @types/request-ip
 3. Confirm `family_expenses.shared_with` shape before any frontend work depends on it.
 4. Apply `@Audit()` to the Tier 1/2 routes once ready (staff, permissions, khata, invoices, loan payments).
 5. Decide the purchase stock-timing question (order-time vs receive-time).
+
+Now i need to make a Notification real time and then proper error handling and the authentication and authorization part 
