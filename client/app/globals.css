@@ -106,6 +106,7 @@ a:hover {
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 
 html.dark body {
