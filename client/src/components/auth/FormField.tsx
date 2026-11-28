@@ -38,6 +38,8 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
             ref={ref}
             id={id}
             type={inputType}
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-error` : undefined}
             className={`[&::-ms-reveal]:hidden [&::-ms-clear]:hidden w-full rounded-lg border bg-[var(--color-white)] py-2.5 pl-10 ${
               isPassword ? "pr-10" : "pr-3.5"
             } text-sm text-[var(--color-charcoal)] outline-none transition-colors placeholder:text-[var(--color-muted-text)] focus:border-[var(--color-steel-blue)] focus:ring-2 focus:ring-[var(--color-sky-accent)]/25 ${
@@ -49,7 +51,6 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
             <button
               type="button"
               onClick={() => setVisible((v) => !v)}
-              tabIndex={-1}
               className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-charcoal)]"
               aria-label={visible ? "Hide password" : "Show password"}
             >
@@ -62,7 +63,13 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
           )}
         </div>
         {error && (
-          <p className="mt-1.5 text-xs font-medium text-red-500">{error}</p>
+          <p
+            id={`${id}-error`}
+            role="alert"
+            className="mt-1.5 text-xs font-medium text-red-500"
+          >
+            {error}
+          </p>
         )}
       </div>
     );

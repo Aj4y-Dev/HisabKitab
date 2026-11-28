@@ -1,7 +1,8 @@
 "use client";
 
-import { motion, AnimatePresence } from "motion/react";
 import { AlertTriangle } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -16,7 +17,8 @@ interface ConfirmDialogProps {
 
 /**
  * Shared confirmation dialog used for delete/destructive actions.
- * Extracted from the identical pattern across 10+ feature pages.
+ * Built on Radix Dialog (via components/ui/dialog), so focus trap,
+ * Escape-to-close, and aria-modal/role="dialog" are handled automatically.
  */
 export default function ConfirmDialog({
   open,
@@ -28,66 +30,47 @@ export default function ConfirmDialog({
   cancelLabel = "Cancel",
   variant = "danger",
 }: ConfirmDialogProps) {
-  const confirmClasses =
-    variant === "danger"
-      ? "bg-red-600 text-white hover:bg-red-700"
-      : "bg-marigold text-charcoal hover:bg-marigold-dark";
+  const iconWrapClasses =
+    variant === "danger" ? "bg-destructive/10" : "bg-warning/10";
+  const iconClasses = variant === "danger" ? "text-destructive" : "text-warning";
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-          onClick={onClose}
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-xl border border-border dark:border-dark-border bg-white dark:bg-dark-surface shadow-xl p-6 text-center"
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-sm gap-0 rounded-xl border border-border bg-card p-6 text-center ring-0 shadow-xl"
+      >
+        <div className="flex justify-center mb-3">
+          <div
+            className={`flex items-center justify-center w-12 h-12 rounded-full ${iconWrapClasses}`}
           >
-            <div className="flex justify-center mb-3">
-              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-50 dark:bg-red-500/15">
-                <AlertTriangle
-                  size={24}
-                  className="text-red-500 dark:text-red-400"
-                  strokeWidth={2}
-                />
-              </div>
-            </div>
-            <h3 className="text-base font-semibold text-charcoal dark:text-dark-text">
-              {title}
-            </h3>
-            <p className="mt-1.5 text-sm text-muted dark:text-dark-muted">
-              {message}
-            </p>
-            <div className="mt-5 flex gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 rounded-lg border border-border dark:border-dark-border py-2 text-sm font-semibold text-charcoal dark:text-dark-text hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 transition-colors"
-              >
-                {cancelLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onConfirm();
-                  onClose();
-                }}
-                className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${confirmClasses}`}
-              >
-                {confirmLabel}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            <AlertTriangle size={24} className={iconClasses} strokeWidth={2} />
+          </div>
+        </div>
+        <DialogTitle className="text-base font-semibold text-card-foreground">
+          {title}
+        </DialogTitle>
+        <p className="mt-1.5 text-sm text-muted-foreground">{message}</p>
+        <div className="mt-5 flex gap-3">
+          <Button variant="outline" className="flex-1" onClick={onClose}>
+            {cancelLabel}
+          </Button>
+          <Button
+            variant={variant === "danger" ? "destructive" : "default"}
+            className={
+              variant === "danger"
+                ? "flex-1 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : "flex-1"
+            }
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+          >
+            {confirmLabel}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
