@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { Menu, X, ChevronDown, ArrowRight, BookOpen } from "lucide-react";
@@ -18,6 +19,7 @@ const resourceLinks = [
 ];
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
 
@@ -37,15 +39,21 @@ export default function Navbar() {
 
           {/* Desktop nav links — centered */}
           <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 md:flex">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="text-base font-medium text-charcoal transition-colors hover:text-navy"
-              >
-                {link.name}
-              </Link>
-            ))}
+            {navLinks.map((link) => {
+              const isActive = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`text-base font-medium transition-colors hover:text-navy ${
+                    isActive ? "text-navy" : "text-charcoal"
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
 
             {/* Resources dropdown */}
             <div
@@ -120,16 +128,22 @@ export default function Navbar() {
             className="overflow-hidden border-t border-border md:hidden"
           >
             <div className="px-6 pb-5 pt-3">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className="block px-2 py-3 text-base font-medium text-charcoal hover:text-navy"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  {link.name}
-                </Link>
-              ))}
+              {navLinks.map((link) => {
+                const isActive = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`block px-2 py-3 text-base font-medium hover:text-navy ${
+                      isActive ? "text-navy" : "text-charcoal"
+                    }`}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {link.name}
+                  </Link>
+                );
+              })}
 
               <p className="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">
                 Resources

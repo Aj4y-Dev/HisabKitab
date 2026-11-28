@@ -34,13 +34,19 @@ export default function Topbar({ userName = "Ramesh" }: { userName?: string }) {
         </button>
 
         {/* Notifications */}
-        <button className="relative flex items-center justify-center w-9 h-9 rounded-lg hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 transition-colors">
+        <button
+          aria-label="Notifications"
+          className="relative flex items-center justify-center w-9 h-9 rounded-lg hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 transition-colors"
+        >
           <Bell size={17} className="text-charcoal dark:text-dark-text" />
           <span className="absolute top-2 right-2 w-2 h-2 bg-marigold rounded-full ring-2 ring-white dark:ring-dark-surface" />
         </button>
 
         {/* Profile */}
-        <button className="flex items-center gap-2.5 pl-3 border-l border-border dark:border-dark-border">
+        <button
+          aria-label={`Account menu for ${userName}`}
+          className="flex items-center gap-2.5 pl-3 border-l border-border dark:border-dark-border"
+        >
           <div className="w-9 h-9 rounded-full bg-navy text-white flex items-center justify-center text-sm font-semibold">
             {userName.charAt(0)}
           </div>
