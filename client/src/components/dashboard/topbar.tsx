@@ -4,7 +4,7 @@ import { Bell, Search, ChevronDown, Sun, Moon } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 
 export default function Topbar({ userName = "Ramesh" }: { userName?: string }) {
-  const { theme, toggleTheme } = useTheme();
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   return (
     <header className="h-20 bg-white dark:bg-dark-surface border-b border-border dark:border-dark-border flex items-center justify-between px-6 sticky top-0 z-10 shadow-sm">
@@ -26,7 +26,7 @@ export default function Topbar({ userName = "Ramesh" }: { userName?: string }) {
           className="flex items-center justify-center w-9 h-9 rounded-lg hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 transition-colors"
           aria-label="Toggle theme"
         >
-          {theme === "dark" ? (
+          {resolvedTheme === "dark" ? (
             <Sun size={17} className="text-marigold" />
           ) : (
             <Moon size={17} className="text-steel-blue" />

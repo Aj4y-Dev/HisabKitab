@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import GuardedLink from "@/components/guarded-link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Package,
@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { loadStoredAppearancePrefs } from "@/features/settings/appearance-apply";
 
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -45,6 +46,16 @@ export default function Sidebar() {
   const { accessToken, setAccessToken } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const prefs = loadStoredAppearancePrefs();
+    if (prefs?.sidebarDefault === "collapsed") {
+      // Reads the persisted preference post-mount (localStorage isn't
+      // available during SSR) to set the sidebar's initial collapsed state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCollapsed(true);
+    }
+  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -104,7 +115,7 @@ export default function Sidebar() {
           const isActive = pathname === item.href;
           const Icon = item.icon;
           return (
-            <Link
+            <GuardedLink
               key={item.href}
               href={item.href}
               title={collapsed ? item.name : undefined}
@@ -128,26 +139,35 @@ export default function Sidebar() {
                 }`}
               />
               {!collapsed && item.name}
-            </Link>
+            </GuardedLink>
           );
         })}
       </nav>
 
       {/* Bottom section */}
       <div className="px-3 py-4 border-t border-border dark:border-dark-border space-y-1">
-        <Link
+        <GuardedLink
           href="/dashboard/settings"
           title={collapsed ? "Settings" : undefined}
-          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-charcoal/70 dark:text-dark-muted hover:bg-pale-blue-grey/60 dark:hover:bg-dark-surface-2 hover:text-navy dark:hover:text-dark-text transition-colors ${
+          aria-current={pathname.startsWith("/dashboard/settings") ? "page" : undefined}
+          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
             collapsed ? "justify-center" : ""
+          } ${
+            pathname.startsWith("/dashboard/settings")
+              ? "bg-pale-blue-grey dark:bg-dark-surface-2 text-navy dark:text-marigold"
+              : "text-charcoal/70 dark:text-dark-muted hover:bg-pale-blue-grey/60 dark:hover:bg-dark-surface-2 hover:text-navy dark:hover:text-dark-text"
           }`}
         >
           <Settings
             size={18}
-            className="text-charcoal/50 dark:text-dark-muted shrink-0"
+            className={`shrink-0 ${
+              pathname.startsWith("/dashboard/settings")
+                ? "text-steel-blue dark:text-marigold"
+                : "text-charcoal/50 dark:text-dark-muted"
+            }`}
           />
           {!collapsed && "Settings"}
-        </Link>
+        </GuardedLink>
         <button
           onClick={handleLogout}
           disabled={loggingOut}
