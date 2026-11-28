@@ -7,17 +7,29 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { KhataService } from './khata-entry.service';
 import { RecordEntryDto } from './dto/record-entry.dto';
 import { RecordAdjustmentDto } from './dto/record-adjustment.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
+import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
+import { KhataEntry } from './entities/khata-entry.entity';
 
+@ApiTags('Khata Entries')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business or customer not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/customers/:customerId/khata')
 export class KhataController {
   constructor(private readonly khataService: KhataService) {}
 
+  @ApiPaginatedResponse(KhataEntry)
   @Get()
   findAll(
     @Param('businessId') businessId: string,
@@ -72,6 +84,7 @@ export class KhataController {
     );
   }
 
+  @ApiResponse({ status: 400, description: 'Adjustment amount cannot be zero' })
   @Post('adjustment')
   recordAdjustment(
     @Param('businessId') businessId: string,

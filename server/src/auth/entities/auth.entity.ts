@@ -7,6 +7,7 @@ import {
   Index,
   OneToMany,
 } from 'typeorm';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { RegistrationStatus, TenantType } from '../enums';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Family } from 'src/families/entities/family.entity';
@@ -28,9 +29,11 @@ export class User {
   @Column({ nullable: true })
   fullName!: string;
 
+  @ApiHideProperty()
   @Column({ nullable: true, select: false })
   passwordHash?: string; // stays null until Step 4 (set-password)
 
+  @ApiHideProperty()
   @Column({
     type: 'varchar',
     nullable: true,
@@ -38,6 +41,7 @@ export class User {
   })
   passwordResetToken?: string | null;
 
+  @ApiHideProperty()
   @Column({
     type: 'timestamp',
     nullable: true,
@@ -58,15 +62,18 @@ export class User {
   @Column({ type: 'enum', enum: TenantType, nullable: true })
   intendedTenantType?: TenantType; // set at "choose plan" step, Tenant created at Step 4
 
+  @ApiHideProperty()
   @Column({ default: false })
   isSuperadmin!: boolean; // DB-only, never exposed via any endpoint
 
+  @ApiHideProperty()
   @Column({ default: false })
   isModerator!: boolean; // settable only by an internal admin-only endpoint, guarded by isSuperadmin check
 
   @Column({ default: false })
   isActive!: boolean; // note: this should probably default TRUE, see note below
 
+  @ApiHideProperty()
   @Column({
     type: 'varchar',
     nullable: true,

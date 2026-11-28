@@ -30,6 +30,7 @@ import { PlatformAdminGuard } from '../auth/guards/platform-admin.guard';
 // endpoints now exist only for a platform admin's manual override.
 @ApiTags('Subscription')
 @ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
 @Controller('subscriptions')
 export class SubscriptionController {
   constructor(private readonly subscriptionService: SubscriptionService) {}
@@ -51,6 +52,10 @@ export class SubscriptionController {
     description: 'Subscription created successfully',
   })
   @ApiResponse({ status: 403, description: 'Platform admin access required' })
+  @ApiResponse({
+    status: 409,
+    description: 'Account already has a subscription',
+  })
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateSubscriptionDto) {
     return this.subscriptionService.create(user.id, dto);

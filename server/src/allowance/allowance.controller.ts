@@ -10,10 +10,15 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AllowanceService } from './allowance.service';
 import { CreateAllowanceDto } from './dto/create-allowance.dto';
 import { UpdateAllowanceDto } from './dto/update-allowance.dto';
 
+@ApiTags('Allowances')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or allowance not found' })
 @Controller('families/:familyId/allowances')
 export class AllowanceController {
   constructor(private readonly allowanceService: AllowanceService) {}

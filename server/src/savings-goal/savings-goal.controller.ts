@@ -10,11 +10,16 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { SavingsGoalService } from './savings-goal.service';
 import { CreateSavingsGoalDto } from './dto/create-savings-goal.dto';
 import { UpdateSavingsGoalDto } from './dto/update-savings-goal.dto';
 import { UpdateSavingsGoalStatusDto } from './dto/update-savings-goal-status.dto';
 
+@ApiTags('Savings Goals')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or savings goal not found' })
 @Controller('families/:familyId/savings-goals')
 export class SavingsGoalController {
   constructor(private readonly savingsGoalService: SavingsGoalService) {}

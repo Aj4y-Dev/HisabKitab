@@ -1,8 +1,12 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuditLogService } from './audit-logs.service';
 import { QueryAuditLogDto } from './dto/query-audit-log.dto';
 import { WorkspaceType } from './entities/audit-log.entity';
 
+@ApiTags('Audit Logs')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
 @Controller()
 export class AuditLogController {
   constructor(private readonly auditLogService: AuditLogService) {}

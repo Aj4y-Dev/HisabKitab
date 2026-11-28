@@ -10,11 +10,16 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BillService } from './bill.service';
 import { CreateBillDto } from './dto/create-bill.dto';
 import { UpdateBillDto } from './dto/update-bill.dto';
 import { MarkBillPaidDto } from './dto/mark-bill-paid.dto';
 
+@ApiTags('Bills')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or bill not found' })
 @Controller('families/:familyId/bills')
 export class BillController {
   constructor(private readonly billService: BillService) {}

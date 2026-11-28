@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { StaffService } from './staff.service';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateStaffDto } from './dto/update-staff.dto';
@@ -17,6 +18,14 @@ import { BusinessAccessGuard } from 'src/common/access-control/business-access.g
 
 // Nested under /businesses/:businessId/staff — BusinessAccessGuard
 // confirms the caller owns/manages :businessId before any handler runs.
+@ApiTags('Staff')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business or staff member not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/staff')
 export class StaffController {

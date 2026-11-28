@@ -8,18 +8,34 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PurchaseService } from './purchase.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { UpdatePurchaseStatusDto } from './dto/update-purchase.dto';
 import { RecordPurchasePaymentDto } from './dto/record-purchase-payment.dto';
 import { PurchaseQueryDto } from './dto/purchase-query.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
+import { Purchase } from './entities/purchase.entity';
 
+@ApiTags('Purchases')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business or purchase not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/purchases')
 export class PurchaseController {
   constructor(private readonly purchaseService: PurchaseService) {}
 
+  @ApiResponse({
+    status: 400,
+    description:
+      'Discount exceeds subtotal+tax, or initial payment exceeds the total',
+  })
   @Post()
   create(
     @Param('businessId') businessId: string,
@@ -28,6 +44,7 @@ export class PurchaseController {
     return this.purchaseService.create(businessId, dto);
   }
 
+  @ApiPaginatedResponse(Purchase)
   @Get()
   findAll(
     @Param('businessId') businessId: string,
@@ -41,6 +58,7 @@ export class PurchaseController {
     return this.purchaseService.findOne(id, businessId);
   }
 
+  @ApiResponse({ status: 400, description: 'Invalid status transition' })
   @Patch(':id/status')
   updateStatus(
     @Param('id') id: string,
@@ -50,6 +68,10 @@ export class PurchaseController {
     return this.purchaseService.updateStatus(id, businessId, dto.status);
   }
 
+  @ApiResponse({
+    status: 400,
+    description: 'Already fully paid, or payment exceeds the remaining balance',
+  })
   @Post(':id/payments')
   recordPayment(
     @Param('id') id: string,

@@ -4,6 +4,7 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
 } from 'typeorm';
+import { ApiHideProperty } from '@nestjs/swagger';
 
 @Entity('email_otps')
 export class EmalOtp {
@@ -13,6 +14,7 @@ export class EmalOtp {
   @Column()
   email!: string;
 
+  @ApiHideProperty()
   @Column()
   otp!: string;
 

@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CustomerService } from './customer.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -18,6 +19,14 @@ import { BusinessAccessGuard } from 'src/common/access-control/business-access.g
 
 // Nested under /businesses/:businessId/customers — BusinessAccessGuard
 // confirms the caller owns/manages :businessId before any handler runs.
+@ApiTags('Customers')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business or customer not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/customers')
 export class CustomerController {

@@ -11,12 +11,23 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { CategoryQueryDto } from './dto/category-query.dto';
+import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
+import { Category } from './entities/category.entity';
 
+@ApiTags('Categories')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business or category not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/categories')
 export class CategoryController {
@@ -30,6 +41,7 @@ export class CategoryController {
     return this.categoryService.create(businessId, dto);
   }
 
+  @ApiPaginatedResponse(Category)
   @Get()
   findAll(
     @Param('businessId') businessId: string,
@@ -48,6 +60,10 @@ export class CategoryController {
     return this.categoryService.findOne(id, businessId);
   }
 
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid parent (self/cycle/not found)',
+  })
   @Patch(':id')
   update(
     @Param('id') id: string,

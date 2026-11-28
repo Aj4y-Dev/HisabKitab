@@ -11,10 +11,15 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyExpenseService } from './family-expense.service';
 import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
 import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
 
+@ApiTags('Family Expenses')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or expense not found' })
 @Controller('families/:familyId/expenses')
 export class FamilyExpenseController {
   constructor(private readonly familyExpenseService: FamilyExpenseService) {}

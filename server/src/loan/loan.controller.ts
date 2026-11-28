@@ -10,11 +10,16 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { LoanService } from './loan.service';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { UpdateLoanDto } from './dto/update-loan.dto';
 import { RecordLoanPaymentDto } from './dto/record-loan-payment.dto';
 
+@ApiTags('Loans')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or loan not found' })
 @Controller('families/:familyId/loans')
 export class LoanController {
   constructor(private readonly loanService: LoanService) {}
