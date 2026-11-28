@@ -7,7 +7,6 @@ import {
   Param,
   Delete,
   Query,
-  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -15,7 +14,11 @@ import {
 import { ExpenseService } from './expense.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import type { AuthUser } from 'src/auth/types/auth-user.type';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/expenses')
 export class ExpenseController {
   constructor(private readonly expenseService: ExpenseService) {}
@@ -23,10 +26,10 @@ export class ExpenseController {
   @Post()
   create(
     @Param('businessId') businessId: string,
-    @Req() req,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateExpenseDto,
   ) {
-    return this.expenseService.create(businessId, req.user.id, dto); // adjust req.user.id to match your JwtPayload field
+    return this.expenseService.create(businessId, user.id, dto);
   }
 
   @Get()

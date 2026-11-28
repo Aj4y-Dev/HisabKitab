@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -11,10 +12,30 @@ import {
   PaymentMethod,
 } from './entities/invoice.entity';
 import { InvoiceItem } from 'src/invoice-item/entities/invoice-item.entity';
-import { Product } from 'src/product/entities/product.entity';
+import { Product, ProductStatus } from 'src/product/entities/product.entity';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { InvoiceQueryDto } from './dto/invoice-query.dto';
 import { KhataService } from 'src/khata-entry/khata-entry.service';
 import { StockTransactionService } from 'src/stock-transaction/stock-transaction.service';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
+
+// Explicit status-transition table. A status not listed as a key (or a
+// target not in its list) is rejected with 400 rather than silently
+// allowed — PAID and CANCELLED are terminal.
+const ALLOWED_INVOICE_TRANSITIONS: Record<InvoiceStatus, InvoiceStatus[]> = {
+  [InvoiceStatus.DRAFT]: [InvoiceStatus.ISSUED, InvoiceStatus.CANCELLED],
+  [InvoiceStatus.ISSUED]: [
+    InvoiceStatus.PARTIALLY_PAID,
+    InvoiceStatus.PAID,
+    InvoiceStatus.CANCELLED,
+  ],
+  [InvoiceStatus.PARTIALLY_PAID]: [InvoiceStatus.PAID, InvoiceStatus.CANCELLED],
+  [InvoiceStatus.PAID]: [],
+  [InvoiceStatus.CANCELLED]: [],
+};
 
 @Injectable()
 export class InvoiceService {
@@ -35,7 +56,35 @@ export class InvoiceService {
       throw new BadRequestException('Credit invoices require a customer');
     }
 
+    try {
+      return await this.createInTransaction(businessId, createdBy, dto);
+    } catch (err) {
+      // Backstop for the (should-be-impossible-now) unique(businessId,
+      // invoiceNumber) violation — a clean 409 instead of a raw 500.
+      if (this.isUniqueViolation(err)) {
+        throw new ConflictException('Invoice number collision — please retry');
+      }
+      throw err;
+    }
+  }
+
+  private async createInTransaction(
+    businessId: string,
+    createdBy: string,
+    dto: CreateInvoiceDto,
+  ): Promise<Invoice> {
     return this.dataSource.transaction(async (manager) => {
+      // Serialize invoice-number generation per business: an advisory
+      // lock keyed by businessId, held for the rest of this transaction.
+      // Without it, two concurrent invoice creations for the same
+      // business can both read the same COUNT(*) and generate duplicate
+      // invoice numbers. This needs no schema change (unlike a counter
+      // table) and works across multiple app instances since it's a
+      // Postgres-side lock, not an in-process one.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        businessId,
+      ]);
+
       const invoiceNumber = await this.generateInvoiceNumber(
         businessId,
         manager,
@@ -140,6 +189,12 @@ export class InvoiceService {
       throw new NotFoundException(`Product ${itemDto.productId} not found`);
     }
 
+    if (product.status !== ProductStatus.ACTIVE) {
+      throw new BadRequestException(
+        `Product ${product.name} is not active and cannot be sold`,
+      );
+    }
+
     const unitPrice = Number(product.sellingPrice);
     const discount = itemDto.discount ?? 0;
     const lineSubtotal = itemDto.quantity * unitPrice - discount;
@@ -164,11 +219,34 @@ export class InvoiceService {
     };
   }
 
-  async findAll(businessId: string): Promise<Invoice[]> {
-    return this.invoiceRepo.find({
-      where: { businessId },
-      order: { createdAt: 'DESC' },
-    });
+  async findAll(
+    businessId: string,
+    query: InvoiceQueryDto,
+  ): Promise<PaginatedResult<Invoice>> {
+    const { page, limit, status, customerId, from, to } = query;
+    const qb = this.invoiceRepo
+      .createQueryBuilder('invoice')
+      .where('invoice.business_id = :businessId', { businessId });
+
+    if (status) {
+      qb.andWhere('invoice.status = :status', { status });
+    }
+    if (customerId) {
+      qb.andWhere('invoice.customer_id = :customerId', { customerId });
+    }
+    if (from) {
+      qb.andWhere('invoice.created_at >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('invoice.created_at <= :to', { to });
+    }
+
+    qb.orderBy('invoice.created_at', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 
   async findOne(id: string, businessId: string): Promise<Invoice> {
@@ -189,14 +267,65 @@ export class InvoiceService {
     businessId: string,
     status: InvoiceStatus,
   ): Promise<Invoice> {
-    const invoice = await this.findOne(id, businessId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the invoice row (not joined to items — pessimistic locks
+      // don't mix well with to-many joins in Postgres) so two concurrent
+      // status changes on the same invoice queue up instead of racing.
+      const invoice = await manager.findOne(Invoice, {
+        where: { id, businessId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (invoice.status === InvoiceStatus.CANCELLED) {
-      throw new BadRequestException('Cancelled invoices cannot be modified');
-    }
+      if (!invoice) {
+        throw new NotFoundException('Invoice not found');
+      }
 
-    invoice.status = status;
-    return this.invoiceRepo.save(invoice);
+      const allowedNext = ALLOWED_INVOICE_TRANSITIONS[invoice.status] ?? [];
+      if (!allowedNext.includes(status)) {
+        throw new BadRequestException(
+          `Cannot change invoice status from ${invoice.status} to ${status}`,
+        );
+      }
+
+      const items = await manager.find(InvoiceItem, {
+        where: { invoiceId: invoice.id },
+      });
+
+      if (status === InvoiceStatus.CANCELLED) {
+        // Compensating actions, same transaction as the status change:
+        // return every line's stock, and reverse the credit-sale khata
+        // entry if this was a credit invoice — otherwise a cancelled
+        // invoice silently leaves stock short and the customer's
+        // outstanding balance wrong.
+        for (const item of items) {
+          await this.stockTransactionService.recordReturn(
+            item.productId,
+            businessId,
+            item.quantity,
+            `Invoice ${invoice.invoiceNumber} cancelled`,
+            manager,
+          );
+        }
+
+        if (
+          invoice.paymentMethod === PaymentMethod.CREDIT &&
+          invoice.customerId
+        ) {
+          await this.khataService.recordAdjustment(
+            invoice.customerId,
+            businessId,
+            -Number(invoice.total),
+            `Reversal: Invoice ${invoice.invoiceNumber} cancelled`,
+            manager,
+          );
+        }
+      }
+
+      invoice.status = status;
+      const saved = await manager.save(Invoice, invoice);
+      saved.items = items;
+      return saved;
+    });
   }
 
   private async generateInvoiceNumber(
@@ -205,5 +334,15 @@ export class InvoiceService {
   ): Promise<string> {
     const count = await manager.count(Invoice, { where: { businessId } });
     return `INV-${String(count + 1).padStart(6, '0')}`;
+  }
+
+  // Postgres unique_violation is SQLSTATE 23505. TypeORM wraps the driver
+  // error in a QueryFailedError but keeps the original `.code` on it.
+  private isUniqueViolation(err: unknown): boolean {
+    return (
+      typeof err === 'object' &&
+      err !== null &&
+      (err as { code?: string }).code === '23505'
+    );
   }
 }

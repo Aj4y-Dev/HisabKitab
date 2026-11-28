@@ -72,9 +72,12 @@ export default function RegisterPage() {
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState<string | null>(null);
 
-  // ⚠️ field name assumed as `userId` — confirm against your
-  // AuthService.register() return shape and rename here if different.
-  const [userId, setUserId] = useState<string | null>(null);
+  // Signed, short-lived token from AuthService — not the user's actual
+  // id. Each registration step returns a fresh one to carry forward to
+  // the next step.
+  const [registrationToken, setRegistrationToken] = useState<string | null>(
+    null,
+  );
 
   const [selectedTenantType, setSelectedTenantType] =
     useState<TenantType | null>(null);
@@ -158,7 +161,7 @@ export default function RegisterPage() {
     }
 
     const data = await res.json();
-    setUserId(data.userId);
+    setRegistrationToken(data.registrationToken);
   }
 
   async function handleRegisterSubmit(e: FormEvent) {
@@ -187,7 +190,7 @@ export default function RegisterPage() {
       setOtpError("Enter the 6-digit code.");
       return;
     }
-    if (!userId) {
+    if (!registrationToken) {
       setOtpError("Something went wrong — please restart registration.");
       return;
     }
@@ -196,7 +199,7 @@ export default function RegisterPage() {
     try {
       const res = await apiFetch("/auth/verify-otp", {
         method: "POST",
-        body: JSON.stringify({ userId, otp }),
+        body: JSON.stringify({ registrationToken, otp }),
       });
 
       if (!res.ok) {
@@ -204,6 +207,8 @@ export default function RegisterPage() {
         throw new Error(data?.message ?? "Invalid or expired code.");
       }
 
+      const data = await res.json(); // { message, registrationToken, nextStep }
+      setRegistrationToken(data.registrationToken);
       setStep("plan");
     } catch (err) {
       setOtpError(
@@ -236,8 +241,8 @@ export default function RegisterPage() {
         );
       }
 
-      const data = await res.json(); // { message, userId }
-      if (data.userId) setUserId(data.userId);
+      const data = await res.json(); // { message, registrationToken, nextStep }
+      if (data.registrationToken) setRegistrationToken(data.registrationToken);
 
       setOtp("");
       startCountdown();
@@ -258,7 +263,7 @@ export default function RegisterPage() {
       setPlanError("Pick an option to continue.");
       return;
     }
-    if (!userId) {
+    if (!registrationToken) {
       setPlanError("Something went wrong — please restart registration.");
       return;
     }
@@ -267,7 +272,10 @@ export default function RegisterPage() {
     try {
       const res = await apiFetch("/auth/choose-plan", {
         method: "POST",
-        body: JSON.stringify({ userId, tenantType: selectedTenantType }),
+        body: JSON.stringify({
+          registrationToken,
+          tenantType: selectedTenantType,
+        }),
       });
 
       if (!res.ok) {
@@ -275,6 +283,8 @@ export default function RegisterPage() {
         throw new Error(data?.message ?? "Couldn't save your plan. Try again.");
       }
 
+      const data = await res.json(); // { message, registrationToken, nextStep }
+      setRegistrationToken(data.registrationToken);
       setStep("password");
     } catch (err) {
       setPlanError(
@@ -301,7 +311,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setFormError(null);
     if (!validatePassword()) return;
-    if (!userId) {
+    if (!registrationToken) {
       setFormError("Something went wrong — please restart registration.");
       return;
     }
@@ -310,7 +320,10 @@ export default function RegisterPage() {
     try {
       const res = await apiFetch("/auth/set-password", {
         method: "POST",
-        body: JSON.stringify({ userId, password: passwordForm.password }),
+        body: JSON.stringify({
+          registrationToken,
+          password: passwordForm.password,
+        }),
       });
 
       if (!res.ok) {

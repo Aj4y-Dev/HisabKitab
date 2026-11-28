@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import type { ConfigType } from '@nestjs/config';
 import jwtConfiguration from 'src/config/jwt.config';
+import type { AuthUser } from '../types/auth-user.type';
 
 interface JwtPayload {
   sub: string;
@@ -31,9 +32,12 @@ export class RefreshTokenStrategy extends PassportStrategy(
     });
   }
 
-  async validate(req: Request, payload: any) {
+  async validate(
+    req: Request,
+    payload: JwtPayload,
+  ): Promise<AuthUser & { refreshToken: string }> {
     return {
-      userId: payload.sub,
+      id: payload.sub,
       refreshToken: req.cookies.refreshToken,
     };
   }

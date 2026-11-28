@@ -7,7 +7,7 @@ import {
 } from 'class-validator';
 
 export class RecordEntryDto {
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   amount!: number;
 

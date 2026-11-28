@@ -39,6 +39,7 @@ export enum InvoiceStatus {
 
 @Entity('invoices')
 @Index(['businessId', 'invoiceNumber'], { unique: true })
+@Index(['businessId', 'createdAt'])
 export class Invoice {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

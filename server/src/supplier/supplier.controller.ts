@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -13,8 +14,19 @@ import {
 import { SupplierService } from './supplier.service';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
-import { RecordTransactionDto } from './dto/record-transaction.dto';
+import { RecordSupplierAdjustmentDto } from './dto/record-adjustment.dto';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { BusinessRoleGuard } from 'src/common/access-control/business-role.guard';
+import { RequireBusinessRole } from 'src/common/access-control/business-roles.decorator';
+import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 
+// POST :id/purchases and POST :id/payments were removed from here — they
+// were raw ledger-mutation endpoints decoupled from any real Purchase
+// record (no purchaseId/reference required), letting any caller corrupt
+// a supplier's balance independent of actual purchase history.
+// PurchaseService now calls SupplierService.recordPurchase/recordPayment
+// directly (internal, transaction-joined) instead of over HTTP.
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/suppliers')
 export class SupplierController {
   constructor(private readonly supplierService: SupplierService) {}
@@ -28,8 +40,11 @@ export class SupplierController {
   }
 
   @Get()
-  findAll(@Param('businessId') businessId: string) {
-    return this.supplierService.findAll(businessId);
+  findAll(
+    @Param('businessId') businessId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.supplierService.findAll(businessId, query);
   }
 
   @Get(':id')
@@ -52,21 +67,22 @@ export class SupplierController {
     return this.supplierService.remove(id, businessId);
   }
 
-  @Post(':id/purchases')
-  recordPurchase(
+  // Manual balance correction — requires a reason and OWNER/ADMIN role.
+  // Not a substitute for the normal purchase/payment flow (which
+  // PurchaseService drives internally); this is for genuine corrections.
+  @UseGuards(BusinessRoleGuard)
+  @RequireBusinessRole('OWNER', 'ADMIN')
+  @Post(':id/adjustment')
+  recordAdjustment(
     @Param('id') id: string,
     @Param('businessId') businessId: string,
-    @Body() dto: RecordTransactionDto,
+    @Body() dto: RecordSupplierAdjustmentDto,
   ) {
-    return this.supplierService.recordPurchase(id, businessId, dto.amount);
-  }
-
-  @Post(':id/payments')
-  recordPayment(
-    @Param('id') id: string,
-    @Param('businessId') businessId: string,
-    @Body() dto: RecordTransactionDto,
-  ) {
-    return this.supplierService.recordPayment(id, businessId, dto.amount);
+    return this.supplierService.recordAdjustment(
+      id,
+      businessId,
+      dto.amount,
+      dto.reason,
+    );
   }
 }

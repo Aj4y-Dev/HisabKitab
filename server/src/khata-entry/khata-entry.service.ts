@@ -7,6 +7,11 @@ import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
 import { KhataEntry, KhataEntryType } from './entities/khata-entry.entity';
 import { Customer } from 'src/customer/entities/customer.entity';
+import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
 
 interface RecordEntryParams {
   customerId: string;
@@ -29,11 +34,27 @@ export class KhataService {
   async findAllForCustomer(
     customerId: string,
     businessId: string,
-  ): Promise<KhataEntry[]> {
-    return this.khataRepo.find({
-      where: { customerId, businessId },
-      order: { createdAt: 'DESC' },
-    });
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<KhataEntry>> {
+    const { page, limit, from, to } = query;
+    const qb = this.khataRepo
+      .createQueryBuilder('entry')
+      .where('entry.customer_id = :customerId', { customerId })
+      .andWhere('entry.business_id = :businessId', { businessId });
+
+    if (from) {
+      qb.andWhere('entry.created_at >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('entry.created_at <= :to', { to });
+    }
+
+    qb.orderBy('entry.created_at', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 
   recordCreditSale(

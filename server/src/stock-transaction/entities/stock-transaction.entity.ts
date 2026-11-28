@@ -21,6 +21,7 @@ export enum StockTransactionType {
 
 @Entity('stock_transactions')
 @Index(['productId', 'createdAt']) // stock history queries filter by product, sort by date
+@Index(['businessId', 'createdAt'])
 export class StockTransaction {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

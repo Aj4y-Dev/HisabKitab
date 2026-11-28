@@ -1,7 +1,7 @@
 import { IsNumber, IsString, MaxLength } from 'class-validator';
 
 export class RecordAdjustmentDto {
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   amount!: number; // signed — positive increases outstanding, negative decreases it
 
   @IsString()

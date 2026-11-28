@@ -5,13 +5,18 @@ import {
   Body,
   Patch,
   Param,
-  Req,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { InvoiceService } from './invoice.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { UpdateInvoiceStatusDto } from './dto/update-invoice.dto';
+import { InvoiceQueryDto } from './dto/invoice-query.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import type { AuthUser } from 'src/auth/types/auth-user.type';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/invoices')
 export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
@@ -19,16 +24,18 @@ export class InvoiceController {
   @Post()
   create(
     @Param('businessId') businessId: string,
-    @Req() req,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateInvoiceDto,
   ) {
-    const createdBy = req.user.id; // adjust to match your JwtPayload field
-    return this.invoiceService.create(businessId, createdBy, dto);
+    return this.invoiceService.create(businessId, user.id, dto);
   }
 
   @Get()
-  findAll(@Param('businessId') businessId: string) {
-    return this.invoiceService.findAll(businessId);
+  findAll(
+    @Param('businessId') businessId: string,
+    @Query() query: InvoiceQueryDto,
+  ) {
+    return this.invoiceService.findAll(businessId, query);
   }
 
   @Get(':id')

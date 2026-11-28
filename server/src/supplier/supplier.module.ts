@@ -3,9 +3,14 @@ import { SupplierService } from './supplier.service';
 import { SupplierController } from './supplier.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Supplier } from './entities/supplier.entity';
+import { SupplierTransaction } from './entities/supplier-transaction.entity';
+import { AccessControlModule } from 'src/common/access-control/access-control.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Supplier])],
+  imports: [
+    TypeOrmModule.forFeature([Supplier, SupplierTransaction]),
+    AccessControlModule,
+  ],
   controllers: [SupplierController],
   providers: [SupplierService],
   exports: [SupplierService],

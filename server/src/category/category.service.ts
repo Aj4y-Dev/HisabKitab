@@ -8,6 +8,11 @@ import { Repository, IsNull } from 'typeorm';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
 
 @Injectable()
 export class CategoryService {
@@ -25,11 +30,25 @@ export class CategoryService {
     return this.categoryRepo.save(category);
   }
 
-  async findAll(businessId: string): Promise<Category[]> {
-    return this.categoryRepo.find({
-      where: { businessId },
-      order: { name: 'ASC' },
-    });
+  async findAll(
+    businessId: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<Category>> {
+    const { page, limit, search } = query;
+    const qb = this.categoryRepo
+      .createQueryBuilder('category')
+      .where('category.business_id = :businessId', { businessId });
+
+    if (search) {
+      qb.andWhere('category.name ILIKE :search', { search: `%${search}%` });
+    }
+
+    qb.orderBy('category.name', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 
   /**

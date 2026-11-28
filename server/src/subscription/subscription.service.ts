@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -9,7 +10,6 @@ import { Subscription } from './entities/subscription.entity';
 import { PlanType, BillingCycle, SubscriptionStatus } from './enums';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { SubscriptionController } from './subscription.controller';
 
 @Injectable()
 export class SubscriptionService {
@@ -55,12 +55,28 @@ export class SubscriptionService {
     return subscription;
   }
 
+  // Platform-admin-only (see PlatformAdminGuard on the controller). A real
+  // paid-plan change should come from a verified billing webhook once a
+  // payment provider is wired up — TODO: add a BillingWebhookController
+  // that calls `upgrade()` after verifying the provider's signature, and
+  // stop relying on this endpoint for anything but manual support cases.
   async create(
     accountId: string,
     createSubscriptionDto: CreateSubscriptionDto,
   ): Promise<Subscription> {
     const { planType, billingCycle, startsAt, expiresAt } =
       createSubscriptionDto;
+
+    // Application-level guard against duplicate rows until a DB-level
+    // unique constraint on accountId is added via migration (deferred —
+    // needs a live-DB duplicate check and migration tooling that doesn't
+    // exist in this project yet; see audit remediation Phase 2 notes).
+    const existing = await this.subscriptionRepository.findOne({
+      where: { accountId },
+    });
+    if (existing) {
+      throw new ConflictException('Account already has a subscription');
+    }
 
     const subscription = this.subscriptionRepository.create({
       accountId,
@@ -73,6 +89,10 @@ export class SubscriptionService {
     return this.subscriptionRepository.save(subscription);
   }
 
+  // TODO: once a payment provider exists, this should only be called from
+  // a verified billing webhook handler (or, as now, a platform admin's
+  // manual override — see PlatformAdminGuard on the controller). Never
+  // expose planType/billingCycle fields on an end-user-reachable endpoint.
   async upgrade(
     accountId: string,
     updateSubscriptionDto: UpdateSubscriptionDto,

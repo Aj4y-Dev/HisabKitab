@@ -7,6 +7,7 @@ import {
   CreateDateColumn,
   ValueTransformer,
   OneToMany,
+  Index,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Supplier } from 'src/supplier/entities/supplier.entity';
@@ -31,6 +32,8 @@ export enum PurchasePaymentStatus {
 }
 
 @Entity('purchases')
+@Index(['businessId'])
+@Index(['businessId', 'createdAt'])
 export class Purchase {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -94,6 +97,23 @@ export class Purchase {
     default: PurchasePaymentStatus.UNPAID,
   })
   paymentStatus!: PurchasePaymentStatus;
+
+  // Running total of payments recorded against this purchase — needed to
+  // compute PARTIAL vs PAID correctly and to reject overpayment, instead
+  // of recordPayment() blindly flipping paymentStatus to PARTIAL on any
+  // amount. NOTE: additive column, applied via the project's existing
+  // `synchronize: true` (no migration tooling exists in this repo yet) —
+  // see audit remediation report for the follow-up to convert this to a
+  // proper migration.
+  @Column({
+    name: 'amount_paid',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  amountPaid!: number;
 
   @Column({
     type: 'varchar',

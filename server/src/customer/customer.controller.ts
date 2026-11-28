@@ -14,9 +14,11 @@ import { CustomerService } from './customer.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { RecordTransactionDto } from './dto/record-transaction.dto';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 
-// Nested under /businesses/:businessId/customers — pair with a guard
-// confirming req.user manages :businessId, same as Staff/Permission.
+// Nested under /businesses/:businessId/customers — BusinessAccessGuard
+// confirms the caller owns/manages :businessId before any handler runs.
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/customers')
 export class CustomerController {
   constructor(private readonly customerService: CustomerService) {}

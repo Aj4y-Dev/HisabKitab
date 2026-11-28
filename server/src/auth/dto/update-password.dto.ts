@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, MinLength } from 'class-validator';
 
 export class UpdatePasswordDto {
   @IsString()
@@ -7,5 +7,6 @@ export class UpdatePasswordDto {
 
   @IsString()
   @IsNotEmpty()
+  @MinLength(8)
   newPassword!: string;
 }

@@ -1,8 +1,10 @@
-import { IsUUID, MinLength, IsString, IsNotEmpty } from 'class-validator';
+import { MinLength, IsString, IsNotEmpty } from 'class-validator';
 
 export class SetPasswordDto {
-  @IsUUID()
-  userId!: string;
+  // See VerifyOtpDto — signed registration token, not a raw userId.
+  @IsString()
+  @IsNotEmpty()
+  registrationToken!: string;
 
   @IsString()
   @IsNotEmpty()

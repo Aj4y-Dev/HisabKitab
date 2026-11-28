@@ -6,47 +6,46 @@ import {
   Patch,
   Param,
   Delete,
-  UseGuards,
-  Req,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import { FamilyService } from './families.service';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { UpdateFamilyDto } from './dto/update-family.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import type { AuthUser } from 'src/auth/types/auth-user.type';
 
 @Controller('families')
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}
 
   @Post()
-  create(@Req() req, @Body() dto: CreateFamilyDto) {
-    const accountId = req.user.id;
-    return this.familyService.create(accountId, dto);
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateFamilyDto) {
+    return this.familyService.create(user.id, dto);
   }
 
   @Get()
-  findAll(@Req() req) {
-    const accountId = req.user.id;
-    return this.familyService.findAll(accountId);
+  findAll(@CurrentUser() user: AuthUser) {
+    return this.familyService.findAll(user.id);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Req() req) {
-    const accountId = req.user.id;
-    return this.familyService.findOne(id, accountId);
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.familyService.findOne(id, user.id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateFamilyDto, @Req() req) {
-    const accountId = req.user.id;
-    return this.familyService.update(id, accountId, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateFamilyDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.familyService.update(id, user.id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string, @Req() req) {
-    const accountId = req.user.id;
-    return this.familyService.remove(id, accountId);
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.familyService.remove(id, user.id);
   }
 }

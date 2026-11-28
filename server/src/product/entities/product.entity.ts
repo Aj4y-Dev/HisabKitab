@@ -27,6 +27,10 @@ export enum ProductStatus {
 
 @Entity('products')
 @Index(['businessId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
+// The unique index above is partial (sku IS NOT NULL) so it can't serve
+// plain businessId-only lookups (findAll/findLowStock) for products
+// without a sku — this plain index covers that.
+@Index(['businessId'])
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
