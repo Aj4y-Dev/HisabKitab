@@ -14,7 +14,10 @@ import {
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { CategoryQueryDto } from './dto/category-query.dto';
 
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/categories')
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
@@ -30,12 +33,14 @@ export class CategoryController {
   @Get()
   findAll(
     @Param('businessId') businessId: string,
-    @Query('tree') tree?: string,
+    @Query() query: CategoryQueryDto,
   ) {
-    if (tree === 'true') {
+    if (query.tree === 'true') {
+      // Tree view is inherently small/bounded (top-level + direct
+      // children) — not paginated.
       return this.categoryService.findTree(businessId);
     }
-    return this.categoryService.findAll(businessId);
+    return this.categoryService.findAll(businessId, query);
   }
 
   @Get(':id')

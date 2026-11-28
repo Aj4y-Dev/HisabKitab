@@ -1,13 +1,38 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Supplier } from './entities/supplier.entity';
+import {
+  SupplierTransaction,
+  SupplierTransactionType,
+} from './entities/supplier-transaction.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
+import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
+
+interface RecordSupplierTxnParams {
+  id: string;
+  businessId: string;
+  type: SupplierTransactionType;
+  amount: number;
+  purchaseId?: string | null;
+  reason?: string | null;
+  isSignedAmount?: boolean;
+  allowNegativeBalance?: boolean;
+}
 
 @Injectable()
 export class SupplierService {
   constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(Supplier)
     private readonly supplierRepo: Repository<Supplier>,
   ) {}
@@ -20,8 +45,25 @@ export class SupplierService {
     return this.supplierRepo.save(supplier);
   }
 
-  async findAll(businessId: string): Promise<Supplier[]> {
-    return this.supplierRepo.find({ where: { businessId } });
+  async findAll(
+    businessId: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<Supplier>> {
+    const { page, limit, search } = query;
+    const qb = this.supplierRepo
+      .createQueryBuilder('supplier')
+      .where('supplier.business_id = :businessId', { businessId });
+
+    if (search) {
+      qb.andWhere(
+        '(supplier.name ILIKE :search OR supplier.company ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    qb.skip((page - 1) * limit).take(limit);
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 
   async findOne(id: string, businessId: string): Promise<Supplier> {
@@ -53,38 +95,153 @@ export class SupplierService {
 
   /**
    * Records a purchase made on credit from this supplier — increases
-   * what you owe them.
+   * what you owe them. Accepts an optional `manager` so callers (e.g.
+   * PurchaseService.create) can join this into their own transaction —
+   * same pattern as KhataService/StockTransactionService. Writes a
+   * SupplierTransaction row so the balance change is auditable.
    */
   async recordPurchase(
     id: string,
     businessId: string,
     amount: number,
+    manager?: EntityManager,
+    purchaseId?: string,
   ): Promise<void> {
-    await this.assertBelongsToBusiness(id, businessId);
-    await this.supplierRepo.increment({ id }, 'outstanding', amount);
+    await this.recordTransaction(
+      {
+        id,
+        businessId,
+        type: SupplierTransactionType.PURCHASE,
+        amount,
+        purchaseId,
+      },
+      manager,
+    );
   }
 
   /**
    * Records a payment made to this supplier — reduces what you owe them.
+   * Same manager-passthrough pattern as recordPurchase. Rejects anything
+   * that would take `outstanding` negative — a payment should never owe
+   * MORE than what's on the books; a deliberate credit balance has to go
+   * through recordAdjustment instead, where it's explicit and reasoned.
    */
   async recordPayment(
     id: string,
     businessId: string,
     amount: number,
+    manager?: EntityManager,
+    purchaseId?: string,
   ): Promise<void> {
-    await this.assertBelongsToBusiness(id, businessId);
-    await this.supplierRepo.decrement({ id }, 'outstanding', amount);
+    await this.recordTransaction(
+      {
+        id,
+        businessId,
+        type: SupplierTransactionType.PAYMENT,
+        amount,
+        purchaseId,
+      },
+      manager,
+    );
   }
 
-  private async assertBelongsToBusiness(
+  /**
+   * Manual balance correction — platform/business admin only (see
+   * RequireBusinessRole on the controller), always requires a reason.
+   * This is the one path allowed to push `outstanding` negative (a
+   * genuine credit owed back to us), since it's explicit and audited.
+   */
+  async recordAdjustment(
     id: string,
     businessId: string,
+    amount: number,
+    reason: string,
+    manager?: EntityManager,
   ): Promise<void> {
-    const exists = await this.supplierRepo.exists({
+    if (amount === 0) {
+      throw new BadRequestException('Adjustment amount cannot be zero');
+    }
+    await this.recordTransaction(
+      {
+        id,
+        businessId,
+        type: SupplierTransactionType.ADJUSTMENT,
+        amount,
+        reason,
+        isSignedAmount: true,
+        allowNegativeBalance: true,
+      },
+      manager,
+    );
+  }
+
+  private async recordTransaction(
+    params: RecordSupplierTxnParams,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (manager) {
+      return this.executeTransaction(params, manager);
+    }
+    return this.dataSource.transaction((txManager) =>
+      this.executeTransaction(params, txManager),
+    );
+  }
+
+  private async executeTransaction(
+    params: RecordSupplierTxnParams,
+    manager: EntityManager,
+  ): Promise<void> {
+    const {
+      id,
+      businessId,
+      type,
+      amount,
+      purchaseId,
+      reason,
+      isSignedAmount,
+      allowNegativeBalance,
+    } = params;
+
+    if (!isSignedAmount && amount <= 0) {
+      throw new BadRequestException('Amount must be positive');
+    }
+
+    const supplier = await manager.findOne(Supplier, {
       where: { id, businessId },
+      lock: { mode: 'pessimistic_write' },
     });
-    if (!exists) {
+
+    if (!supplier) {
       throw new NotFoundException('Supplier not found');
     }
+
+    const delta = isSignedAmount
+      ? amount
+      : type === SupplierTransactionType.PURCHASE
+        ? amount
+        : -amount; // PAYMENT reduces outstanding
+
+    const newBalance = Number(supplier.outstanding) + delta;
+
+    if (newBalance < 0 && !allowNegativeBalance) {
+      throw new BadRequestException(
+        'This would take the supplier balance negative — use a recorded adjustment for a deliberate credit',
+      );
+    }
+
+    supplier.outstanding = newBalance;
+    await manager.save(Supplier, supplier);
+
+    const txn = manager.create(SupplierTransaction, {
+      businessId,
+      supplierId: id,
+      type,
+      amount: Math.abs(amount),
+      balanceAfter: newBalance,
+      purchaseId: purchaseId ?? null,
+      reason: reason ?? null,
+    });
+
+    await manager.save(SupplierTransaction, txn);
   }
 }

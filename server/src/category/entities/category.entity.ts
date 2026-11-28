@@ -5,11 +5,13 @@ import {
   ManyToOne,
   OneToMany,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Product } from 'src/product/entities/product.entity';
 
 @Entity('categories')
+@Index(['businessId'])
 export class Category {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

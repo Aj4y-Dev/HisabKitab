@@ -12,12 +12,12 @@ import { PermissionService } from './permissions.service';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
 import { BulkUpsertPermissionDto } from './dto/bulk-upsert-permission.dto';
+import { StaffAccessGuard } from 'src/common/access-control/staff-access.guard';
 
-// Nested under /staff/:staffId/permissions so staffId is always explicit
-// in the URL and easy to check against the caller's business ownership.
-// @UseGuards(JwtAuthGuard) // TODO: also add a guard/interceptor here verifying
-// req.user manages the business that :staffId belongs to — otherwise any
-// logged-in user can read or edit another business's staff permissions.
+// Nested under /staff/:staffId/permissions — StaffAccessGuard resolves
+// :staffId to its business and confirms the caller owns/manages that
+// business before any handler runs.
+@UseGuards(StaffAccessGuard)
 @Controller('staff/:staffId/permissions')
 export class PermissionController {
   constructor(private readonly permissionService: PermissionService) {}

@@ -18,14 +18,19 @@ import { SubscriptionService } from './subscription.service';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
-import { AccessTokenGuard } from '../auth/guards/access-token.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/types/jwt-payload.type';
+import type { AuthUser } from '../auth/types/auth-user.type';
+import { PlatformAdminGuard } from '../auth/guards/platform-admin.guard';
 
+// Protected by the global JwtAuthGuard by default. create()/upgrade() are
+// ALSO gated by PlatformAdminGuard — previously any authenticated user
+// could PATCH /subscriptions/upgrade with an arbitrary planType and get a
+// free upgrade. Real plan changes should come from a verified billing
+// webhook (see the TODO on SubscriptionService.upgrade); these two
+// endpoints now exist only for a platform admin's manual override.
 @ApiTags('Subscription')
 @ApiBearerAuth()
 @Controller('subscriptions')
-@UseGuards(AccessTokenGuard)
 export class SubscriptionController {
   constructor(private readonly subscriptionService: SubscriptionService) {}
 
@@ -33,29 +38,37 @@ export class SubscriptionController {
   @ApiResponse({ status: 200, description: 'Subscription found' })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Get()
-  findMine(@CurrentUser() user: JwtPayload) {
-    return this.subscriptionService.findByAccount(user.sub);
+  findMine(@CurrentUser() user: AuthUser) {
+    return this.subscriptionService.findByAccount(user.id);
   }
 
-  @ApiOperation({ summary: 'Create a subscription (internal/admin use)' })
+  @UseGuards(PlatformAdminGuard)
+  @ApiOperation({
+    summary: 'Create a subscription for an account (platform admin only)',
+  })
   @ApiResponse({
     status: 201,
     description: 'Subscription created successfully',
   })
+  @ApiResponse({ status: 403, description: 'Platform admin access required' })
   @Post()
-  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateSubscriptionDto) {
-    return this.subscriptionService.create(user.sub, dto);
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateSubscriptionDto) {
+    return this.subscriptionService.create(user.id, dto);
   }
 
-  @ApiOperation({ summary: "Upgrade or change the current user's plan" })
+  @UseGuards(PlatformAdminGuard)
+  @ApiOperation({
+    summary: "Manually override the current user's plan (platform admin only)",
+  })
   @ApiResponse({
     status: 200,
     description: 'Subscription upgraded successfully',
   })
+  @ApiResponse({ status: 403, description: 'Platform admin access required' })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Patch('upgrade')
-  upgrade(@CurrentUser() user: JwtPayload, @Body() dto: UpdateSubscriptionDto) {
-    return this.subscriptionService.upgrade(user.sub, dto);
+  upgrade(@CurrentUser() user: AuthUser, @Body() dto: UpdateSubscriptionDto) {
+    return this.subscriptionService.upgrade(user.id, dto);
   }
 
   @ApiOperation({ summary: "Cancel the current user's subscription" })
@@ -65,7 +78,7 @@ export class SubscriptionController {
   })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Delete()
-  cancel(@CurrentUser() user: JwtPayload) {
-    return this.subscriptionService.cancel(user.sub);
+  cancel(@CurrentUser() user: AuthUser) {
+    return this.subscriptionService.cancel(user.id);
   }
 }

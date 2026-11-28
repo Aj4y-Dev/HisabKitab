@@ -6,47 +6,46 @@ import {
   Patch,
   Param,
   Delete,
-  UseGuards,
-  Req,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import { BusinessService } from './businesses.service';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import type { AuthUser } from 'src/auth/types/auth-user.type';
 
 @Controller('businesses')
 export class BusinessController {
   constructor(private readonly businessService: BusinessService) {}
 
   @Post()
-  create(@Req() req, @Body() dto: CreateBusinessDto) {
-    const accountId = req.user.id; // adjust to whatever your JwtPayload/RequestUser calls it (id / sub / userId)
-    return this.businessService.create(accountId, dto);
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateBusinessDto) {
+    return this.businessService.create(user.id, dto);
   }
 
   @Get()
-  findAll(@Req() req) {
-    const accountId = req.user.id;
-    return this.businessService.findAll(accountId);
+  findAll(@CurrentUser() user: AuthUser) {
+    return this.businessService.findAll(user.id);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Req() req) {
-    const accountId = req.user.id;
-    return this.businessService.findOne(id, accountId);
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.businessService.findOne(id, user.id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateBusinessDto, @Req() req) {
-    const accountId = req.user.id;
-    return this.businessService.update(id, accountId, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateBusinessDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.businessService.update(id, user.id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string, @Req() req) {
-    const accountId = req.user.id;
-    return this.businessService.remove(id, accountId);
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.businessService.remove(id, user.id);
   }
 }

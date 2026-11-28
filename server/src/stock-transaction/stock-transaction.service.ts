@@ -10,6 +10,11 @@ import {
   StockTransactionType,
 } from './entities/stock-transaction.entity';
 import { Product } from 'src/product/entities/product.entity';
+import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
 
 interface RecordTransactionParams {
   productId: string;
@@ -32,11 +37,27 @@ export class StockTransactionService {
   async findAllForProduct(
     productId: string,
     businessId: string,
-  ): Promise<StockTransaction[]> {
-    return this.stockTxnRepo.find({
-      where: { productId, businessId },
-      order: { createdAt: 'DESC' },
-    });
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<StockTransaction>> {
+    const { page, limit, from, to } = query;
+    const qb = this.stockTxnRepo
+      .createQueryBuilder('txn')
+      .where('txn.product_id = :productId', { productId })
+      .andWhere('txn.business_id = :businessId', { businessId });
+
+    if (from) {
+      qb.andWhere('txn.created_at >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('txn.created_at <= :to', { to });
+    }
+
+    qb.orderBy('txn.created_at', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 
   recordStockIn(

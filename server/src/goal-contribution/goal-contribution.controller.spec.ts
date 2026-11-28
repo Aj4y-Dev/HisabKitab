@@ -11,7 +11,9 @@ describe('GoalContributionController', () => {
       providers: [GoalContributionService],
     }).compile();
 
-    controller = module.get<GoalContributionController>(GoalContributionController);
+    controller = module.get<GoalContributionController>(
+      GoalContributionController,
+    );
   });
 
   it('should be defined', () => {

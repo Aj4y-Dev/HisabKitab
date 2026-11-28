@@ -1,4 +1,5 @@
 import { Body, Controller, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -18,15 +19,19 @@ import type { AuthRequest } from './types/auth-request.type';
 import { ForgetPasswordDto } from './dto/forget-password.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { CurrentUser } from './decorators/current-user.decorator';
-import { AccessTokenGuard } from './guards/access-token.guard';
-import type { RequestUser } from './types/request-user.type';
+import { Public } from './decorators/public.decorator';
+import type { AuthUser } from './types/auth-user.type';
 import { ResendOtpDto } from './dto/resed-otp.dto';
 
+// Auth endpoints are brute-force/credential-stuffing/OTP-guessing targets —
+// much stricter than the app-wide default (100 req/min, see AppModule).
+@Throttle({ default: { limit: 5, ttl: 60_000 } })
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Public()
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({ status: 201, description: 'User registered successfully' })
   @Post('register')
@@ -34,6 +39,7 @@ export class AuthController {
     return this.authService.register(registerDto);
   }
 
+  @Public()
   @ApiOperation({ summary: 'Login and receive access token + refresh cookie' })
   @ApiResponse({ status: 200, description: 'Login successful' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
@@ -58,6 +64,7 @@ export class AuthController {
     };
   }
 
+  @Public()
   @ApiOperation({ summary: 'Verify OTP sent during registration' })
   @ApiResponse({ status: 200, description: 'OTP verified successfully' })
   @Post('verify-otp')
@@ -65,6 +72,7 @@ export class AuthController {
     return this.authService.verifyOtp(verifyOtpDto);
   }
 
+  @Public()
   @ApiOperation({ summary: 'Choose a plan after registration' })
   @ApiResponse({ status: 200, description: 'Plan selected successfully' })
   @Post('choose-plan')
@@ -72,6 +80,7 @@ export class AuthController {
     return this.authService.chooseplan(choosePlanDto);
   }
 
+  @Public()
   @ApiOperation({
     summary: 'Set password and receive access token + refresh cookie',
   })
@@ -97,6 +106,7 @@ export class AuthController {
     };
   }
 
+  @Public()
   @ApiCookieAuth('refreshToken')
   @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
   @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
@@ -121,6 +131,7 @@ export class AuthController {
     };
   }
 
+  @Public()
   @ApiOperation({ summary: 'Request a password reset OTP' })
   @ApiResponse({ status: 200, description: 'Reset OTP sent successfully' })
   @Post('forgot-password')
@@ -128,6 +139,7 @@ export class AuthController {
     return this.authService.forgetPassword(forgetPasswordDto);
   }
 
+  @Public()
   @ApiOperation({ summary: 'Reset password using OTP' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
   @Post('reset-password')
@@ -135,16 +147,17 @@ export class AuthController {
     return this.authService.updatePassword(updatePasswordDto);
   }
 
+  // Protected by the global JwtAuthGuard (no @Public() here) — no local
+  // guard needed.
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Logout current user' })
   @ApiResponse({ status: 200, description: 'Logged out successfully' })
   @Post('logout')
-  @UseGuards(AccessTokenGuard)
   async logout(
-    @CurrentUser() user: RequestUser,
+    @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.authService.logout(user.userId);
+    await this.authService.logout(user.id);
 
     res.clearCookie('refreshToken', {
       httpOnly: true,
@@ -156,6 +169,7 @@ export class AuthController {
     return { message: 'Logged out successfully.' };
   }
 
+  @Public()
   @ApiOperation({ summary: 'Resend OTP code' })
   @ApiResponse({ status: 200, description: 'OTP resent successfully' })
   @Post('resend-otp')

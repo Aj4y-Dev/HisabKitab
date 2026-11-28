@@ -1,8 +1,19 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { KhataService } from './khata-entry.service';
 import { RecordEntryDto } from './dto/record-entry.dto';
 import { RecordAdjustmentDto } from './dto/record-adjustment.dto';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/customers/:customerId/khata')
 export class KhataController {
   constructor(private readonly khataService: KhataService) {}
@@ -11,8 +22,9 @@ export class KhataController {
   findAll(
     @Param('businessId') businessId: string,
     @Param('customerId') customerId: string,
+    @Query() query: PaginationQueryDto,
   ) {
-    return this.khataService.findAllForCustomer(customerId, businessId);
+    return this.khataService.findAllForCustomer(customerId, businessId, query);
   }
 
   @Post('credit-sale')

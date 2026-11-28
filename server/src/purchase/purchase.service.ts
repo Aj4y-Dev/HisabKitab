@@ -13,8 +13,24 @@ import {
 import { PurchaseItem } from 'src/purchase-item/entities/purchase-item.entity';
 import { Product } from 'src/product/entities/product.entity';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { PurchaseQueryDto } from './dto/purchase-query.dto';
 import { SupplierService } from 'src/supplier/supplier.service';
 import { StockTransactionService } from 'src/stock-transaction/stock-transaction.service';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
+
+// Explicit status-transition table — stock only ever moves on the
+// ORDERED -> RECEIVED edge (goods actually arrived) or gets reversed on
+// RECEIVED -> CANCELLED (goods are being sent back / the receipt was
+// wrong). ORDERED -> CANCELLED never touched stock, so it needs no
+// reversal. CANCELLED is terminal.
+const ALLOWED_PURCHASE_TRANSITIONS: Record<PurchaseStatus, PurchaseStatus[]> = {
+  [PurchaseStatus.ORDERED]: [PurchaseStatus.RECEIVED, PurchaseStatus.CANCELLED],
+  [PurchaseStatus.RECEIVED]: [PurchaseStatus.CANCELLED],
+  [PurchaseStatus.CANCELLED]: [],
+};
 
 @Injectable()
 export class PurchaseService {
@@ -45,7 +61,12 @@ export class PurchaseService {
         throw new BadRequestException('Discount cannot exceed subtotal + tax');
       }
 
-      const paymentStatus = dto.paymentStatus ?? PurchasePaymentStatus.UNPAID;
+      const initialPayment = dto.initialPaymentAmount ?? 0;
+      if (initialPayment > total) {
+        throw new BadRequestException(
+          'Initial payment cannot exceed the purchase total',
+        );
+      }
 
       const purchase = manager.create(Purchase, {
         businessId,
@@ -55,7 +76,8 @@ export class PurchaseService {
         tax,
         discount,
         total,
-        paymentStatus,
+        amountPaid: 0,
+        paymentStatus: PurchasePaymentStatus.UNPAID,
         status: PurchaseStatus.ORDERED,
       });
 
@@ -72,26 +94,27 @@ export class PurchaseService {
       );
       await manager.save(PurchaseItem, items);
 
-      // Stock increases per line, same transaction — if any stock update
-      // fails, the whole purchase (and every prior line's stock bump)
-      // rolls back with it.
-      for (const l of lineData) {
-        await this.stockTransactionService.recordStockIn(
-          l.productId,
-          businessId,
-          l.quantity,
-          `Purchase from supplier (${savedPurchase.id})`,
-          undefined,
-          manager,
-        );
-      }
+      // Stock is NOT bumped here. A purchase starts life as ORDERED —
+      // goods haven't arrived yet — so stock only increases once
+      // updateStatus() moves it to RECEIVED (see below). Bumping stock at
+      // order time meant stock was "received" before it physically was,
+      // and cancelling an ORDERED purchase could never claw it back.
 
-      if (paymentStatus === PurchasePaymentStatus.UNPAID) {
-        await this.supplierService.recordPurchase(
-          dto.supplierId,
-          businessId,
-          total,
-        );
+      // Always post the full purchase to the supplier ledger — this used
+      // to be gated on a client-controlled `paymentStatus` field, which
+      // let a client mark a purchase PAID on creation and skip the debt
+      // ever being recorded. Any initial payment is applied as a
+      // separate, real payment entry right after, same transaction.
+      await this.supplierService.recordPurchase(
+        dto.supplierId,
+        businessId,
+        total,
+        manager,
+        savedPurchase.id,
+      );
+
+      if (initialPayment > 0) {
+        await this.applyPayment(savedPurchase, initialPayment, manager);
       }
 
       return manager.findOneOrFail(Purchase, {
@@ -122,11 +145,34 @@ export class PurchaseService {
     };
   }
 
-  async findAll(businessId: string): Promise<Purchase[]> {
-    return this.purchaseRepo.find({
-      where: { businessId },
-      order: { purchaseDate: 'DESC' },
-    });
+  async findAll(
+    businessId: string,
+    query: PurchaseQueryDto,
+  ): Promise<PaginatedResult<Purchase>> {
+    const { page, limit, status, supplierId, from, to } = query;
+    const qb = this.purchaseRepo
+      .createQueryBuilder('purchase')
+      .where('purchase.business_id = :businessId', { businessId });
+
+    if (status) {
+      qb.andWhere('purchase.status = :status', { status });
+    }
+    if (supplierId) {
+      qb.andWhere('purchase.supplier_id = :supplierId', { supplierId });
+    }
+    if (from) {
+      qb.andWhere('purchase.created_at >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('purchase.created_at <= :to', { to });
+    }
+
+    qb.orderBy('purchase.purchase_date', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 
   async findOne(id: string, businessId: string): Promise<Purchase> {
@@ -147,14 +193,68 @@ export class PurchaseService {
     businessId: string,
     status: PurchaseStatus,
   ): Promise<Purchase> {
-    const purchase = await this.findOne(id, businessId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the purchase row (not joined to items — pessimistic locks
+      // don't mix well with to-many joins in Postgres) so two concurrent
+      // status changes on the same purchase queue up instead of racing.
+      const purchase = await manager.findOne(Purchase, {
+        where: { id, businessId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (purchase.status === PurchaseStatus.CANCELLED) {
-      throw new BadRequestException('Cancelled purchases cannot be modified');
-    }
+      if (!purchase) {
+        throw new NotFoundException('Purchase not found');
+      }
 
-    purchase.status = status;
-    return this.purchaseRepo.save(purchase);
+      const allowedNext = ALLOWED_PURCHASE_TRANSITIONS[purchase.status] ?? [];
+      if (!allowedNext.includes(status)) {
+        throw new BadRequestException(
+          `Cannot change purchase status from ${purchase.status} to ${status}`,
+        );
+      }
+
+      const items = await manager.find(PurchaseItem, {
+        where: { purchaseId: purchase.id },
+      });
+
+      if (status === PurchaseStatus.RECEIVED) {
+        // Goods have now actually arrived — this is the only point stock
+        // increases for a purchase.
+        for (const item of items) {
+          await this.stockTransactionService.recordStockIn(
+            item.productId,
+            businessId,
+            item.quantity,
+            `Purchase ${purchase.id} received`,
+            undefined,
+            manager,
+          );
+        }
+      } else if (
+        status === PurchaseStatus.CANCELLED &&
+        purchase.status === PurchaseStatus.RECEIVED
+      ) {
+        // Stock was added when this purchase was received — cancelling it
+        // now (e.g. goods are being returned to the supplier) reverses
+        // that. Cancelling straight from ORDERED needs no reversal since
+        // stock was never touched.
+        for (const item of items) {
+          await this.stockTransactionService.recordStockOut(
+            item.productId,
+            businessId,
+            item.quantity,
+            `Purchase ${purchase.id} cancelled after receipt`,
+            undefined,
+            manager,
+          );
+        }
+      }
+
+      purchase.status = status;
+      const saved = await manager.save(Purchase, purchase);
+      saved.items = items;
+      return saved;
+    });
   }
 
   async recordPayment(
@@ -162,19 +262,62 @@ export class PurchaseService {
     businessId: string,
     amount: number,
   ): Promise<Purchase> {
-    const purchase = await this.findOne(id, businessId);
+    return this.dataSource.transaction(async (manager) => {
+      // Lock the purchase row for the duration of this payment so two
+      // concurrent payments against the same purchase can't both read
+      // the same amountPaid and both "succeed" past the overpayment
+      // check.
+      const purchase = await manager.findOne(Purchase, {
+        where: { id, businessId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (purchase.paymentStatus === PurchasePaymentStatus.PAID) {
-      throw new BadRequestException('Purchase is already fully paid');
+      if (!purchase) {
+        throw new NotFoundException('Purchase not found');
+      }
+
+      if (purchase.paymentStatus === PurchasePaymentStatus.PAID) {
+        throw new BadRequestException('Purchase is already fully paid');
+      }
+
+      return this.applyPayment(purchase, amount, manager);
+    });
+  }
+
+  /**
+   * Shared by create()'s optional initial payment and the public
+   * recordPayment() endpoint: posts `amount` to the supplier ledger
+   * (manager-joined, so it's atomic with the purchase/payment-status
+   * update), rejects anything that would overpay the purchase, and
+   * computes PARTIAL vs PAID from the running amountPaid total instead
+   * of blindly setting PARTIAL on every call.
+   */
+  private async applyPayment(
+    purchase: Purchase,
+    amount: number,
+    manager: EntityManager,
+  ): Promise<Purchase> {
+    const remaining = Number(purchase.total) - Number(purchase.amountPaid);
+    if (amount > remaining) {
+      throw new BadRequestException(
+        `Payment of ${amount} exceeds the remaining balance of ${remaining}`,
+      );
     }
 
     await this.supplierService.recordPayment(
       purchase.supplierId,
-      businessId,
+      purchase.businessId,
       amount,
+      manager,
+      purchase.id,
     );
 
-    purchase.paymentStatus = PurchasePaymentStatus.PARTIAL;
-    return this.purchaseRepo.save(purchase);
+    purchase.amountPaid = Number(purchase.amountPaid) + amount;
+    purchase.paymentStatus =
+      purchase.amountPaid >= Number(purchase.total)
+        ? PurchasePaymentStatus.PAID
+        : PurchasePaymentStatus.PARTIAL;
+
+    return manager.save(Purchase, purchase);
   }
 }

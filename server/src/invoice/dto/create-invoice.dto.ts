@@ -23,7 +23,7 @@ export class CreateInvoiceItemDto {
   quantity!: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   discount?: number;
 }
@@ -40,7 +40,7 @@ export class CreateInvoiceDto {
   items!: CreateInvoiceItemDto[];
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   invoiceDiscount?: number;
 

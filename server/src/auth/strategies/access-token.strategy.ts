@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { ConfigType } from '@nestjs/config';
 import jwtConfiguration from 'src/config/jwt.config';
+import { AuthUser } from '../types/auth-user.type';
 
 interface JwtPayload {
   sub: string;
@@ -27,9 +28,9 @@ export class AccessTokenStrategy extends PassportStrategy(
     });
   }
 
-  validate(payload: JwtPayload) {
+  validate(payload: JwtPayload): AuthUser {
     return {
-      userId: payload.sub,
+      id: payload.sub,
     };
   }
 }

@@ -10,9 +10,15 @@ export class InvoiceItemService {
     private readonly invoiceItemRepo: Repository<InvoiceItem>,
   ) {}
 
-  async findAllForInvoice(invoiceId: string): Promise<InvoiceItem[]> {
+  async findAllForInvoice(
+    invoiceId: string,
+    businessId: string,
+  ): Promise<InvoiceItem[]> {
+    // Filtering by invoice.businessId as well (not just invoiceId) closes
+    // a cross-tenant IDOR — without it, any invoiceId from ANY business
+    // was readable regardless of the :businessId in the URL.
     return this.invoiceItemRepo.find({
-      where: { invoiceId },
+      where: { invoiceId, invoice: { businessId } },
       relations: { product: true },
     });
   }

@@ -208,7 +208,7 @@ export class AuthService {
       throw new UnauthorizedException('Account is inactive');
     }
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash!);
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
       throw new UnauthorizedException('Invalid credentials');
@@ -362,11 +362,11 @@ export class AuthService {
     };
   }
 
-  async refreshTokens(user: { userId: string; refreshToken: string }) {
+  async refreshTokens(user: { id: string; refreshToken: string }) {
     const existingUser = await this.userRepository
       .createQueryBuilder('user')
       .addSelect('user.hashedRefreshToken')
-      .where('user.id = :id', { id: user.userId })
+      .where('user.id = :id', { id: user.id })
       .getOne();
 
     if (!existingUser) {

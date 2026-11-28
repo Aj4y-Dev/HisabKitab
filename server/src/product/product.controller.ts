@@ -14,8 +14,10 @@ import {
 import { ProductService } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { AdjustStockDto } from './dto/adjust-stock.dto';
+import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { ProductQueryDto } from './dto/product-query.dto';
 
+@UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/products')
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
@@ -31,12 +33,12 @@ export class ProductController {
   @Get()
   findAll(
     @Param('businessId') businessId: string,
-    @Query('lowStock') lowStock?: string,
+    @Query() query: ProductQueryDto,
   ) {
-    if (lowStock === 'true') {
-      return this.productService.findLowStock(businessId);
+    if (query.lowStock === 'true') {
+      return this.productService.findLowStock(businessId, query);
     }
-    return this.productService.findAll(businessId);
+    return this.productService.findAll(businessId, query);
   }
 
   @Get(':id')
@@ -59,21 +61,8 @@ export class ProductController {
     return this.productService.remove(id, businessId);
   }
 
-  @Post(':id/stock-in')
-  recordStockIn(
-    @Param('id') id: string,
-    @Param('businessId') businessId: string,
-    @Body() dto: AdjustStockDto,
-  ) {
-    return this.productService.recordStockIn(id, businessId, dto.quantity);
-  }
-
-  @Post(':id/stock-out')
-  recordStockOut(
-    @Param('id') id: string,
-    @Param('businessId') businessId: string,
-    @Body() dto: AdjustStockDto,
-  ) {
-    return this.productService.recordStockOut(id, businessId, dto.quantity);
-  }
+  // Removed: POST :id/stock-in and POST :id/stock-out. Use
+  // POST businesses/:businessId/products/:productId/stock-transactions/stock-in
+  // and .../stock-out instead (StockTransactionController) — same request
+  // body shape ({ quantity, reason }), but now row-locked and ledgered.
 }

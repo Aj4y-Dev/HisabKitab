@@ -11,7 +11,9 @@ describe('StockTransactionController', () => {
       providers: [StockTransactionService],
     }).compile();
 
-    controller = module.get<StockTransactionController>(StockTransactionController);
+    controller = module.get<StockTransactionController>(
+      StockTransactionController,
+    );
   });
 
   it('should be defined', () => {

@@ -3,6 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PurchaseItem } from './entities/purchase-item.entity';
 
+interface ProductCostSummaryRaw {
+  productId: string;
+  productName: string;
+  avgUnitCost: string;
+  totalQuantityPurchased: string;
+}
+
 @Injectable()
 export class PurchaseItemService {
   constructor(
@@ -10,9 +17,15 @@ export class PurchaseItemService {
     private readonly purchaseItemRepo: Repository<PurchaseItem>,
   ) {}
 
-  async findAllForPurchase(purchaseId: string): Promise<PurchaseItem[]> {
+  async findAllForPurchase(
+    purchaseId: string,
+    businessId: string,
+  ): Promise<PurchaseItem[]> {
+    // Filtering by purchase.businessId as well (not just purchaseId) closes
+    // a cross-tenant IDOR — without it, any purchaseId from ANY business
+    // was readable regardless of the :businessId in the URL.
     return this.purchaseItemRepo.find({
-      where: { purchaseId },
+      where: { purchaseId, purchase: { businessId } },
       relations: { product: true },
     });
   }
@@ -22,9 +35,7 @@ export class PurchaseItemService {
    * analysis (compare against Product.sellingPrice) or flagging when a
    * supplier's price has drifted from what you're used to paying.
    */
-  async getProductCostSummary(
-    businessId: string,
-  ): Promise<
+  async getProductCostSummary(businessId: string): Promise<
     {
       productId: string;
       productName: string;
@@ -43,7 +54,7 @@ export class PurchaseItemService {
       .addSelect('SUM(item.quantity)', 'totalQuantityPurchased')
       .groupBy('item.product_id')
       .addGroupBy('product.name')
-      .getRawMany();
+      .getRawMany<ProductCostSummaryRaw>();
 
     return raw.map((r) => ({
       productId: r.productId,

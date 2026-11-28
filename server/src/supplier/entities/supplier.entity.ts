@@ -6,6 +6,7 @@ import {
   JoinColumn,
   ValueTransformer,
   OneToMany,
+  Index,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Purchase } from 'src/purchase/entities/purchase.entity';
@@ -22,6 +23,7 @@ export enum SupplierStatus {
 }
 
 @Entity('suppliers')
+@Index(['businessId'])
 export class Supplier {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

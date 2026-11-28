@@ -6,6 +6,7 @@ import { InvoiceController } from './invoice.controller';
 import { KhataEntryModule } from 'src/khata-entry/khata-entry.module';
 import { StockTransactionModule } from 'src/stock-transaction/stock-transaction.module';
 import { InvoiceItemModule } from 'src/invoice-item/invoice-item.module';
+import { AccessControlModule } from 'src/common/access-control/access-control.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { InvoiceItemModule } from 'src/invoice-item/invoice-item.module';
     KhataEntryModule,
     StockTransactionModule,
     InvoiceItemModule,
+    AccessControlModule,
   ],
   controllers: [InvoiceController],
   providers: [InvoiceService],
