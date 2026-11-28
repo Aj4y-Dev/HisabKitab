@@ -21,6 +21,7 @@ import { SetPasswordDto } from './dto/set-password.dto';
 import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { JwtPayload } from './types/jwt-payload.type';
+import { RegistrationTokenPayload } from './types/registration-token.type';
 import jwtConfiguration from 'src/config/jwt.config';
 import { ForgetPasswordDto } from './dto/forget-password.dto';
 import { generateForgetToken } from 'src/common/utils/generate-forgetToken';
@@ -88,6 +89,46 @@ export class AuthService {
     });
   }
 
+  // Signed, short-lived stand-in for a raw userId across the multi-step
+  // registration flow (register -> verify-otp -> choose-plan ->
+  // set-password). Proves the caller is the one who just registered this
+  // email instead of trusting whatever id they put in the request body —
+  // without this, anyone who learned/guessed a pending userId could drive
+  // someone else's registration to completion with a password of their
+  // choosing. 30 minutes is enough to comfortably finish all three steps;
+  // a stale/abandoned attempt just has to start over via /auth/register.
+  private async generateRegistrationToken(userId: string): Promise<string> {
+    const payload: RegistrationTokenPayload = {
+      sub: userId,
+      purpose: 'registration',
+    };
+    return this.jwtService.signAsync(payload, {
+      secret: this.jwtConfig.accessSecret,
+      expiresIn: '30m',
+      algorithm: 'HS256',
+    });
+  }
+
+  private async verifyRegistrationToken(token: string): Promise<string> {
+    let payload: RegistrationTokenPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<RegistrationTokenPayload>(
+        token,
+        { secret: this.jwtConfig.accessSecret, algorithms: ['HS256'] },
+      );
+    } catch {
+      throw new UnauthorizedException(
+        'Registration session is invalid or has expired — please start over.',
+      );
+    }
+
+    if (payload.purpose !== 'registration') {
+      throw new UnauthorizedException('Invalid registration session.');
+    }
+
+    return payload.sub;
+  }
+
   private async resumeRegistration(
     user: User,
     phone: string,
@@ -102,13 +143,13 @@ export class AuthService {
       case RegistrationStatus.PENDING_PLAN:
         return {
           message: 'Continue registration',
-          userId: user.id,
+          registrationToken: await this.generateRegistrationToken(user.id),
           nextStep: 'choose-plan',
         };
       case RegistrationStatus.PENDING_PASSWORD:
         return {
           message: 'Continue registration',
-          userId: user.id,
+          registrationToken: await this.generateRegistrationToken(user.id),
           nextStep: 'set-password',
         };
       default: // not yet verified — treat as pre-OTP stage
@@ -125,7 +166,7 @@ export class AuthService {
     if (existing && existing.expiresAt > new Date()) {
       return {
         message: 'OTP already sent, check your email',
-        userId: user.id,
+        registrationToken: await this.generateRegistrationToken(user.id),
         nextStep: 'verify-otp',
       };
     }
@@ -147,7 +188,7 @@ export class AuthService {
 
     return {
       message: 'OTP sent successfully',
-      userId: user.id,
+      registrationToken: await this.generateRegistrationToken(user.id),
       nextStep: 'verify-otp',
     };
   }
@@ -185,23 +226,20 @@ export class AuthService {
       .getOne();
 
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     if (
       user.registrationStatus !== RegistrationStatus.COMPLETED ||
       !user.passwordHash
     ) {
-      throw new UnauthorizedException({
-        message: 'Registration incomplete',
-        userId: user.id,
-        nextStep:
-          user.registrationStatus === RegistrationStatus.PENDING_PLAN
-            ? 'choose-plan'
-            : user.registrationStatus === RegistrationStatus.PENDING_PASSWORD
-              ? 'set-password'
-              : 'verify-otp',
-      });
+      // Deliberately the same generic message as a wrong password below —
+      // revealing that this email is mid-registration (plus its userId and
+      // next step) let an attacker learn enough to drive someone else's
+      // registration to completion via set-password. The real owner
+      // resumes via POST /auth/register with the same email, which already
+      // picks the flow back up and issues a fresh registrationToken.
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     if (!user.isActive) {
@@ -211,7 +249,7 @@ export class AuthService {
     const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     const payload: JwtPayload = {
@@ -239,7 +277,8 @@ export class AuthService {
   }
 
   async verifyOtp(verifyOtpDto: VerifyOtpDto) {
-    const { userId, otp } = verifyOtpDto;
+    const { registrationToken, otp } = verifyOtpDto;
+    const userId = await this.verifyRegistrationToken(registrationToken);
 
     const user = await this.userRepository.findOne({
       where: {
@@ -279,11 +318,14 @@ export class AuthService {
 
     return {
       message: 'OTP verified successfully',
+      registrationToken: await this.generateRegistrationToken(user.id),
+      nextStep: 'choose-plan',
     };
   }
 
   async chooseplan(choosePlanDto: ChoosePlanDto) {
-    const { userId, tenantType } = choosePlanDto;
+    const { registrationToken, tenantType } = choosePlanDto;
+    const userId = await this.verifyRegistrationToken(registrationToken);
 
     const user = await this.userRepository.findOne({
       where: {
@@ -311,11 +353,14 @@ export class AuthService {
 
     return {
       message: 'Plan selected successfully',
+      registrationToken: await this.generateRegistrationToken(user.id),
+      nextStep: 'set-password',
     };
   }
 
   async setPassword(setPasswordDto: SetPasswordDto) {
-    const { userId, password } = setPasswordDto;
+    const { registrationToken, password } = setPasswordDto;
+    const userId = await this.verifyRegistrationToken(registrationToken);
 
     const user = await this.userRepository.findOne({
       where: {
@@ -496,7 +541,7 @@ export class AuthService {
       .getOne();
 
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     if (user.isVerified) {
@@ -544,7 +589,8 @@ export class AuthService {
 
     return {
       message: 'OTP sent successfully',
-      userId: user.id,
+      registrationToken: await this.generateRegistrationToken(user.id),
+      nextStep: 'verify-otp',
     };
   }
 }
