@@ -254,3 +254,14 @@ html.dark body {
     @apply font-sans;
   }
 }
+
+/* Settings "density" preference (Appearance tab) — compact tightens the
+   row padding and section spacing used by the settings pages. */
+html[data-density="compact"] .settings-row {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+
+html[data-density="compact"] .settings-stack > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.25rem;
+}
