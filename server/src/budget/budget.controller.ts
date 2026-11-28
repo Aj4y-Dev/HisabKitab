@@ -10,10 +10,15 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BudgetService } from './budget.service';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 
+@ApiTags('Budgets')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or budget not found' })
 @Controller('families/:familyId/budgets')
 export class BudgetController {
   constructor(private readonly budgetService: BudgetService) {}

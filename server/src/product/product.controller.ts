@@ -11,17 +11,32 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ProductService } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { ProductQueryDto } from './dto/product-query.dto';
+import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
+import { Product } from './entities/product.entity';
 
+@ApiTags('Products')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business or product not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId/products')
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
+  @ApiResponse({
+    status: 409,
+    description: 'SKU already exists for this business',
+  })
   @Post()
   create(
     @Param('businessId') businessId: string,
@@ -30,6 +45,7 @@ export class ProductController {
     return this.productService.create(businessId, dto);
   }
 
+  @ApiPaginatedResponse(Product)
   @Get()
   findAll(
     @Param('businessId') businessId: string,
@@ -46,6 +62,10 @@ export class ProductController {
     return this.productService.findOne(id, businessId);
   }
 
+  @ApiResponse({
+    status: 409,
+    description: 'SKU already exists for this business',
+  })
   @Patch(':id')
   update(
     @Param('id') id: string,

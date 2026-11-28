@@ -9,9 +9,14 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GoalContributionService } from './goal-contribution.service';
 import { CreateGoalContributionDto } from './dto/create-goal-contribution.dto';
 
+@ApiTags('Goal Contributions')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Savings goal not found' })
 @Controller('goals/:goalId/contributions')
 export class GoalContributionController {
   constructor(private readonly contributionService: GoalContributionService) {}

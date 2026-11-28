@@ -1,9 +1,18 @@
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PurchaseItemService } from './purchase-item.service';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { BusinessRoleGuard } from 'src/common/access-control/business-role.guard';
 import { RequireBusinessRole } from 'src/common/access-control/business-roles.decorator';
 
+@ApiTags('Purchase Items')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId')
 export class PurchaseItemController {
@@ -20,6 +29,10 @@ export class PurchaseItemController {
   // Supplier cost data (avgUnitCost) is margin-sensitive — restricted to
   // the business owner or an ADMIN-role staff member, not every staff
   // member who merely has access to the business.
+  @ApiResponse({
+    status: 403,
+    description: 'Requires the OWNER or ADMIN business role',
+  })
   @UseGuards(BusinessRoleGuard)
   @RequireBusinessRole('OWNER', 'ADMIN')
   @Get('reports/product-costs')

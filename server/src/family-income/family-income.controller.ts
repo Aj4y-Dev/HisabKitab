@@ -11,10 +11,15 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyIncomeService } from './family-income.service';
 import { CreateFamilyIncomeDto } from './dto/create-family-income.dto';
 import { UpdateFamilyIncomeDto } from './dto/update-family-income.dto';
 
+@ApiTags('Family Income')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({ status: 404, description: 'Family or income record not found' })
 @Controller('families/:familyId/incomes')
 export class FamilyIncomeController {
   constructor(private readonly familyIncomeService: FamilyIncomeService) {}

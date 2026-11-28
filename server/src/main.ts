@@ -1,8 +1,42 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+
+const SWAGGER_PATH = 'api/docs';
+
+/**
+ * Basic-auth gate in front of the Swagger routes only — used when Swagger
+ * is explicitly enabled in production (SWAGGER_ENABLED=true). Requires
+ * SWAGGER_USER/SWAGGER_PASSWORD; refuses to enable Swagger in production
+ * without them rather than silently serving the API schema unprotected.
+ */
+function swaggerBasicAuth(username: string, password: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const header = req.headers.authorization;
+    const reject = () => {
+      res.setHeader('WWW-Authenticate', 'Basic realm="Swagger"');
+      res.status(401).send('Authentication required');
+    };
+
+    if (!header?.startsWith('Basic ')) {
+      return reject();
+    }
+
+    const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+    const separatorIndex = decoded.indexOf(':');
+    const user = decoded.slice(0, separatorIndex);
+    const pass = decoded.slice(separatorIndex + 1);
+
+    if (user !== username || pass !== password) {
+      return reject();
+    }
+
+    next();
+  };
+}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -29,16 +63,37 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  const config = new DocumentBuilder()
-    .setTitle('API Docs')
-    .setDescription('API documentation')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .addCookieAuth('refreshToken')
-    .build();
+  const isProduction = process.env.NODE_ENV === 'production';
+  const swaggerEnabled =
+    !isProduction || process.env.SWAGGER_ENABLED === 'true';
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api-docs', app, document);
+  if (swaggerEnabled) {
+    if (isProduction) {
+      const swaggerUser = process.env.SWAGGER_USER;
+      const swaggerPassword = process.env.SWAGGER_PASSWORD;
+      if (!swaggerUser || !swaggerPassword) {
+        throw new Error(
+          'SWAGGER_ENABLED=true in production requires SWAGGER_USER and SWAGGER_PASSWORD to be set.',
+        );
+      }
+      const auth = swaggerBasicAuth(swaggerUser, swaggerPassword);
+      app.use(`/${SWAGGER_PATH}`, auth);
+      app.use(`/${SWAGGER_PATH}-json`, auth);
+    }
+
+    const config = new DocumentBuilder()
+      .setTitle('HisabKitab API')
+      .setDescription(
+        'API documentation for the HisabKitab shop-management backend',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .addCookieAuth('refreshToken')
+      .build();
+
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup(SWAGGER_PATH, app, document);
+  }
 
   await app.listen(process.env.PORT ?? 4000);
 }

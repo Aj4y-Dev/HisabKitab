@@ -1,7 +1,16 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InvoiceItemService } from './invoice-item.service';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 
+@ApiTags('Invoice Items')
+@ApiBearerAuth()
+@ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't own/manage this business",
+})
+@ApiResponse({ status: 404, description: 'Business not found' })
 @UseGuards(BusinessAccessGuard)
 @Controller('businesses/:businessId')
 export class InvoiceItemController {
@@ -15,6 +24,7 @@ export class InvoiceItemController {
     return this.invoiceItemService.findAllForInvoice(invoiceId, businessId);
   }
 
+  @ApiResponse({ status: 400, description: 'Invalid from/to date' })
   @Get('reports/product-sales')
   getProductSalesSummary(
     @Param('businessId') businessId: string,

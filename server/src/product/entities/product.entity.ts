@@ -69,6 +69,14 @@ export class Product {
   @Column({ type: 'varchar', nullable: true })
   unit!: string;
 
+  /**
+   * Cost price. Visible to any caller with access to this business
+   * (returned on normal product read/list endpoints) — NOT hidden from
+   * this schema, since hiding it here would misdocument actual behavior.
+   * The margin-sensitive *aggregate* cost report
+   * (GET .../reports/product-costs) is the one place this data is
+   * actually role-gated (OWNER/ADMIN only, see PurchaseItemController).
+   */
   @Column({
     name: 'purchase_price',
     type: 'decimal',
