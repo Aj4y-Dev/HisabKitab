@@ -37,6 +37,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...except *.env.example templates — no secrets, meant to be committed
+# so other devs/CI know which vars to set.
+!*.env.example
+!.env.example
 
 # vercel
 .vercel

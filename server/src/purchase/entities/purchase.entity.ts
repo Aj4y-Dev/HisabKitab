@@ -124,6 +124,6 @@ export class Purchase {
   @OneToMany(() => PurchaseItem, (item) => item.purchase)
   items!: PurchaseItem[];
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

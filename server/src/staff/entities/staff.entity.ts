@@ -62,6 +62,6 @@ export class Staff {
   @OneToMany(() => Permission, (permission) => permission.staff)
   permissions!: Permission[];
 
-  @CreateDateColumn({ name: 'joined_at', type: 'timestamp' })
+  @CreateDateColumn({ name: 'joined_at', type: 'timestamptz' })
   joinedAt!: Date;
 }

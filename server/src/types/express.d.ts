@@ -1,4 +1,5 @@
 import type { AuthUser } from '../auth/types/auth-user.type';
+import type { AdminUser } from '../admin-auth/types/admin-user.type';
 
 declare global {
   namespace Express {
@@ -13,6 +14,15 @@ declare global {
       // Set by BusinessAccessGuard once the caller's relationship to
       // :businessId is confirmed — 'OWNER' or the staff member's role.
       businessRole?: string;
+
+      // Set by AdminJwtGuard (property: 'adminUser') — deliberately a
+      // separate property from `user`, never populated on a tenant
+      // request and vice versa.
+      adminUser?: AdminUser;
+
+      // Set by AdminRefreshGuard (property: 'adminRefreshUser') during
+      // the admin refresh-token flow only.
+      adminRefreshUser?: { id: string; refreshToken: string };
     }
   }
 }

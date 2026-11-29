@@ -54,6 +54,6 @@ export class AuditLog {
   @Column({ name: 'device_info', type: 'varchar', nullable: true })
   deviceInfo!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

@@ -97,6 +97,6 @@ export class Customer {
   @OneToMany(() => Invoice, (invoice) => invoice.customer)
   invoices!: Invoice[];
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

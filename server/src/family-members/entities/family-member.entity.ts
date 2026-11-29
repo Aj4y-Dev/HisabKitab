@@ -82,6 +82,6 @@ export class FamilyMember {
   @OneToMany(() => Loan, (loan) => loan.member)
   loans!: Loan[];
 
-  @CreateDateColumn({ type: 'timestamp' })
+  @CreateDateColumn({ type: 'timestamptz' })
   joined_at!: Date;
 }

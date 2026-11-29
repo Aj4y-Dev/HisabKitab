@@ -18,7 +18,7 @@ export class EmalOtp {
   @Column()
   otp!: string;
 
-  @Column()
+  @Column({ type: 'timestamptz' })
   expiresAt!: Date;
 
   @Column({
@@ -26,6 +26,6 @@ export class EmalOtp {
   })
   used!: boolean;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 }

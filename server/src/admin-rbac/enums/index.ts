@@ -1,0 +1,7 @@
+export enum AdminRoleName {
+  SUPER_ADMIN = 'SUPER_ADMIN',
+  SUPPORT = 'SUPPORT',
+  BILLING = 'BILLING',
+  MODERATOR = 'MODERATOR',
+  ANALYST = 'ANALYST',
+}
