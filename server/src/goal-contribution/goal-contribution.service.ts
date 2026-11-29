@@ -1,8 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { GoalContribution } from './entities/goal-contribution.entity';
 import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
+import { FamilyMember } from 'src/family-members/entities/family-member.entity';
 import { CreateGoalContributionDto } from './dto/create-goal-contribution.dto';
 
 @Injectable()
@@ -38,6 +43,19 @@ export class GoalContributionService {
 
       if (!goal) {
         throw new NotFoundException('Savings goal not found');
+      }
+
+      // GoalAccessGuard already confirmed the caller belongs to the
+      // goal's family — this separately confirms the contributing
+      // MEMBER named in the body does too, so a contribution can't be
+      // attributed to a member from a different family.
+      const memberBelongs = await manager.exists(FamilyMember, {
+        where: { id: dto.memberId, family_id: goal.familyId },
+      });
+      if (!memberBelongs) {
+        throw new BadRequestException(
+          "Member does not belong to this goal's family",
+        );
       }
 
       goal.currentBalance = Number(goal.currentBalance) + dto.amount;

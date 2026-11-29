@@ -86,6 +86,17 @@ export class Business {
   })
   status!: BusinessStatus;
 
+  // Set together by the admin suspend/reactivate actions — see the
+  // matching comment on Family for why suspendedBy has no DB-level FK.
+  @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
+  suspendedAt!: Date | null;
+
+  @Column({ name: 'suspended_reason', type: 'text', nullable: true })
+  suspendedReason!: string | null;
+
+  @Column({ name: 'suspended_by', type: 'uuid', nullable: true })
+  suspendedBy!: string | null;
+
   @OneToMany(() => Staff, (staff) => staff.business)
   staff!: Staff[];
 

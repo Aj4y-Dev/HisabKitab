@@ -8,9 +8,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * default (app code always sets this explicitly). Dropping it now so
  * `migration:generate` shows zero drift against the entity.
  */
-export class DropStrayAdminSessionsDefault1795941300000
-  implements MigrationInterface
-{
+export class DropStrayAdminSessionsDefault1795941300000 implements MigrationInterface {
   name = 'DropStrayAdminSessionsDefault1795941300000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

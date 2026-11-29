@@ -9,6 +9,7 @@ interface JwtPayload {
   sub: string;
   iss: string;
   aud: string;
+  sid?: string;
 }
 
 @Injectable()
@@ -36,6 +37,7 @@ export class AccessTokenStrategy extends PassportStrategy(
   validate(payload: JwtPayload): AuthUser {
     return {
       id: payload.sub,
+      sid: payload.sid,
     };
   }
 }

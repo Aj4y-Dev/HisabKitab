@@ -14,11 +14,17 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BudgetService } from './budget.service';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
+import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 
 @ApiTags('Budgets')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't belong to this family",
+})
 @ApiResponse({ status: 404, description: 'Family or budget not found' })
+@UseGuards(FamilyAccessGuard)
 @Controller('families/:familyId/budgets')
 export class BudgetController {
   constructor(private readonly budgetService: BudgetService) {}

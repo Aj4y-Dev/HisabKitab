@@ -2,10 +2,16 @@ import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Staff } from 'src/staff/entities/staff.entity';
+import { Family } from 'src/families/entities/family.entity';
+import { FamilyMember } from 'src/family-members/entities/family-member.entity';
+import { SavingsGoal } from 'src/savings-goal/entities/savings-goal.entity';
 import { BusinessAccessService } from './business-access.service';
 import { BusinessAccessGuard } from './business-access.guard';
 import { StaffAccessGuard } from './staff-access.guard';
 import { BusinessRoleGuard } from './business-role.guard';
+import { FamilyAccessService } from './family-access.service';
+import { FamilyAccessGuard } from './family-access.guard';
+import { GoalAccessGuard } from './goal-access.guard';
 
 /**
  * Shared by every feature module nested under businesses/:businessId (via
@@ -43,12 +49,23 @@ import { BusinessRoleGuard } from './business-role.guard';
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([Business, Staff])],
+  imports: [
+    TypeOrmModule.forFeature([
+      Business,
+      Staff,
+      Family,
+      FamilyMember,
+      SavingsGoal,
+    ]),
+  ],
   providers: [
     BusinessAccessService,
     BusinessAccessGuard,
     StaffAccessGuard,
     BusinessRoleGuard,
+    FamilyAccessService,
+    FamilyAccessGuard,
+    GoalAccessGuard,
   ],
   exports: [
     TypeOrmModule,
@@ -56,6 +73,9 @@ import { BusinessRoleGuard } from './business-role.guard';
     BusinessAccessGuard,
     StaffAccessGuard,
     BusinessRoleGuard,
+    FamilyAccessService,
+    FamilyAccessGuard,
+    GoalAccessGuard,
   ],
 })
 export class AccessControlModule {}

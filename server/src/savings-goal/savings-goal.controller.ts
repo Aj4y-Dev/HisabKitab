@@ -15,11 +15,17 @@ import { SavingsGoalService } from './savings-goal.service';
 import { CreateSavingsGoalDto } from './dto/create-savings-goal.dto';
 import { UpdateSavingsGoalDto } from './dto/update-savings-goal.dto';
 import { UpdateSavingsGoalStatusDto } from './dto/update-savings-goal-status.dto';
+import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 
 @ApiTags('Savings Goals')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't belong to this family",
+})
 @ApiResponse({ status: 404, description: 'Family or savings goal not found' })
+@UseGuards(FamilyAccessGuard)
 @Controller('families/:familyId/savings-goals')
 export class SavingsGoalController {
   constructor(private readonly savingsGoalService: SavingsGoalService) {}

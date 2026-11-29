@@ -5,8 +5,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Business } from 'src/businesses/entities/business.entity';
+import {
+  Business,
+  BusinessStatus,
+} from 'src/businesses/entities/business.entity';
 import { Staff, StaffStatus } from 'src/staff/entities/staff.entity';
+import { throwWorkspaceSuspended } from './workspace-suspended.util';
 
 /**
  * Shared ownership check used by every guard in this module.
@@ -37,6 +41,17 @@ export class BusinessAccessService {
 
     if (!business) {
       throw new NotFoundException('Business not found');
+    }
+
+    // Phase 2 account status guard: a suspended business is locked out
+    // for every caller — owner and staff alike. Checked here (not a
+    // separate guard) because this is the one place every
+    // businesses/:businessId route already loads the Business row;
+    // see BusinessAccessGuard's own comment for the full list of what
+    // routes through here. Message is deliberately generic — see
+    // throwWorkspaceSuspended's own comment for why.
+    if (business.status === BusinessStatus.SUSPENDED) {
+      throwWorkspaceSuspended('business');
     }
 
     if (business.accountId === userId) {

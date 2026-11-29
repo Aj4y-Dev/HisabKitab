@@ -3,12 +3,14 @@ import {
   ConflictException,
   Injectable,
   Inject,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/auth.entity';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { EmalOtp } from './entities/email-otp.entity';
+import { AccountSession } from './entities/account-session.entity';
 import { RegisterDto } from './dto/register.dto';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
@@ -20,14 +22,25 @@ import { ChoosePlanDto } from './dto/choose-plan.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
 import type { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { JwtPayload } from './types/jwt-payload.type';
 import { RegistrationTokenPayload } from './types/registration-token.type';
 import jwtConfiguration from 'src/config/jwt.config';
 import { ForgetPasswordDto } from './dto/forget-password.dto';
 import { generateForgetToken } from 'src/common/utils/generate-forgetToken';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import * as crypto from 'crypto';
 import { ResendOtpDto } from './dto/resed-otp.dto';
+import {
+  SecurityEventMeta,
+  TenantSecurityEventsService,
+} from './tenant-security-events.service';
+import { throwAccountSuspended } from './account-suspended.util';
+
+export interface AuthRequestMeta extends SecurityEventMeta {
+  userAgent: string | null;
+}
+
+const BCRYPT_ROUNDS = 10;
 
 @Injectable()
 export class AuthService {
@@ -41,19 +54,31 @@ export class AuthService {
     @InjectRepository(EmalOtp)
     private readonly emailOtpRepository: Repository<EmalOtp>,
 
+    @InjectRepository(AccountSession)
+    private readonly sessionRepository: Repository<AccountSession>,
+
     private readonly jwtService: JwtService,
 
     private readonly mailService: MailService,
+
+    private readonly securityEventsService: TenantSecurityEventsService,
   ) {}
 
   // Private Helper Methods
 
-  private async generateAccessToken(userId: string): Promise<string> {
+  private async generateAccessToken(
+    userId: string,
+    sessionId?: string,
+  ): Promise<string> {
     return this.jwtService.signAsync(
       {
         sub: userId,
         iss: 'hisabkitab-api',
         aud: 'hisabkitab-client',
+        // Lets AccountStatusGuard check this specific session hasn't
+        // been revoked on every request, instead of only at the next
+        // token refresh — see that guard for why this matters.
+        sid: sessionId,
       },
       {
         secret: this.jwtConfig.accessSecret,
@@ -78,15 +103,28 @@ export class AuthService {
     );
   }
 
-  private async updateRefreshToken(
+  /**
+   * Phase 2: replaces the old single-hashedRefreshToken-on-User column
+   * — a new login no longer silently invalidates every other device's
+   * session. Each call creates one new account_sessions row; callers
+   * are responsible for calling this exactly once per issued refresh
+   * token.
+   */
+  private async createSession(
     userId: string,
     refreshToken: string,
-  ): Promise<void> {
-    const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
-
-    await this.userRepository.update(userId, {
+    meta: AuthRequestMeta,
+  ): Promise<AccountSession> {
+    const hashedRefreshToken = await bcrypt.hash(refreshToken, BCRYPT_ROUNDS);
+    const session = this.sessionRepository.create({
+      userId,
       hashedRefreshToken,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      device: meta.deviceInfo,
+      lastActiveAt: new Date(),
     });
+    return this.sessionRepository.save(session);
   }
 
   // Signed, short-lived stand-in for a raw userId across the multi-step
@@ -215,7 +253,7 @@ export class AuthService {
     return this.issueOtpAndRespond(user);
   }
 
-  async login(loginDto: LoginDto) {
+  async login(loginDto: LoginDto, meta: AuthRequestMeta) {
     const { identifier, password } = loginDto;
 
     const user = await this.userRepository
@@ -226,6 +264,7 @@ export class AuthService {
       .getOne();
 
     if (!user) {
+      await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -239,29 +278,42 @@ export class AuthService {
       // registration to completion via set-password. The real owner
       // resumes via POST /auth/register with the same email, which already
       // picks the flow back up and issues a fresh registrationToken.
+      await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Invalid email or password');
     }
 
     if (!user.isActive) {
+      await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Account is inactive');
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
+      await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-    };
+    // Checked AFTER the password match (not before) — a suspended
+    // account shouldn't let an attacker learn its suspension state by
+    // trying arbitrary passwords; only someone who actually knows the
+    // real password gets this (more specific) rejection instead of the
+    // generic "Invalid email or password".
+    if (user.suspendedAt) {
+      throwAccountSuspended();
+    }
 
-    const accessToken = await this.generateAccessToken(user.id);
+    // Must run before createSession below — "new device" is determined
+    // by whether any EXISTING session already has this device string.
+    await this.securityEventsService.recordLoginSuccess(user.id, meta);
 
     const refreshToken = await this.generateRefreshToken(user.id);
 
-    await this.updateRefreshToken(user.id, refreshToken);
+    // Session must exist before the access token is minted — the token
+    // needs the session's own id (sid) embedded in it.
+    const session = await this.createSession(user.id, refreshToken, meta);
+
+    const accessToken = await this.generateAccessToken(user.id, session.id);
 
     return {
       message: 'Login successfully',
@@ -358,7 +410,7 @@ export class AuthService {
     };
   }
 
-  async setPassword(setPasswordDto: SetPasswordDto) {
+  async setPassword(setPasswordDto: SetPasswordDto, meta: AuthRequestMeta) {
     const { registrationToken, password } = setPasswordDto;
     const userId = await this.verifyRegistrationToken(registrationToken);
 
@@ -378,7 +430,7 @@ export class AuthService {
       );
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     user.passwordHash = passwordHash;
 
@@ -388,11 +440,11 @@ export class AuthService {
 
     await this.userRepository.save(user);
 
-    const accessToken = await this.generateAccessToken(user.id);
-
     const refreshToken = await this.generateRefreshToken(user.id);
 
-    await this.updateRefreshToken(user.id, refreshToken);
+    const session = await this.createSession(user.id, refreshToken, meta);
+
+    const accessToken = await this.generateAccessToken(user.id, session.id);
 
     return {
       message: 'Password set successfully',
@@ -407,31 +459,50 @@ export class AuthService {
     };
   }
 
-  async refreshTokens(user: { id: string; refreshToken: string }) {
-    const existingUser = await this.userRepository
-      .createQueryBuilder('user')
-      .addSelect('user.hashedRefreshToken')
-      .where('user.id = :id', { id: user.id })
-      .getOne();
+  async refreshTokens(
+    user: { id: string; refreshToken: string },
+    meta: AuthRequestMeta,
+  ) {
+    const sessions = await this.sessionRepository
+      .createQueryBuilder('session')
+      .addSelect('session.hashedRefreshToken')
+      .where('session.userId = :userId', { userId: user.id })
+      .andWhere('session.revokedAt IS NULL')
+      .getMany();
 
-    if (!existingUser) {
+    let matched: AccountSession | null = null;
+    for (const session of sessions) {
+      if (await bcrypt.compare(user.refreshToken, session.hashedRefreshToken)) {
+        matched = session;
+        break;
+      }
+    }
+
+    if (!matched) {
       throw new UnauthorizedException('Need to Login first');
     }
 
-    const matches = await bcrypt.compare(
-      user.refreshToken,
-      existingUser.hashedRefreshToken!,
-    );
+    const existingUser = await this.userRepository.findOne({
+      where: { id: user.id },
+    });
 
-    if (!matches) {
+    if (!existingUser || !existingUser.isActive) {
       throw new UnauthorizedException();
     }
 
-    const accessToken = await this.generateAccessToken(existingUser.id);
+    const accessToken = await this.generateAccessToken(
+      existingUser.id,
+      matched.id,
+    );
 
     const refreshToken = await this.generateRefreshToken(existingUser.id);
 
-    await this.updateRefreshToken(existingUser.id, refreshToken);
+    matched.hashedRefreshToken = await bcrypt.hash(refreshToken, BCRYPT_ROUNDS);
+    matched.lastActiveAt = new Date();
+    matched.ipAddress = meta.ipAddress ?? matched.ipAddress;
+    matched.userAgent = meta.userAgent ?? matched.userAgent;
+    matched.device = meta.deviceInfo ?? matched.device;
+    await this.sessionRepository.save(matched);
 
     return {
       message: 'refresh access token successfully',
@@ -482,7 +553,10 @@ export class AuthService {
     };
   }
 
-  async updatePassword(updatePasswordDto: UpdatePasswordDto) {
+  async updatePassword(
+    updatePasswordDto: UpdatePasswordDto,
+    meta: AuthRequestMeta,
+  ) {
     const { token, newPassword } = updatePasswordDto;
 
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
@@ -505,29 +579,131 @@ export class AuthService {
     }
 
     // Hash the new password
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
     // Invalidate the reset token
     user.passwordResetToken = null;
     user.passwordResetExpires = null;
 
-    // Optional: log out all devices
-    user.hashedRefreshToken = null;
-
     await this.userRepository.save(user);
+
+    // Log out every device — same intent as the old
+    // `user.hashedRefreshToken = null`, just across every active
+    // session instead of the single one that column could hold.
+    await this.sessionRepository.update(
+      { userId: user.id, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
+
+    await this.securityEventsService.recordPasswordReset(user.id, meta);
 
     return {
       message: 'Password updated successfully.',
     };
   }
 
-  async logout(userId: string) {
-    await this.userRepository.update(
-      { id: userId },
-      { hashedRefreshToken: null },
+  /**
+   * Authenticated change-password (knows the current password) —
+   * distinct from the forgot/reset flow above, and from
+   * AuditAction.PASSWORD_CHANGE vs PASSWORD_RESET in Addition C.
+   * Revokes every OTHER session (not the one making this request —
+   * forcing the caller to immediately re-login right after successfully
+   * changing their own password would be a bad, and pointless, UX).
+   */
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    meta: AuthRequestMeta,
+    currentSessionId?: string,
+  ) {
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.id = :id', { id: userId })
+      .getOne();
+
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedException();
+    }
+
+    const isMatch = await bcrypt.compare(
+      dto.currentPassword,
+      user.passwordHash,
+    );
+    if (!isMatch) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    user.passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    await this.userRepository.save(user);
+
+    await this.sessionRepository.update(
+      {
+        userId,
+        revokedAt: IsNull(),
+        ...(currentSessionId ? { id: Not(currentSessionId) } : {}),
+      },
+      { revokedAt: new Date() },
     );
 
+    await this.securityEventsService.recordPasswordChange(userId, meta);
+
+    return { message: 'Password changed successfully.' };
+  }
+
+  async logout(
+    userId: string,
+    refreshToken: string | undefined,
+  ): Promise<{ message: string }> {
+    if (refreshToken) {
+      const sessions = await this.sessionRepository
+        .createQueryBuilder('session')
+        .addSelect('session.hashedRefreshToken')
+        .where('session.userId = :userId', { userId })
+        .andWhere('session.revokedAt IS NULL')
+        .getMany();
+
+      for (const session of sessions) {
+        if (await bcrypt.compare(refreshToken, session.hashedRefreshToken)) {
+          session.revokedAt = new Date();
+          await this.sessionRepository.save(session);
+          break;
+        }
+      }
+    }
+
     return { message: 'Logged out successfully.' };
+  }
+
+  /** Every currently active (non-revoked) session for this user. */
+  async listSessions(userId: string): Promise<AccountSession[]> {
+    return this.sessionRepository.find({
+      where: { userId, revokedAt: IsNull() },
+      order: { lastActiveAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Revoke one specific session by id — e.g. "sign out that other
+   * device" from a sessions list UI. Fires the SESSION_REVOKED
+   * security event (unlike plain self-logout, which doesn't — revoking
+   * a *different* session than the one making the request is the
+   * alert-worthy case).
+   */
+  async revokeSession(
+    userId: string,
+    sessionId: string,
+    meta: AuthRequestMeta,
+  ): Promise<void> {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId, userId, revokedAt: IsNull() },
+    });
+    if (!session) {
+      throw new NotFoundException('Session not found');
+    }
+    session.revokedAt = new Date();
+    await this.sessionRepository.save(session);
+    await this.securityEventsService.recordSessionRevoked(userId, meta);
   }
 
   async resendCode(resendOtpDto: ResendOtpDto) {

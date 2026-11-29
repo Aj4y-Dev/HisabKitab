@@ -5,8 +5,11 @@ import { AuditLog, WorkspaceType } from './entities/audit-log.entity';
 import { QueryAuditLogDto } from './dto/query-audit-log.dto';
 
 interface LogParams {
-  workspaceType: WorkspaceType;
-  workspaceId: string;
+  // Optional as of Phase 2 — account-level security events (login,
+  // password change, etc.) have no single workspace. Every existing
+  // caller that acts on a specific business/family still passes both.
+  workspaceType?: WorkspaceType | null;
+  workspaceId?: string | null;
   actorId?: string | null;
   action: string;
   entityType?: string;
@@ -34,8 +37,8 @@ export class AuditLogService {
    */
   async log(params: LogParams): Promise<void> {
     const entry = this.auditLogRepo.create({
-      workspaceType: params.workspaceType,
-      workspaceId: params.workspaceId,
+      workspaceType: params.workspaceType ?? null,
+      workspaceId: params.workspaceId ?? null,
       actorId: params.actorId ?? null,
       action: params.action,
       entityType: params.entityType ?? null,

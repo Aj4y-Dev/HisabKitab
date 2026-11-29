@@ -15,6 +15,12 @@ declare global {
       // :businessId is confirmed — 'OWNER' or the staff member's role.
       businessRole?: string;
 
+      // Set by FamilyAccessGuard/GoalAccessGuard once the caller's
+      // relationship to :familyId (or the goal's family) is confirmed —
+      // 'OWNER' or the family member's role (which may be null — see
+      // FamilyAccessService).
+      familyRole?: string | null;
+
       // Set by AdminJwtGuard (property: 'adminUser') — deliberately a
       // separate property from `user`, never populated on a tenant
       // request and vice versa.
