@@ -297,7 +297,23 @@ export class InvoiceService {
         // entry if this was a credit invoice — otherwise a cancelled
         // invoice silently leaves stock short and the customer's
         // outstanding balance wrong.
-        for (const item of items) {
+        //
+        // Lock ordering: invoice (already locked above), then product
+        // rows sorted by id, then the customer/khata row. `items` comes
+        // back in whatever order invoice_items happens to store them —
+        // NOT necessarily product id order — and recordReturn() below
+        // takes a pessimistic_write lock on each product row it touches.
+        // Two concurrent cancellations of different invoices that share
+        // the same two products, added in opposite order on each
+        // invoice, would otherwise lock them in opposite order and
+        // deadlock (txn A holds product X, waits on Y; txn B holds Y,
+        // waits on X). Sorting by productId first makes every
+        // transaction acquire shared product locks in the same order, so
+        // they queue up instead of deadlocking.
+        const sortedItems = [...items].sort((a, b) =>
+          a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0,
+        );
+        for (const item of sortedItems) {
           await this.stockTransactionService.recordReturn(
             item.productId,
             businessId,

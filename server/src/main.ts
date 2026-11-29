@@ -1,3 +1,15 @@
+// Must run before any other import touches Date/pg — forces this
+// process's system timezone to UTC. node-postgres formats an outgoing
+// JS Date parameter bound to a `timestamp without time zone` column
+// using the PROCESS's local timezone (confirmed empirically: on this
+// sandbox, Asia/Kathmandu, UTC+5:45 — the exact root cause of the
+// earlier 5h45m timestamp bug for any naive column whose value was set
+// from application code rather than a DB DEFAULT). Every remaining
+// timestamp column is now timestamptz (immune to this regardless), but
+// this closes the loop for display/logging and defends against a
+// future naive column being added by mistake.
+process.env.TZ = 'UTC';
+
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';

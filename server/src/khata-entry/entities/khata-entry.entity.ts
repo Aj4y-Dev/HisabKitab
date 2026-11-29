@@ -72,6 +72,6 @@ export class KhataEntry {
   @Column({ type: 'text', nullable: true })
   notes!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

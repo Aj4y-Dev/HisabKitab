@@ -217,10 +217,20 @@ export class PurchaseService {
         where: { purchaseId: purchase.id },
       });
 
+      // Lock ordering: purchase (already locked above), then product
+      // rows sorted by id. recordStockIn/recordStockOut each take a
+      // pessimistic_write lock on the product they touch — two
+      // concurrent status changes on different purchases that share
+      // products, listed in opposite order on each purchase, would
+      // otherwise deadlock (same hazard as InvoiceService.updateStatus).
+      const sortedItems = [...items].sort((a, b) =>
+        a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0,
+      );
+
       if (status === PurchaseStatus.RECEIVED) {
         // Goods have now actually arrived — this is the only point stock
         // increases for a purchase.
-        for (const item of items) {
+        for (const item of sortedItems) {
           await this.stockTransactionService.recordStockIn(
             item.productId,
             businessId,
@@ -238,7 +248,7 @@ export class PurchaseService {
         // now (e.g. goods are being returned to the supplier) reverses
         // that. Cancelling straight from ORDERED needs no reversal since
         // stock was never touched.
-        for (const item of items) {
+        for (const item of sortedItems) {
           await this.stockTransactionService.recordStockOut(
             item.productId,
             businessId,

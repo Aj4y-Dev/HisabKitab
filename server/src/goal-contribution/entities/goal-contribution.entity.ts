@@ -48,6 +48,6 @@ export class GoalContribution {
   })
   amount!: number;
 
-  @Column({ type: 'timestamp' })
+  @Column({ type: 'timestamptz' })
   date!: Date;
 }

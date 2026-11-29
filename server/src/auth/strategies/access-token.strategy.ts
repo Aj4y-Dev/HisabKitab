@@ -25,6 +25,11 @@ export class AccessTokenStrategy extends PassportStrategy(
       ignoreExpiration: false,
       secretOrKey: config.accessSecret,
       algorithms: ['HS256'],
+      // Explicit defense-in-depth beyond the secrets already differing:
+      // reject an admin token outright even if it were ever signed with
+      // this same secret by mistake. Tenant tokens are always minted with
+      // this exact audience (see AuthService.generateAccessToken).
+      audience: 'hisabkitab-client',
     });
   }
 

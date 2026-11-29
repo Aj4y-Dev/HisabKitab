@@ -5,5 +5,13 @@
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "modulePaths": ["<rootDir>/.."],
+  "transformIgnorePatterns": [
+    "node_modules/(?!.*(@scure|@noble|otplib|@otplib))"
+  ],
+  "testTimeout": 20000,
+  "globalSetup": "<rootDir>/global-setup.ts",
+  "setupFiles": ["<rootDir>/setup-timezone.ts"],
+  "maxWorkers": 1
 }

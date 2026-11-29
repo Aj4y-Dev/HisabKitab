@@ -33,12 +33,17 @@ import { BillModule } from './bill/bill.module';
 import { LoanModule } from './loan/loan.module';
 import { AuditLogModule } from './audit-logs/audit-logs.module';
 import jwtConfig from './config/jwt.config';
+import adminJwtConfig from './config/admin-jwt.config';
+import { AdminRbacModule } from './admin-rbac/admin-rbac.module';
+import { AdminAuditModule } from './admin-audit/admin-audit.module';
+import { AdminAuthModule } from './admin-auth/admin-auth.module';
+import { AdminManagementModule } from './admin-management/admin-management.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [jwtConfig],
+      load: [jwtConfig, adminJwtConfig],
     }),
     // Default rate limit for the whole API. Auth routes get a stricter,
     // separate limit via @Throttle(...) on AuthController (see there).
@@ -55,9 +60,29 @@ import jwtConfig from './config/jwt.config';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
-        url: configService.get<string>('DATABASE_URL'),
+        // NODE_ENV=test (set by Jest for every e2e run) always connects to
+        // DATABASE_URL_TEST, never DATABASE_URL — this is what keeps e2e
+        // runs off the dev/prod database even if someone boots the app
+        // directly with NODE_ENV=test rather than through `pnpm test:e2e`
+        // (whose global setup additionally refuses to run at all if this
+        // isn't configured — see test/global-setup.ts).
+        url:
+          process.env.NODE_ENV === 'test'
+            ? configService.get<string>('DATABASE_URL_TEST')
+            : configService.get<string>('DATABASE_URL'),
         entities: [__dirname + '/**/*.entity{.ts,.js}'], //for development
-        synchronize: true,
+        // Schema changes now go through migrations (see src/data-source.ts
+        // and the migration:generate/run/revert scripts) — synchronize
+        // auto-altering the live schema on every boot is no longer safe
+        // once more than one person/environment depends on this DB.
+        synchronize: false,
+        // Force the Postgres session to UTC regardless of the server's
+        // own default — every timestamp column is timestamptz now (so
+        // this isn't needed for correctness), but keeps raw SQL/debug
+        // output unambiguous. Confirmed accepted by Neon's pooler.
+        extra: { options: '-c timezone=UTC' },
+        migrations: [__dirname + '/migrations/*{.ts,.js}'],
+        migrationsRun: false,
       }),
     }),
     AuthModule,
@@ -87,6 +112,10 @@ import jwtConfig from './config/jwt.config';
     BillModule,
     LoanModule,
     AuditLogModule,
+    AdminRbacModule,
+    AdminAuditModule,
+    AdminAuthModule,
+    AdminManagementModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

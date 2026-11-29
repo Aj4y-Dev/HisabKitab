@@ -20,17 +20,18 @@ import {
   SubscriptionStatus,
 } from '../src/subscription/enums';
 import jwtConfiguration from '../src/config/jwt.config';
+import { truncateTestDataStandalone } from './utils/db-cleanup';
 
 /**
  * Phase 6 e2e coverage for the audit remediation (Phases 1-4).
  *
- * NOTE for whoever runs this: it boots the real AppModule against
- * DATABASE_URL from .env, which has `synchronize: true` — the first run
- * will apply any pending schema changes (the Phase 3/4 additions:
- * purchases.amount_paid, supplier_transactions, new indexes) to whatever
- * database that .env points at. Point it at a disposable/dev database,
- * not production, before running `pnpm test:e2e`.
+ * NOTE for whoever runs this: under NODE_ENV=test (which Jest sets, and
+ * which test/global-setup.ts enforces before anything else runs), the
+ * real AppModule connects to DATABASE_URL_TEST — never DATABASE_URL —
+ * with schema brought up to date via migration:run, never
+ * `synchronize`. See test/global-setup.ts for the full safety chain.
  *
+
  * Auth fixtures bypass the OTP/choose-plan/set-password signup flow (that
  * flow sends real email) by inserting pre-completed Users directly via
  * the repository, then minting a real access token the same way
@@ -69,9 +70,9 @@ describe('Audit remediation (e2e)', () => {
   });
 
   afterAll(async () => {
-    // Best-effort cleanup of everything this suite created, in FK-safe
-    // order (children before parents). Businesses cascade most of their
-    // own children on delete, so this is mostly belt-and-suspenders.
+    // Best-effort narrow cleanup first (in FK-safe order — children
+    // before parents; businesses cascade most of their own children on
+    // delete, so this is mostly belt-and-suspenders)...
     if (createdBusinessIds.length) {
       await dataSource
         .getRepository(Business)
@@ -85,6 +86,13 @@ describe('Audit remediation (e2e)', () => {
         .catch(() => undefined);
     }
     await app.close();
+
+    // ...then a full truncate of the test DB's non-protected tables, so
+    // the NEXT suite in this run (jest-e2e.json pins maxWorkers to 1,
+    // so suites run one at a time) starts clean regardless of whether
+    // anything above missed something. See test/utils/db-cleanup.ts for
+    // what's protected (admin_audit_logs, seeded RBAC reference data).
+    await truncateTestDataStandalone();
   });
 
   async function createUser(): Promise<{ id: string; token: string }> {
@@ -471,7 +479,11 @@ describe('Audit remediation (e2e)', () => {
         .post(`/businesses/${businessId}/purchases/${purchaseId}/payments`)
         .set('Authorization', `Bearer ${owner.token}`)
         .send({ amount: 40 })
-        .expect(200)
+        // @Post(':id/payments') has no @HttpCode override, so it returns
+        // the Nest POST default of 201 (it creates a payment record) —
+        // 200 here was simply the wrong expectation, not a bug in the
+        // endpoint.
+        .expect(201)
         .expect((res) => {
           expect((res.body as { paymentStatus: string }).paymentStatus).toBe(
             'PARTIAL',
@@ -489,7 +501,7 @@ describe('Audit remediation (e2e)', () => {
         .post(`/businesses/${businessId}/purchases/${purchaseId}/payments`)
         .set('Authorization', `Bearer ${owner.token}`)
         .send({ amount: 60 })
-        .expect(200)
+        .expect(201)
         .expect((res) => {
           expect((res.body as { paymentStatus: string }).paymentStatus).toBe(
             'PAID',

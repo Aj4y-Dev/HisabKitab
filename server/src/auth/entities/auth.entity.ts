@@ -43,7 +43,7 @@ export class User {
 
   @ApiHideProperty()
   @Column({
-    type: 'timestamp',
+    type: 'timestamptz',
     nullable: true,
     select: false,
   })
@@ -93,12 +93,12 @@ export class User {
   @OneToMany(() => Staff, (staff) => staff.account)
   staffMemberships!: Staff[];
 
-  @Column({ nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt?: Date;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }

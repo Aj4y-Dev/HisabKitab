@@ -76,6 +76,6 @@ export class SupplierTransaction {
   @Column({ type: 'text', nullable: true })
   reason!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }
