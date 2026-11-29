@@ -57,7 +57,9 @@ async function main() {
     where: { name: AdminRoleName.SUPER_ADMIN },
   });
   if (!role) {
-    throw new Error('SUPER_ADMIN role not found — run `pnpm run seed:admin-rbac` first.');
+    throw new Error(
+      'SUPER_ADMIN role not found — run `pnpm run seed:admin-rbac` first.',
+    );
   }
 
   const passwordHash = await bcrypt.hash(password, 12);

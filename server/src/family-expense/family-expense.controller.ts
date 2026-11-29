@@ -15,11 +15,17 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyExpenseService } from './family-expense.service';
 import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
 import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
+import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 
 @ApiTags('Family Expenses')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't belong to this family",
+})
 @ApiResponse({ status: 404, description: 'Family or expense not found' })
+@UseGuards(FamilyAccessGuard)
 @Controller('families/:familyId/expenses')
 export class FamilyExpenseController {
   constructor(private readonly familyExpenseService: FamilyExpenseService) {}

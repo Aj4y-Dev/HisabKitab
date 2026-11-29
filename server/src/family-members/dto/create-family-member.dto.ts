@@ -8,9 +8,11 @@ import {
 } from 'class-validator';
 
 export class CreateFamilyMemberDto {
-  @IsUUID()
-  family_id!: string;
-
+  // family_id is deliberately NOT here — it's derived from the
+  // :familyId route param server-side (see FamilyMembersController),
+  // never trusted from the client body. Previously this let a client
+  // attach a member record to an arbitrary family by just naming a
+  // different family_id in the request.
   @IsUUID()
   account_id!: string;
 

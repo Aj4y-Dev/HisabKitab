@@ -4,18 +4,23 @@ import { AuthService } from './auth.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/auth.entity';
 import { EmalOtp } from './entities/email-otp.entity';
+import { AccountSession } from './entities/account-session.entity';
 import { AuthController } from './auth.controller';
 import { AccessTokenStrategy } from './strategies/access-token.strategy';
 import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { AccountStatusService } from './account-status.service';
+import { AccountStatusGuard } from './account-status.guard';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { MailModule } from 'src/common/mail/mail.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
 import { ConfigModule, ConfigType } from '@nestjs/config';
 import jwtConfig from 'src/config/jwt.config';
+import { TenantSecurityEventsService } from './tenant-security-events.service';
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, EmalOtp]),
+    TypeOrmModule.forFeature([User, EmalOtp, AccountSession]),
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -30,15 +35,24 @@ import jwtConfig from 'src/config/jwt.config';
       }),
     }),
     MailModule,
+    NotificationsModule,
   ],
   controllers: [AuthController],
   providers: [
     AuthService,
+    TenantSecurityEventsService,
+    AccountStatusService,
     AccessTokenStrategy,
     RefreshTokenStrategy,
     // Global auth gate — every route requires a valid access token unless
     // marked @Public(). See JwtAuthGuard for the allow-list mechanism.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // Runs AFTER JwtAuthGuard (registration order matters for multiple
+    // APP_GUARDs) — reads request.user (just populated by the strategy
+    // above) and blocks a revoked session or suspended account within
+    // ~30s instead of waiting for the access token to naturally expire.
+    { provide: APP_GUARD, useClass: AccountStatusGuard },
   ],
+  exports: [TypeOrmModule],
 })
 export class AuthModule {}

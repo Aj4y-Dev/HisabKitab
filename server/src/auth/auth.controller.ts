@@ -1,4 +1,14 @@
-import { Body, Controller, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
@@ -8,20 +18,39 @@ import {
   ApiCookieAuth,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
+import type { AuthRequestMeta } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ChoosePlanDto } from './dto/choose-plan.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import type { AuthRequest } from './types/auth-request.type';
 import { ForgetPasswordDto } from './dto/forget-password.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import type { AuthUser } from './types/auth-user.type';
 import { ResendOtpDto } from './dto/resed-otp.dto';
+import { extractRequestMeta } from 'src/common/utils/request-meta.util';
+
+const REFRESH_COOKIE_OPTS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+};
+
+function requestMeta(req: Request): AuthRequestMeta {
+  const { ipAddress, deviceInfo } = extractRequestMeta(req);
+  return {
+    ipAddress,
+    deviceInfo,
+    userAgent: req.headers['user-agent'] ?? null,
+  };
+}
 
 // Auth endpoints are brute-force/credential-stuffing/OTP-guessing targets —
 // much stricter than the app-wide default (100 req/min, see AppModule).
@@ -46,15 +75,13 @@ export class AuthController {
   @Post('login')
   async login(
     @Body() loginDto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.login(loginDto);
+    const result = await this.authService.login(loginDto, requestMeta(req));
 
     res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
+      ...REFRESH_COOKIE_OPTS,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -88,15 +115,16 @@ export class AuthController {
   @Post('set-password')
   async setPassword(
     @Body() setPasswordDto: SetPasswordDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.setPassword(setPasswordDto);
+    const result = await this.authService.setPassword(
+      setPasswordDto,
+      requestMeta(req),
+    );
 
     res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
+      ...REFRESH_COOKIE_OPTS,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -117,14 +145,12 @@ export class AuthController {
     @Req() req: AuthRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.refreshTokens(req.user);
+    const result = await this.authService.refreshTokens(
+      req.user,
+      requestMeta(req),
+    );
 
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+    res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTS);
 
     return {
       accessToken: result.accessToken,
@@ -143,30 +169,71 @@ export class AuthController {
   @ApiOperation({ summary: 'Reset password using OTP' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
   @Post('reset-password')
-  resetPassword(@Body() updatePasswordDto: UpdatePasswordDto) {
-    return this.authService.updatePassword(updatePasswordDto);
+  resetPassword(
+    @Body() updatePasswordDto: UpdatePasswordDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.updatePassword(updatePasswordDto, requestMeta(req));
   }
 
   // Protected by the global JwtAuthGuard (no @Public() here) — no local
   // guard needed.
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Change password (while logged in)' })
+  @ApiResponse({ status: 200, description: 'Password changed successfully' })
+  @Post('change-password')
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() changePasswordDto: ChangePasswordDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.changePassword(
+      user.id,
+      changePasswordDto,
+      requestMeta(req),
+      user.sid,
+    );
+  }
+
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Logout current user' })
   @ApiResponse({ status: 200, description: 'Logged out successfully' })
   @Post('logout')
   async logout(
     @CurrentUser() user: AuthUser,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.authService.logout(user.id);
+    await this.authService.logout(
+      user.id,
+      req.cookies?.refreshToken as string | undefined,
+    );
 
-    res.clearCookie('refreshToken', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+    res.clearCookie('refreshToken', REFRESH_COOKIE_OPTS);
 
     return { message: 'Logged out successfully.' };
+  }
+
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "List the current user's active sessions" })
+  @Get('sessions')
+  listSessions(@CurrentUser() user: AuthUser) {
+    return this.authService.listSessions(user.id);
+  }
+
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Revoke one of the current user's sessions (e.g. sign out another device)",
+  })
+  @Delete('sessions/:id')
+  async revokeSession(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    await this.authService.revokeSession(user.id, id, requestMeta(req));
+    return { message: 'Session revoked.' };
   }
 
   @Public()

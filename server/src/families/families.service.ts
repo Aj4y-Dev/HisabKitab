@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Family, PrivacyMode } from './entities/family.entity';
+import { Family, FamilyStatus, PrivacyMode } from './entities/family.entity';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { UpdateFamilyDto } from './dto/update-family.dto';
+import { throwWorkspaceSuspended } from 'src/common/access-control/workspace-suspended.util';
 
 @Injectable()
 export class FamilyService {
@@ -34,6 +35,18 @@ export class FamilyService {
 
     if (!family) {
       throw new NotFoundException('Family not found');
+    }
+
+    // Phase 2 account status guard — see the matching check in
+    // BusinessAccessService. This is the one place every direct
+    // family CRUD operation (update/remove/updatePrivacyMode all call
+    // findOne first) already loads the Family row. Phase 2.5 adds
+    // FamilyAccessService/FamilyAccessGuard so sub-resources (budgets,
+    // bills, loans, savings goals, allowances, family income/expense,
+    // members) get the same check — see that service for the
+    // equivalent.
+    if (family.status === FamilyStatus.SUSPENDED) {
+      throwWorkspaceSuspended('family');
     }
 
     return family;

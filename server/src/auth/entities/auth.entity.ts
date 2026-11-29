@@ -73,6 +73,19 @@ export class User {
   @Column({ default: false })
   isActive!: boolean; // note: this should probably default TRUE, see note below
 
+  // Phase 2.5: account-level suspension, mirroring Business/Family's
+  // suspended_at/reason/by exactly (see AdminWorkspacesService). No
+  // DB-level FK on suspendedBy — admin identity is a deliberately
+  // separate schema from tenant tables (see PlatformAdmin entity).
+  @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
+  suspendedAt!: Date | null;
+
+  @Column({ name: 'suspended_reason', type: 'text', nullable: true })
+  suspendedReason!: string | null;
+
+  @Column({ name: 'suspended_by', type: 'uuid', nullable: true })
+  suspendedBy!: string | null;
+
   @ApiHideProperty()
   @Column({
     type: 'varchar',

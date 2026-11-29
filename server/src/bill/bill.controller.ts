@@ -15,11 +15,17 @@ import { BillService } from './bill.service';
 import { CreateBillDto } from './dto/create-bill.dto';
 import { UpdateBillDto } from './dto/update-bill.dto';
 import { MarkBillPaidDto } from './dto/mark-bill-paid.dto';
+import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 
 @ApiTags('Bills')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't belong to this family",
+})
 @ApiResponse({ status: 404, description: 'Family or bill not found' })
+@UseGuards(FamilyAccessGuard)
 @Controller('families/:familyId/bills')
 export class BillController {
   constructor(private readonly billService: BillService) {}

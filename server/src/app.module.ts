@@ -38,6 +38,9 @@ import { AdminRbacModule } from './admin-rbac/admin-rbac.module';
 import { AdminAuditModule } from './admin-audit/admin-audit.module';
 import { AdminAuthModule } from './admin-auth/admin-auth.module';
 import { AdminManagementModule } from './admin-management/admin-management.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { AdminWorkspacesModule } from './admin-workspaces/admin-workspaces.module';
+import { AdminAccountsModule } from './admin-accounts/admin-accounts.module';
 
 @Module({
   imports: [
@@ -47,7 +50,13 @@ import { AdminManagementModule } from './admin-management/admin-management.modul
     }),
     // Default rate limit for the whole API. Auth routes get a stricter,
     // separate limit via @Throttle(...) on AuthController (see there).
+    // skipIf disables rate limiting only when NODE_ENV=test — e2e specs
+    // that exercise the real /auth/login HTTP flow (sessions, cookies,
+    // security events) make far more than 5 requests/min against auth
+    // routes from the same test-harness "IP"; this never applies outside
+    // NODE_ENV=test, so production rate limiting is unaffected.
     ThrottlerModule.forRoot({
+      skipIf: () => process.env.NODE_ENV === 'test',
       throttlers: [
         {
           ttl: 60_000,
@@ -116,6 +125,9 @@ import { AdminManagementModule } from './admin-management/admin-management.modul
     AdminAuditModule,
     AdminAuthModule,
     AdminManagementModule,
+    NotificationsModule,
+    AdminWorkspacesModule,
+    AdminAccountsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

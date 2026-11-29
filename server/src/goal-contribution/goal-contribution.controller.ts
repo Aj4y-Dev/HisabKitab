@@ -12,11 +12,17 @@ import {
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GoalContributionService } from './goal-contribution.service';
 import { CreateGoalContributionDto } from './dto/create-goal-contribution.dto';
+import { GoalAccessGuard } from 'src/common/access-control/goal-access.guard';
 
 @ApiTags('Goal Contributions')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
+@ApiResponse({
+  status: 403,
+  description: "Caller doesn't belong to this goal's family",
+})
 @ApiResponse({ status: 404, description: 'Savings goal not found' })
+@UseGuards(GoalAccessGuard)
 @Controller('goals/:goalId/contributions')
 export class GoalContributionController {
   constructor(private readonly contributionService: GoalContributionService) {}

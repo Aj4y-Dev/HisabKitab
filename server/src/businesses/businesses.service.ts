@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Business, BusinessStatus } from './entities/business.entity';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
+import { throwWorkspaceSuspended } from 'src/common/access-control/workspace-suspended.util';
 
 @Injectable()
 export class BusinessService {
@@ -34,6 +35,16 @@ export class BusinessService {
 
     if (!business) {
       throw new NotFoundException('Business not found');
+    }
+
+    // Phase 2 account status guard. This was initially only added to
+    // BusinessAccessService (which guards businesses/:businessId/...
+    // sub-resources) — this top-level businesses/:id CRUD controller
+    // turned out to have its own separate findOne() that bypassed it
+    // entirely, confirmed by a live suspend-then-GET smoke test
+    // returning 200 with the full business body. Fixed here too.
+    if (business.status === BusinessStatus.SUSPENDED) {
+      throwWorkspaceSuspended('business');
     }
 
     return business;

@@ -14,22 +14,26 @@ export class FamilyMembersService {
   ) {}
 
   async create(
+    familyId: string,
     createFamilyMemberDto: CreateFamilyMemberDto,
   ): Promise<FamilyMember> {
-    const familyMember = this.familyMemberRepository.create(
-      createFamilyMemberDto,
-    );
+    const familyMember = this.familyMemberRepository.create({
+      ...createFamilyMemberDto,
+      family_id: familyId,
+    });
 
     return this.familyMemberRepository.save(familyMember);
   }
 
-  async findAll(): Promise<FamilyMember[]> {
-    return this.familyMemberRepository.find();
+  async findAll(familyId: string): Promise<FamilyMember[]> {
+    return this.familyMemberRepository.find({
+      where: { family_id: familyId },
+    });
   }
 
-  async findOne(id: string): Promise<FamilyMember> {
+  async findOne(id: string, familyId: string): Promise<FamilyMember> {
     const familyMember = await this.familyMemberRepository.findOne({
-      where: { id },
+      where: { id, family_id: familyId },
     });
 
     if (!familyMember) {
@@ -41,17 +45,18 @@ export class FamilyMembersService {
 
   async update(
     id: string,
+    familyId: string,
     updateFamilyMemberDto: UpdateFamilyMemberDto,
   ): Promise<FamilyMember> {
-    const familyMember = await this.findOne(id);
+    const familyMember = await this.findOne(id, familyId);
 
     Object.assign(familyMember, updateFamilyMemberDto);
 
     return this.familyMemberRepository.save(familyMember);
   }
 
-  async remove(id: string): Promise<void> {
-    const familyMember = await this.findOne(id);
+  async remove(id: string, familyId: string): Promise<void> {
+    const familyMember = await this.findOne(id, familyId);
 
     await this.familyMemberRepository.remove(familyMember);
   }

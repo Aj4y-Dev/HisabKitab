@@ -22,6 +22,15 @@ export enum PrivacyMode {
   PUBLIC = 'PUBLIC',
 }
 
+// Mirrors BusinessStatus (src/businesses/entities/business.entity.ts) —
+// families didn't have a status column at all before Phase 2's
+// suspension feature.
+export enum FamilyStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+  SUSPENDED = 'SUSPENDED',
+}
+
 @Entity('families')
 export class Family {
   @PrimaryGeneratedColumn('uuid')
@@ -66,6 +75,27 @@ export class Family {
     default: PrivacyMode.PRIVATE,
   })
   privacyMode!: PrivacyMode;
+
+  @Column({
+    type: 'varchar',
+    default: FamilyStatus.ACTIVE,
+  })
+  status!: FamilyStatus;
+
+  // Set together by the admin suspend/reactivate actions (see
+  // AdminWorkspacesService) — reactivate clears all three.
+  // suspendedBy is a platform_admins.id with no DB-level FK: admin
+  // identity is deliberately a separate schema from tenant tables (see
+  // platform-admin.entity.ts), so this is an informational reference
+  // only, resolved by the admin API if/when it needs to show "who."
+  @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
+  suspendedAt!: Date | null;
+
+  @Column({ name: 'suspended_reason', type: 'text', nullable: true })
+  suspendedReason!: string | null;
+
+  @Column({ name: 'suspended_by', type: 'uuid', nullable: true })
+  suspendedBy!: string | null;
 
   @OneToMany(() => SavingsGoal, (goal) => goal.family)
   savingsGoals!: SavingsGoal[];

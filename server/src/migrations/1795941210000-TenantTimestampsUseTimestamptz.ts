@@ -41,9 +41,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * bug cannot reoccur even if a future column is ever added as a plain
  * `timestamp` by mistake while connected through this app.
  */
-export class TenantTimestampsUseTimestamptz1795941210000
-  implements MigrationInterface
-{
+export class TenantTimestampsUseTimestamptz1795941210000 implements MigrationInterface {
   name = 'TenantTimestampsUseTimestamptz1795941210000';
 
   // [table, column] pairs populated via DB-side DEFAULT now() — reinterpret as UTC.
