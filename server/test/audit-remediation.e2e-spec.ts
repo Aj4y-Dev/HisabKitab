@@ -21,7 +21,8 @@ import {
 } from '../src/subscription/enums';
 import { Plan } from '../src/plans/entities/plan.entity';
 import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
-import { ResourceType } from '../src/plans/enums';
+import { PlanFeature } from '../src/plans/entities/plan-feature.entity';
+import { ResourceType, FeatureKey } from '../src/plans/enums';
 import jwtConfiguration from '../src/config/jwt.config';
 import { truncateTestDataStandalone } from './utils/db-cleanup';
 
@@ -136,6 +137,18 @@ describe('Audit remediation (e2e)', () => {
       if (!exists) {
         await entitlementRepo.save(
           entitlementRepo.create({ planId: plan.id, resource, limit: null }),
+        );
+      }
+    }
+
+    const featureRepo = dataSource.getRepository(PlanFeature);
+    for (const feature of Object.values(FeatureKey)) {
+      const exists = await featureRepo.findOne({
+        where: { planId: plan.id, feature },
+      });
+      if (!exists) {
+        await featureRepo.save(
+          featureRepo.create({ planId: plan.id, feature, enabled: true }),
         );
       }
     }

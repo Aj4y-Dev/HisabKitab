@@ -4,7 +4,8 @@ process.env.TZ = 'UTC';
 import { DataSource } from 'typeorm';
 import { Plan } from '../src/plans/entities/plan.entity';
 import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
-import { ResourceType } from '../src/plans/enums';
+import { PlanFeature } from '../src/plans/entities/plan-feature.entity';
+import { ResourceType, FeatureKey } from '../src/plans/enums';
 import { PlanType } from '../src/subscription/enums';
 import { assertSafeDatabaseTarget } from './lib/db-safety';
 
@@ -63,6 +64,34 @@ const LIMITS: Record<PlanType, Record<ResourceType, number | null>> = {
   },
 };
 
+// FAMILY_MODULE is on for every plan — nothing before Phase 3 ever
+// gated family features by plan, so disabling it for any tier would be
+// a product decision nobody's made yet, not just an entitlement-system
+// default. REPORTS/EXPORT are deliberately NOT on Free — a natural
+// upsell lever, and nothing currently depends on Free having them.
+const FEATURES: Record<PlanType, Record<FeatureKey, boolean>> = {
+  [PlanType.FREE]: {
+    [FeatureKey.FAMILY_MODULE]: true,
+    [FeatureKey.REPORTS]: false,
+    [FeatureKey.EXPORT]: false,
+  },
+  [PlanType.BASIC]: {
+    [FeatureKey.FAMILY_MODULE]: true,
+    [FeatureKey.REPORTS]: true,
+    [FeatureKey.EXPORT]: false,
+  },
+  [PlanType.PRO]: {
+    [FeatureKey.FAMILY_MODULE]: true,
+    [FeatureKey.REPORTS]: true,
+    [FeatureKey.EXPORT]: true,
+  },
+  [PlanType.ENTERPRISE]: {
+    [FeatureKey.FAMILY_MODULE]: true,
+    [FeatureKey.REPORTS]: true,
+    [FeatureKey.EXPORT]: true,
+  },
+};
+
 async function main() {
   process.loadEnvFile('.env');
   assertSafeDatabaseTarget(process.env.DATABASE_URL, 'seed-plans');
@@ -70,12 +99,13 @@ async function main() {
   const dataSource = new DataSource({
     type: 'postgres',
     url: process.env.DATABASE_URL,
-    entities: [Plan, PlanEntitlement],
+    entities: [Plan, PlanEntitlement, PlanFeature],
   });
   await dataSource.initialize();
 
   const planRepo = dataSource.getRepository(Plan);
   const entitlementRepo = dataSource.getRepository(PlanEntitlement);
+  const featureRepo = dataSource.getRepository(PlanFeature);
 
   for (const type of Object.values(PlanType)) {
     const def = PLAN_DEFS[type];
@@ -105,6 +135,23 @@ async function main() {
         entitlement.limit = limit;
         await entitlementRepo.save(entitlement);
         console.log(`  ${type}: ${resource} updated to ${limit ?? 'unlimited'}`);
+      }
+    }
+
+    for (const feature of Object.values(FeatureKey)) {
+      const enabled = FEATURES[type][feature];
+      let planFeature = await featureRepo.findOne({
+        where: { planId: plan.id, feature },
+      });
+      if (!planFeature) {
+        await featureRepo.save(
+          featureRepo.create({ planId: plan.id, feature, enabled }),
+        );
+        console.log(`  ${type}: ${feature} = ${enabled}`);
+      } else if (planFeature.enabled !== enabled) {
+        planFeature.enabled = enabled;
+        await featureRepo.save(planFeature);
+        console.log(`  ${type}: ${feature} updated to ${enabled}`);
       }
     }
   }

@@ -3,12 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Subscription } from 'src/subscription/entities/subscription.entity';
 import { PlanEntitlement } from 'src/plans/entities/plan-entitlement.entity';
+import { PlanFeature } from 'src/plans/entities/plan-feature.entity';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Family } from 'src/families/entities/family.entity';
 import { Staff } from 'src/staff/entities/staff.entity';
 import { Product } from 'src/product/entities/product.entity';
 import { Invoice } from 'src/invoice/entities/invoice.entity';
-import { ResourceType } from 'src/plans/enums';
+import { ResourceType, FeatureKey } from 'src/plans/enums';
+import { PlansService } from 'src/plans/plans.service';
+import { PlanType } from 'src/subscription/enums';
 
 export interface UsageVsLimit {
   resource: ResourceType;
@@ -17,10 +20,12 @@ export interface UsageVsLimit {
 }
 
 /**
- * All five resources are account-total, not per-business — a plan's
- * "5 staff" means 5 staff across every business the account owns, not 5
- * per shop. Keeps this service and the GET /subscription/me summary
- * consistent: one usage number per resource per account.
+ * BUSINESS/FAMILY/PRODUCT/INVOICE_MONTHLY are account-total (summed
+ * across every business/family the account owns). STAFF is the one
+ * exception — per Phase 3's decision, it's checked per BUSINESS: "5
+ * staff" means 5 staff at that one shop, not 5 total across every shop
+ * the account owns. Every method below takes an optional `businessId`
+ * that only STAFF actually uses; the others ignore it.
  */
 @Injectable()
 export class EntitlementService {
@@ -29,6 +34,8 @@ export class EntitlementService {
     private readonly subscriptionRepo: Repository<Subscription>,
     @InjectRepository(PlanEntitlement)
     private readonly entitlementRepo: Repository<PlanEntitlement>,
+    @InjectRepository(PlanFeature)
+    private readonly featureRepo: Repository<PlanFeature>,
     @InjectRepository(Business)
     private readonly businessRepo: Repository<Business>,
     @InjectRepository(Family)
@@ -39,20 +46,28 @@ export class EntitlementService {
     private readonly productRepo: Repository<Product>,
     @InjectRepository(Invoice)
     private readonly invoiceRepo: Repository<Invoice>,
+    private readonly plansService: PlansService,
   ) {}
 
-  async countUsage(accountId: string, resource: ResourceType): Promise<number> {
+  async countUsage(
+    accountId: string,
+    resource: ResourceType,
+    businessId?: string,
+  ): Promise<number> {
     switch (resource) {
       case ResourceType.BUSINESS:
         return this.businessRepo.count({ where: { accountId } });
       case ResourceType.FAMILY:
         return this.familyRepo.count({ where: { accountId } });
       case ResourceType.STAFF:
-        return this.staffRepo
-          .createQueryBuilder('staff')
-          .innerJoin('staff.business', 'business')
-          .where('business.account_id = :accountId', { accountId })
-          .getCount();
+        if (businessId) {
+          return this.staffRepo.count({ where: { businessId } });
+        }
+        // No specific business in context (e.g. the account-level
+        // GET /subscription/me summary) — report the busiest single
+        // business, since that's the number that would actually trigger
+        // a 403 on any of them. 0 if the account owns no businesses.
+        return this.maxStaffAcrossBusinesses(accountId);
       case ResourceType.PRODUCT:
         return this.productRepo
           .createQueryBuilder('product')
@@ -74,11 +89,31 @@ export class EntitlementService {
     }
   }
 
-  /** The entitlement row (limit) for this account's current plan + resource. */
-  private async getLimit(
+  private async maxStaffAcrossBusinesses(accountId: string): Promise<number> {
+    const row = await this.staffRepo
+      .createQueryBuilder('staff')
+      .innerJoin('staff.business', 'business')
+      .where('business.account_id = :accountId', { accountId })
+      .select('staff.business_id', 'businessId')
+      .addSelect('COUNT(*)', 'cnt')
+      .groupBy('staff.business_id')
+      .orderBy('cnt', 'DESC')
+      .limit(1)
+      .getRawOne<{ cnt: string }>();
+    return row ? Number(row.cnt) : 0;
+  }
+
+  /**
+   * The plan that actually applies right now — NOT necessarily
+   * subscription.planId. An expired subscription (expiresAt in the
+   * past) falls back to Free immediately, computed live on every check,
+   * not by a scheduled job flipping planId in the DB. Existing data is
+   * never touched by this — it only affects what NEW creates/features
+   * are allowed going forward (see assertWithinLimit/assertHasFeature).
+   */
+  private async getEffectivePlan(
     accountId: string,
-    resource: ResourceType,
-  ): Promise<{ limit: number | null; subscription: Subscription }> {
+  ): Promise<{ planId: string; expired: boolean; subscription: Subscription }> {
     const subscription = await this.subscriptionRepo.findOne({
       where: { accountId },
       order: { createdAt: 'DESC' },
@@ -87,41 +122,91 @@ export class EntitlementService {
     if (!subscription) {
       // Every account gets a trial subscription on signup completion
       // (see AuthService.setPassword) — reaching here means that never
-      // happened (e.g. a pre-existing account from before this phase).
-      // Fail closed rather than silently allowing unlimited usage.
+      // happened. Fail closed rather than silently allowing unlimited
+      // usage; scripts/backfill-subscriptions.ts fixes any pre-existing
+      // account missing one.
       throw new ForbiddenException({
         message: 'No active subscription found for this account.',
         code: 'NO_SUBSCRIPTION',
       });
     }
 
+    const expired = subscription.expiresAt.getTime() < Date.now();
+    if (!expired) {
+      return { planId: subscription.planId, expired: false, subscription };
+    }
+    const freePlan = await this.plansService.findByType(PlanType.FREE);
+    return { planId: freePlan.id, expired: true, subscription };
+  }
+
+  /** The entitlement row (limit) for this account's EFFECTIVE plan + resource. */
+  private async getLimit(
+    accountId: string,
+    resource: ResourceType,
+  ): Promise<{
+    limit: number | null;
+    subscription: Subscription;
+    expired: boolean;
+  }> {
+    const { planId, expired, subscription } =
+      await this.getEffectivePlan(accountId);
+
     const entitlement = await this.entitlementRepo.findOne({
-      where: { planId: subscription.planId, resource },
+      where: { planId, resource },
     });
 
-    return { limit: entitlement?.limit ?? null, subscription };
+    return { limit: entitlement?.limit ?? null, subscription, expired };
+  }
+
+  /** Throws FEATURE_NOT_IN_PLAN if the account's effective plan doesn't have this feature. */
+  async assertHasFeature(
+    accountId: string,
+    feature: FeatureKey,
+  ): Promise<void> {
+    const { planId, expired } = await this.getEffectivePlan(accountId);
+
+    const planFeature = await this.featureRepo.findOne({
+      where: { planId, feature },
+    });
+
+    // A missing row is treated the same as an explicit enabled:false —
+    // fail closed rather than silently allowing an unseeded feature.
+    if (!planFeature?.enabled) {
+      throw new ForbiddenException({
+        message: expired
+          ? `Your plan has expired and the Free plan doesn't include this feature. Renew or upgrade to use it.`
+          : `This feature isn't included in your current plan.`,
+        code: 'FEATURE_NOT_IN_PLAN',
+        feature,
+        planExpired: expired,
+      });
+    }
   }
 
   /** Throws PLAN_LIMIT_REACHED if the account is already at (or over) its limit. */
   async assertWithinLimit(
     accountId: string,
     resource: ResourceType,
+    businessId?: string,
   ): Promise<void> {
-    const { limit } = await this.getLimit(accountId, resource);
+    const { limit, expired } = await this.getLimit(accountId, resource);
 
     if (limit === null) {
       return; // unlimited
     }
 
-    const used = await this.countUsage(accountId, resource);
+    const used = await this.countUsage(accountId, resource, businessId);
 
     if (used >= limit) {
       throw new ForbiddenException({
-        message: `You've reached your plan's limit for ${resource} (${limit}). Upgrade your plan to add more.`,
+        message: expired
+          ? `Your plan has expired and you're now on the Free plan's limit for ${resource} (${limit}). Renew or upgrade to add more.`
+          : `You've reached your plan's limit for ${resource} (${limit}). Upgrade your plan to add more.`,
         code: 'PLAN_LIMIT_REACHED',
         resource,
         limit,
         used,
+        planExpired: expired,
       });
     }
   }
@@ -135,5 +220,15 @@ export class EntitlementService {
       summaries.push({ resource, limit, used });
     }
     return summaries;
+  }
+
+  /** Whether the account's EFFECTIVE (post-expiry-fallback) plan is expired. */
+  async isPlanExpired(accountId: string): Promise<boolean> {
+    const subscription = await this.subscriptionRepo.findOne({
+      where: { accountId },
+      order: { createdAt: 'DESC' },
+    });
+    if (!subscription) return false;
+    return subscription.expiresAt.getTime() < Date.now();
   }
 }

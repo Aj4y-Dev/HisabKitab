@@ -15,7 +15,11 @@ import { BudgetService } from './budget.service';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
+import { FeatureGuard } from 'src/entitlements/feature.guard';
+import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
+import { FeatureKey } from 'src/plans/enums';
 
+@RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Budgets')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
@@ -24,7 +28,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
   description: "Caller doesn't belong to this family",
 })
 @ApiResponse({ status: 404, description: 'Family or budget not found' })
-@UseGuards(FamilyAccessGuard)
+@UseGuards(FamilyAccessGuard, FeatureGuard)
 @Controller('families/:familyId/budgets')
 export class BudgetController {
   constructor(private readonly budgetService: BudgetService) {}

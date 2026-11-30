@@ -16,7 +16,11 @@ import { FamilyIncomeService } from './family-income.service';
 import { CreateFamilyIncomeDto } from './dto/create-family-income.dto';
 import { UpdateFamilyIncomeDto } from './dto/update-family-income.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
+import { FeatureGuard } from 'src/entitlements/feature.guard';
+import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
+import { FeatureKey } from 'src/plans/enums';
 
+@RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Family Income')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
@@ -25,7 +29,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
   description: "Caller doesn't belong to this family",
 })
 @ApiResponse({ status: 404, description: 'Family or income record not found' })
-@UseGuards(FamilyAccessGuard)
+@UseGuards(FamilyAccessGuard, FeatureGuard)
 @Controller('families/:familyId/incomes')
 export class FamilyIncomeController {
   constructor(private readonly familyIncomeService: FamilyIncomeService) {}
@@ -47,6 +51,7 @@ export class FamilyIncomeController {
     return this.familyIncomeService.findAllForFamily(familyId, from, to);
   }
 
+  @RequiresFeature(FeatureKey.REPORTS)
   @Get('summary')
   getMemberSummary(
     @Param('familyId') familyId: string,

@@ -18,12 +18,20 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { AuthUser } from 'src/auth/types/auth-user.type';
 import { EntitlementGuard } from 'src/entitlements/entitlement.guard';
 import { RequiresEntitlement } from 'src/entitlements/requires-entitlement.decorator';
-import { ResourceType } from 'src/plans/enums';
+import { FeatureGuard } from 'src/entitlements/feature.guard';
+import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
+import { ResourceType, FeatureKey } from 'src/plans/enums';
 
+@UseGuards(FeatureGuard)
+@RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Families')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
 @ApiResponse({ status: 404, description: 'Family not found' })
+@ApiResponse({
+  status: 403,
+  description: 'Family module not in plan (code FEATURE_NOT_IN_PLAN)',
+})
 @Controller('families')
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}

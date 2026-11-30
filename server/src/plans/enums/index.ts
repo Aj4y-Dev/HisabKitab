@@ -11,3 +11,11 @@ export enum ResourceType {
   PRODUCT = 'product',
   INVOICE_MONTHLY = 'invoice_monthly',
 }
+
+// On/off feature gates — distinct from ResourceType's numeric limits.
+// A plan either has a feature or it doesn't; there's no "how many".
+export enum FeatureKey {
+  FAMILY_MODULE = 'family_module_enabled',
+  REPORTS = 'reports_enabled',
+  EXPORT = 'export_enabled',
+}

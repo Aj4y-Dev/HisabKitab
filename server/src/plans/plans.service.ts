@@ -21,6 +21,14 @@ export class PlansService {
     return plan;
   }
 
+  async findById(id: string): Promise<Plan> {
+    const plan = await this.planRepo.findOne({ where: { id } });
+    if (!plan) {
+      throw new NotFoundException(`Plan '${id}' not found`);
+    }
+    return plan;
+  }
+
   async findAllActive(): Promise<Plan[]> {
     return this.planRepo.find({
       where: { isActive: true },

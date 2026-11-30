@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import type { ConfigType } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -9,6 +11,7 @@ import { User } from '../src/auth/entities/auth.entity';
 import { RegistrationStatus } from '../src/auth/enums';
 import { EmalOtp } from '../src/auth/entities/email-otp.entity';
 import { Business } from '../src/businesses/entities/business.entity';
+import { Staff, StaffStatus } from '../src/staff/entities/staff.entity';
 import { Plan } from '../src/plans/entities/plan.entity';
 import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
 import {
@@ -18,6 +21,7 @@ import {
 } from '../src/subscription/enums';
 import { Subscription } from '../src/subscription/entities/subscription.entity';
 import { ResourceType } from '../src/plans/enums';
+import jwtConfiguration from '../src/config/jwt.config';
 import { truncateTestDataStandalone } from './utils/db-cleanup';
 
 /**
@@ -30,10 +34,13 @@ import { truncateTestDataStandalone } from './utils/db-cleanup';
 describe('Plans, entitlements, and subscription trial (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let jwtService: JwtService;
+  let jwtConfig: ConfigType<typeof jwtConfiguration>;
 
   const createdUserIds: string[] = [];
   const createdBusinessIds: string[] = [];
   let freePlan: Plan;
+  let basicPlan: Plan;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -42,6 +49,8 @@ describe('Plans, entitlements, and subscription trial (e2e)', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
     dataSource = moduleFixture.get(DataSource);
+    jwtService = moduleFixture.get(JwtService);
+    jwtConfig = moduleFixture.get(jwtConfiguration.KEY);
 
     const planRepo = dataSource.getRepository(Plan);
     const entitlementRepo = dataSource.getRepository(PlanEntitlement);
@@ -59,6 +68,7 @@ describe('Plans, entitlements, and subscription trial (e2e)', () => {
         );
       }
       if (type === PlanType.FREE) freePlan = plan;
+      if (type === PlanType.BASIC) basicPlan = plan;
 
       // Deliberately tiny limits so the "limit reached" test doesn't
       // need to create dozens of rows to hit it.
@@ -92,6 +102,17 @@ describe('Plans, entitlements, and subscription trial (e2e)', () => {
     await app.close();
     await truncateTestDataStandalone();
   });
+
+  async function mintAccessToken(userId: string): Promise<string> {
+    return jwtService.signAsync(
+      { sub: userId, iss: 'hisabkitab-api', aud: 'hisabkitab-client' },
+      {
+        secret: jwtConfig.accessSecret,
+        expiresIn: jwtConfig.accessExpiresIn,
+        algorithm: 'HS256',
+      },
+    );
+  }
 
   async function createCompletedUserWithTrial(): Promise<{
     id: string;
@@ -283,5 +304,157 @@ describe('Plans, entitlements, and subscription trial (e2e)', () => {
     expect((meRes.body as { plan: { type: string } }).plan.type).toBe(
       PlanType.FREE,
     );
+  });
+
+  it("checks a staff member's creates against the business OWNER's plan, never the staff member's own account", async () => {
+    const userRepo = dataSource.getRepository(User);
+
+    const owner = await userRepo.save(
+      userRepo.create({
+        email: `phase3-owner-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`,
+        fullName: 'Owner User',
+        passwordHash: await bcrypt.hash('Test1234!', 10),
+        isVerified: true,
+        isActive: true,
+        registrationStatus: RegistrationStatus.COMPLETED,
+      }),
+    );
+    createdUserIds.push(owner.id);
+
+    // Owner is on BASIC, which seeds PRODUCT limit = 1 (see beforeAll).
+    await dataSource.getRepository(Subscription).save(
+      dataSource.getRepository(Subscription).create({
+        accountId: owner.id,
+        planId: basicPlan.id,
+        billingCycle: BillingCycle.MONTHLY,
+        status: SubscriptionStatus.ACTIVE,
+        startsAt: new Date(),
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      }),
+    );
+
+    const business = await dataSource.getRepository(Business).save(
+      dataSource.getRepository(Business).create({
+        accountId: owner.id,
+        name: "Owner's Business",
+      }),
+    );
+    createdBusinessIds.push(business.id);
+
+    // Staff member has NO subscription of their own at all — if the
+    // guard ever checked the caller's own account instead of the
+    // workspace owner's, this would 403 NO_SUBSCRIPTION immediately.
+    const staffUser = await userRepo.save(
+      userRepo.create({
+        email: `phase3-staff-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`,
+        fullName: 'Staff User',
+        passwordHash: await bcrypt.hash('Test1234!', 10),
+        isVerified: true,
+        isActive: true,
+        registrationStatus: RegistrationStatus.COMPLETED,
+      }),
+    );
+    createdUserIds.push(staffUser.id);
+
+    await dataSource.getRepository(Staff).save(
+      dataSource.getRepository(Staff).create({
+        businessId: business.id,
+        accountId: staffUser.id,
+        name: 'Staff User',
+        status: StaffStatus.ACTIVE,
+      }),
+    );
+
+    const staffToken = await mintAccessToken(staffUser.id);
+
+    // Owner's plan has room (0 of 1 used) — succeeds even though the
+    // staff member's own account has no subscription.
+    await request(app.getHttpServer())
+      .post(`/businesses/${business.id}/products`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ name: 'Staff-created product 1' })
+      .expect(201);
+
+    // Owner's plan is now at its limit (1 of 1 used) — the staff
+    // member's second create is rejected against the OWNER's plan.
+    const secondRes = await request(app.getHttpServer())
+      .post(`/businesses/${business.id}/products`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ name: 'Staff-created product 2' });
+
+    expect(secondRes.status).toBe(403);
+    const body = secondRes.body as {
+      code: string;
+      resource: string;
+      limit: number;
+      used: number;
+    };
+    expect(body.code).toBe('PLAN_LIMIT_REACHED');
+    expect(body.resource).toBe(ResourceType.PRODUCT);
+    expect(body.limit).toBe(1);
+    expect(body.used).toBe(1);
+  });
+
+  it('checks the STAFF limit per-business, not account-total (unlike every other resource)', async () => {
+    const owner = await dataSource.getRepository(User).save(
+      dataSource.getRepository(User).create({
+        email: `phase3-staffowner-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`,
+        fullName: 'Staff Limit Owner',
+        passwordHash: await bcrypt.hash('Test1234!', 10),
+        isVerified: true,
+        isActive: true,
+        registrationStatus: RegistrationStatus.COMPLETED,
+      }),
+    );
+    createdUserIds.push(owner.id);
+
+    // BASIC seeds STAFF limit = 1 (see beforeAll).
+    await dataSource.getRepository(Subscription).save(
+      dataSource.getRepository(Subscription).create({
+        accountId: owner.id,
+        planId: basicPlan.id,
+        billingCycle: BillingCycle.MONTHLY,
+        status: SubscriptionStatus.ACTIVE,
+        startsAt: new Date(),
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      }),
+    );
+
+    const businessRepo = dataSource.getRepository(Business);
+    const businessA = await businessRepo.save(
+      businessRepo.create({ accountId: owner.id, name: 'Business A' }),
+    );
+    const businessB = await businessRepo.save(
+      businessRepo.create({ accountId: owner.id, name: 'Business B' }),
+    );
+    createdBusinessIds.push(businessA.id, businessB.id);
+
+    const ownerToken = await mintAccessToken(owner.id);
+
+    await request(app.getHttpServer())
+      .post(`/businesses/${businessA.id}/staff`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Staff A1' })
+      .expect(201);
+
+    // Business A is now at its own limit (1 of 1) — a second staff
+    // member there is rejected.
+    const secondInA = await request(app.getHttpServer())
+      .post(`/businesses/${businessA.id}/staff`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Staff A2' });
+    expect(secondInA.status).toBe(403);
+    expect((secondInA.body as { code: string }).code).toBe(
+      'PLAN_LIMIT_REACHED',
+    );
+
+    // Business B has its OWN count (0 so far), so it still has room even
+    // though the account already has 1 staff member total — proving
+    // STAFF is limited per-business, not account-total.
+    await request(app.getHttpServer())
+      .post(`/businesses/${businessB.id}/staff`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Staff B1' })
+      .expect(201);
   });
 });
