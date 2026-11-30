@@ -11,7 +11,11 @@ import adminJwtConfiguration from '../src/config/admin-jwt.config';
 import { User } from '../src/auth/entities/auth.entity';
 import { RegistrationStatus } from '../src/auth/enums';
 import { Plan } from '../src/plans/entities/plan.entity';
-import { PlanType, BillingCycle, SubscriptionStatus } from '../src/subscription/enums';
+import {
+  PlanType,
+  BillingCycle,
+  SubscriptionStatus,
+} from '../src/subscription/enums';
 import { Subscription } from '../src/subscription/entities/subscription.entity';
 import {
   SubscriptionEvent,

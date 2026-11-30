@@ -6,10 +6,12 @@ import { AdminAuditService } from './admin-audit.service';
 import { AdminAuditHealthService } from './admin-audit-health.service';
 import { AdminAuditInterceptor } from './interceptors/admin-audit.interceptor';
 import { AdminAuditExceptionFilter } from './filters/admin-audit-exception.filter';
+import { AdminAuditController } from './admin-audit.controller';
 
 @Global()
 @Module({
   imports: [TypeOrmModule.forFeature([AdminAuditLog])],
+  controllers: [AdminAuditController],
   providers: [
     AdminAuditService,
     AdminAuditHealthService,

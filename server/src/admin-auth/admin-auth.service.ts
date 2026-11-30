@@ -25,7 +25,10 @@ import {
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MINUTES = 15;
 const PRE_AUTH_TOKEN_TTL = '5m';
-const ADMIN_BCRYPT_ROUNDS = 12;
+// Exported — AdminManagementService's accept-invite hashes a brand new
+// password with this same cost factor, rather than duplicating the
+// number with its own meaning of "why 12."
+export const ADMIN_BCRYPT_ROUNDS = 12;
 
 export interface AdminRequestMeta {
   ipAddress: string | null;
@@ -100,7 +103,10 @@ export class AdminAuthService {
     );
   }
 
-  private toSafeProfile(admin: PlatformAdmin) {
+  // Public — reused by AdminManagementService so list/invite/
+  // change-role/deactivate responses share one definition of "what's
+  // safe to send back," rather than each hand-rolling the same shape.
+  toSafeProfile(admin: PlatformAdmin) {
     return {
       id: admin.id,
       email: admin.email,
@@ -157,6 +163,13 @@ export class AdminAuthService {
       throw new ForbiddenException(
         'Account is temporarily locked due to repeated failed logins. Try again later.',
       );
+    }
+
+    // No password set yet — an invited admin who hasn't completed
+    // accept-invite. Same generic rejection as a wrong password, no
+    // hint that this account exists but is mid-invite.
+    if (!admin.passwordHash) {
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     const isMatch = await bcrypt.compare(dto.password, admin.passwordHash);
@@ -403,7 +416,7 @@ export class AdminAuthService {
       .where('admin.id = :id', { id: adminId })
       .getOne();
 
-    if (!admin) {
+    if (!admin || !admin.passwordHash) {
       throw new UnauthorizedException();
     }
 
@@ -433,6 +446,19 @@ export class AdminAuthService {
       },
       { revokedAt: new Date() },
     );
+  }
+
+  /**
+   * Mints the same 'pending' stage token login's step 1 does, for a
+   * caller (AdminManagementService.acceptInvite) that just set a
+   * password out-of-band rather than verifying one — a freshly
+   * accepted invite lands in the exact same setup-mfa/verify-mfa flow
+   * a first login does, no separate code path.
+   */
+  async issuePendingToken(
+    admin: Pick<PlatformAdmin, 'id' | 'email' | 'roleId'>,
+  ): Promise<string> {
+    return this.signAccessToken(admin, 'pending');
   }
 
   /**

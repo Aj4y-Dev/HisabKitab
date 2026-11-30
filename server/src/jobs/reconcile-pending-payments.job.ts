@@ -12,8 +12,9 @@ import { PaymentsService } from 'src/payments/payments.service';
 export class ReconcilePendingPaymentsJob {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  async execute(): Promise<number> {
-    const { completed } = await this.paymentsService.reconcilePendingPayments();
+  async execute(renew?: () => Promise<void>): Promise<number> {
+    const { completed } =
+      await this.paymentsService.reconcilePendingPayments(renew);
     return completed;
   }
 }

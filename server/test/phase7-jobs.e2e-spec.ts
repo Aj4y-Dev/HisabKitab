@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 import { AppModule } from '../src/app.module';
 import adminJwtConfiguration from '../src/config/admin-jwt.config';
 import { User } from '../src/auth/entities/auth.entity';
@@ -23,6 +24,7 @@ import { EsewaGatewayService } from '../src/payments/gateways/esewa-gateway.serv
 import { Notification } from '../src/notifications/entities/notification.entity';
 import { TrialReminderSent } from '../src/jobs/entities/trial-reminder-sent.entity';
 import { JobRun, JobRunStatus } from '../src/jobs/entities/job-run.entity';
+import { JobLock } from '../src/jobs/entities/job-lock.entity';
 import { JobLockService } from '../src/jobs/job-lock.service';
 import { JobRunnerService } from '../src/jobs/job-runner.service';
 import { ExpireSubscriptionsJob } from '../src/jobs/expire-subscriptions.job';
@@ -196,13 +198,16 @@ describe('Phase 7: Scheduled jobs (e2e)', () => {
     // beyond that, and both calls fire with no artificial stagger —
     // maximizing the window rather than trying to thread a narrow one.
     const lockKey = `test-lock-${Date.now()}`;
+    const leaseMs = 60_000;
 
     const [first, second] = await Promise.all([
-      jobLockService.withLock(lockKey, async () => {
+      jobLockService.withLock(lockKey, leaseMs, async () => {
         await new Promise((resolve) => setTimeout(resolve, 3000));
         return 'first';
       }),
-      jobLockService.withLock(lockKey, () => Promise.resolve('second')),
+      jobLockService.withLock(lockKey, leaseMs, () =>
+        Promise.resolve('second'),
+      ),
     ]);
 
     const results = [first, second];
@@ -214,11 +219,48 @@ describe('Phase 7: Scheduled jobs (e2e)', () => {
 
     // The lock is fully released afterward — a third, later call can
     // still acquire it.
-    const third = await jobLockService.withLock(lockKey, () =>
+    const third = await jobLockService.withLock(lockKey, leaseMs, () =>
       Promise.resolve('third'),
     );
     expect(third.acquired).toBe(true);
   }, 15000);
+
+  it('a stale lock (expired lockedUntil, different ownerId) does not block the next run; a live lock does', async () => {
+    const lockKey = `test-stale-lock-${Date.now()}`;
+    const jobLockRepo = dataSource.getRepository(JobLock);
+
+    // Seeded by a different, already-expired holder — must be
+    // reclaimable.
+    await jobLockRepo.save(
+      jobLockRepo.create({
+        jobName: lockKey,
+        ownerId: randomUUID(),
+        lockedUntil: new Date(Date.now() - 60_000),
+      }),
+    );
+
+    const staleAttempt = await jobLockService.withLock(lockKey, 60_000, () =>
+      Promise.resolve('ran-after-stale'),
+    );
+    expect(staleAttempt.acquired).toBe(true);
+    expect(staleAttempt.result).toBe('ran-after-stale');
+
+    // Immediately re-seed a LIVE lock (held by someone else, lease not
+    // yet expired) — must block.
+    await jobLockRepo.save(
+      jobLockRepo.create({
+        jobName: lockKey,
+        ownerId: randomUUID(),
+        lockedUntil: new Date(Date.now() + 60_000),
+      }),
+    );
+
+    const liveAttempt = await jobLockService.withLock(lockKey, 60_000, () =>
+      Promise.resolve('should-not-run'),
+    );
+    expect(liveAttempt.acquired).toBe(false);
+    expect(liveAttempt.result).toBeUndefined();
+  });
 
   it('JobRunnerService records SKIPPED (never throws) when the lock is already held', async () => {
     const before = await dataSource.getRepository(JobRun).count();

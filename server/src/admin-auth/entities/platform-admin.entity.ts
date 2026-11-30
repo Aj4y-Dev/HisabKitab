@@ -24,9 +24,42 @@ export class PlatformAdmin {
   @Column({ type: 'varchar' })
   email!: string;
 
+  // Null until accept-invite sets it — an admin created via the invite
+  // flow (see AdminManagementService.inviteAdmin) has no password at
+  // all until they use their invite token. AdminAuthService.login
+  // refuses a null passwordHash the same way it refuses a wrong one.
   @ApiHideProperty()
-  @Column({ name: 'password_hash', type: 'varchar', select: false })
-  passwordHash!: string;
+  @Column({
+    name: 'password_hash',
+    type: 'varchar',
+    nullable: true,
+    select: false,
+  })
+  passwordHash!: string | null;
+
+  // Single-use, hashed at rest (sha256, same convention as the tenant
+  // side's User.passwordResetToken) — set by inviteAdmin/resendInvite,
+  // cleared the moment accept-invite succeeds. A hash with no matching
+  // row, or one past inviteTokenExpires, is indistinguishable from "no
+  // such invite" to the caller — no enumeration signal either way.
+  @ApiHideProperty()
+  @Index({ unique: true })
+  @Column({
+    name: 'invite_token_hash',
+    type: 'varchar',
+    nullable: true,
+    select: false,
+  })
+  inviteTokenHash!: string | null;
+
+  @ApiHideProperty()
+  @Column({
+    name: 'invite_token_expires',
+    type: 'timestamptz',
+    nullable: true,
+    select: false,
+  })
+  inviteTokenExpires!: Date | null;
 
   @Column({ name: 'full_name', type: 'varchar' })
   fullName!: string;
