@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { generateSecret, generateURI, verify } from 'otplib';
 import { JwtService } from '@nestjs/jwt';
@@ -53,6 +53,7 @@ export class AdminAuthService {
   private async signAccessToken(
     admin: Pick<PlatformAdmin, 'id' | 'email' | 'roleId'>,
     stage: 'pending' | 'authenticated',
+    sessionId?: string,
   ): Promise<string> {
     return this.jwtService.signAsync(
       {
@@ -60,6 +61,12 @@ export class AdminAuthService {
         email: admin.email,
         roleId: admin.roleId,
         stage,
+        // Identifies which admin_sessions row this token belongs to —
+        // needed so changePassword can exclude the caller's own current
+        // session from the "revoke everything else" sweep below. Only
+        // meaningful once stage === 'authenticated' — a pending token
+        // predates any session.
+        sid: sessionId,
       },
       {
         secret: this.adminJwtConfig.accessSecret,
@@ -257,22 +264,30 @@ export class AdminAuthService {
     admin.lastLoginAt = new Date();
     await this.adminRepo.save(admin);
 
-    const accessToken = await this.signAccessToken(admin, 'authenticated');
     const refreshToken = await this.signRefreshToken(admin.id);
     const hashedRefreshToken = await bcrypt.hash(
       refreshToken,
       ADMIN_BCRYPT_ROUNDS,
     );
 
-    const session = this.sessionRepo.create({
-      adminId: admin.id,
-      hashedRefreshToken,
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-      device: meta.deviceInfo,
-      lastActiveAt: new Date(),
-    });
-    await this.sessionRepo.save(session);
+    // Session must exist before the access token is minted — the token
+    // needs the session's own id (sid) embedded in it.
+    const session = await this.sessionRepo.save(
+      this.sessionRepo.create({
+        adminId: admin.id,
+        hashedRefreshToken,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        device: meta.deviceInfo,
+        lastActiveAt: new Date(),
+      }),
+    );
+
+    const accessToken = await this.signAccessToken(
+      admin,
+      'authenticated',
+      session.id,
+    );
 
     return {
       accessToken,
@@ -322,7 +337,11 @@ export class AdminAuthService {
       throw new UnauthorizedException();
     }
 
-    const newAccessToken = await this.signAccessToken(admin, 'authenticated');
+    const newAccessToken = await this.signAccessToken(
+      admin,
+      'authenticated',
+      matched.id,
+    );
     const newRefreshToken = await this.signRefreshToken(admin.id);
 
     matched.hashedRefreshToken = await bcrypt.hash(
@@ -376,6 +395,7 @@ export class AdminAuthService {
   async changePassword(
     adminId: string,
     dto: AdminChangePasswordDto,
+    currentSessionId?: string,
   ): Promise<void> {
     const admin = await this.adminRepo
       .createQueryBuilder('admin')
@@ -401,10 +421,16 @@ export class AdminAuthService {
     );
     await this.adminRepo.save(admin);
 
-    // Force re-login everywhere after a password change — same rationale
-    // as the tenant forgot-password flow nulling hashedRefreshToken.
+    // Revoke every OTHER session — not the one making this request, same
+    // fix and rationale as the tenant side (AuthService.changePassword):
+    // forcing the caller to immediately re-login right after successfully
+    // changing their own password is a bad, pointless UX.
     await this.sessionRepo.update(
-      { adminId, revokedAt: IsNull() },
+      {
+        adminId,
+        revokedAt: IsNull(),
+        ...(currentSessionId ? { id: Not(currentSessionId) } : {}),
+      },
       { revokedAt: new Date() },
     );
   }

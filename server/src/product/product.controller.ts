@@ -16,6 +16,9 @@ import { ProductService } from './product.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { EntitlementGuard } from 'src/entitlements/entitlement.guard';
+import { RequiresEntitlement } from 'src/entitlements/requires-entitlement.decorator';
+import { ResourceType } from 'src/plans/enums';
 import { ProductQueryDto } from './dto/product-query.dto';
 import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
 import { Product } from './entities/product.entity';
@@ -33,6 +36,8 @@ import { Product } from './entities/product.entity';
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
+  @UseGuards(EntitlementGuard)
+  @RequiresEntitlement(ResourceType.PRODUCT)
   @ApiResponse({
     status: 409,
     description: 'SKU already exists for this business',

@@ -8,6 +8,7 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyService } from './families.service';
@@ -15,6 +16,9 @@ import { CreateFamilyDto } from './dto/create-family.dto';
 import { UpdateFamilyDto } from './dto/update-family.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { AuthUser } from 'src/auth/types/auth-user.type';
+import { EntitlementGuard } from 'src/entitlements/entitlement.guard';
+import { RequiresEntitlement } from 'src/entitlements/requires-entitlement.decorator';
+import { ResourceType } from 'src/plans/enums';
 
 @ApiTags('Families')
 @ApiBearerAuth()
@@ -24,6 +28,12 @@ import type { AuthUser } from 'src/auth/types/auth-user.type';
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}
 
+  @UseGuards(EntitlementGuard)
+  @RequiresEntitlement(ResourceType.FAMILY)
+  @ApiResponse({
+    status: 403,
+    description: "Plan limit reached for 'family' (code PLAN_LIMIT_REACHED)",
+  })
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateFamilyDto) {
     return this.familyService.create(user.id, dto);
