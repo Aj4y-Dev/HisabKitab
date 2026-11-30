@@ -10,7 +10,10 @@ import { UsageSnapshotsJob } from './usage-snapshots.job';
 import { CleanupJob } from './cleanup.job';
 import { PurgeDeletedAccountsJob } from './purge-deleted-accounts.job';
 
-type JobFn = (dryRun?: boolean) => Promise<number | void | JobOutcome>;
+type JobFn = (
+  renew: () => Promise<void>,
+  dryRun?: boolean,
+) => Promise<number | void | JobOutcome>;
 
 /**
  * The one place that knows every job's name and how to actually run
@@ -38,15 +41,17 @@ export class JobsRegistryService {
     purgeDeletedAccountsJob: PurgeDeletedAccountsJob,
   ) {
     this.jobs = {
-      [JobName.RECONCILE_PENDING_PAYMENTS]: () =>
-        reconcilePendingPaymentsJob.execute(),
+      [JobName.RECONCILE_PENDING_PAYMENTS]: (renew) =>
+        reconcilePendingPaymentsJob.execute(renew),
       [JobName.EXPIRE_SUBSCRIPTIONS]: () => expireSubscriptionsJob.execute(),
       [JobName.TRIAL_ENDING_REMINDERS]: () => trialEndingRemindersJob.execute(),
       [JobName.BILL_OVERDUE_SWEEP]: () => billOverdueSweepJob.execute(),
       [JobName.USAGE_SNAPSHOTS]: () => usageSnapshotsJob.execute(),
       [JobName.CLEANUP]: () => cleanupJob.execute(),
-      [JobName.PURGE_DELETED_ACCOUNTS]: (dryRun?: boolean) =>
-        purgeDeletedAccountsJob.execute(dryRun ?? false),
+      [JobName.PURGE_DELETED_ACCOUNTS]: (renew, dryRun) =>
+        purgeDeletedAccountsJob.execute(dryRun ?? false, renew),
+      [JobName.SEND_PURGE_REMINDERS]: () =>
+        purgeDeletedAccountsJob.executeReminders(),
     };
   }
 
@@ -63,6 +68,10 @@ export class JobsRegistryService {
     if (!fn) {
       throw new BadRequestException(`Unknown job: ${name}`);
     }
-    return this.jobRunnerService.run(name, () => fn(dryRun), triggeredBy);
+    return this.jobRunnerService.run(
+      name,
+      (renew) => fn(renew, dryRun),
+      triggeredBy,
+    );
   }
 }

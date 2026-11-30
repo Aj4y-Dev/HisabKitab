@@ -4,6 +4,8 @@ import { EntityManager, Repository } from 'typeorm';
 import { AdminAuditLog } from './entities/admin-audit-log.entity';
 import { redactSensitive } from 'src/common/utils/redact.util';
 import { AdminAuditHealthService } from './admin-audit-health.service';
+import { AdminAuditQueryDto } from './dto/admin-audit-query.dto';
+import { paginate } from 'src/common/pagination/paginated-result.interface';
 
 interface LogAdminActionParams {
   adminId: string | null;
@@ -108,5 +110,62 @@ export class AdminAuditService {
         await sleep(BASE_DELAY_MS * 2 ** (attempt - 1));
       }
     }
+  }
+
+  /**
+   * Read-only viewer for the admin audit log — filters by admin,
+   * action (partial match), target type/id, outcome, and a createdAt
+   * date range. No update/delete counterpart exists, by design (see
+   * this class's own top comment).
+   */
+  async findAll(query: AdminAuditQueryDto) {
+    const {
+      page,
+      limit,
+      search,
+      from,
+      to,
+      adminId,
+      action,
+      targetType,
+      targetId,
+      outcome,
+    } = query;
+    const qb = this.auditLogRepo.createQueryBuilder('log');
+
+    if (adminId) {
+      qb.andWhere('log.adminId = :adminId', { adminId });
+    }
+    if (action) {
+      qb.andWhere('log.action ILIKE :action', { action: `%${action}%` });
+    }
+    if (targetType) {
+      qb.andWhere('log.targetType = :targetType', { targetType });
+    }
+    if (targetId) {
+      qb.andWhere('log.targetId = :targetId', { targetId });
+    }
+    if (outcome) {
+      qb.andWhere('log.outcome = :outcome', { outcome });
+    }
+    if (from) {
+      qb.andWhere('log.createdAt >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('log.createdAt <= :to', { to });
+    }
+    if (search) {
+      qb.andWhere(
+        '(log.action ILIKE :search OR log.targetType ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    qb.orderBy('log.createdAt', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    return paginate(rows, total, page, limit);
   }
 }

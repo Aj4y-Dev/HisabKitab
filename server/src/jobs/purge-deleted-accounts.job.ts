@@ -48,21 +48,27 @@ function hashAccountId(id: string): string {
 }
 
 /**
- * Daily. Two independent steps:
- *  1. Send the one 7-day-before-purge reminder (owner email +
- *     re-notify affected staff/family members) for accounts about to
- *     hit the threshold — deduped via PurgeReminderSent.
- *  2. Hard-purge accounts already past ACCOUNT_PURGE_DAYS since
- *     soft-delete, up to MAX_ACCOUNTS_PER_RUN per run, each in its own
- *     transaction (never one transaction for the whole batch — a
- *     failure on one account must never roll back another's).
+ * Two independent, separately-scheduled steps (see SchedulerService —
+ * reminders run in the 9am user-facing window, the purge sweep in the
+ * 2-3am maintenance window):
+ *  1. executeReminders(): the one 7-day-before-purge reminder (owner
+ *     email + re-notify affected staff/family members) for accounts
+ *     about to hit the threshold — deduped via PurgeReminderSent.
+ *  2. execute(): hard-purge accounts already past ACCOUNT_PURGE_DAYS
+ *     since soft-delete, up to MAX_ACCOUNTS_PER_RUN per run, each in
+ *     its own transaction (never one transaction for the whole batch
+ *     — a failure on one account must never roll back another's). Its
+ *     lease is long (see job-lease.config.ts) and it renews between
+ *     accounts regardless, since a slow run must never let the lease
+ *     expire mid-batch and let a second run start purging
+ *     concurrently.
  *
  * See the approved purge plan: owned businesses/families are
  * hard-deleted (cascading their full existing tree); audit_logs and
  * subscription_events are anonymized, not deleted; subscriptions and
  * payments are kept for accounting, anonymized via their own
- * ON DELETE SET NULL (see the PaymentsSubscriptionsAccountNullable
- * migration) — no explicit action needed for those two here.
+ * ON DELETE SET NULL (see the PurgeDeletedAccountsSchema migration) —
+ * no explicit action needed for those two here.
  */
 @Injectable()
 export class PurgeDeletedAccountsJob {
@@ -93,21 +99,26 @@ export class PurgeDeletedAccountsJob {
     private readonly mailService: MailService,
   ) {}
 
-  async execute(dryRun = false): Promise<JobOutcome> {
-    const remindersSent = await this.sendReminders();
-    const purgeResults = await this.purgeEligibleAccounts(dryRun);
-
+  async execute(
+    dryRun = false,
+    renew?: () => Promise<void>,
+  ): Promise<JobOutcome> {
+    const purgeResults = await this.purgeEligibleAccounts(dryRun, renew);
     const purgedCount = purgeResults.filter((r) => r.purged).length;
 
     return {
-      rowsAffected: remindersSent + purgedCount,
+      rowsAffected: purgedCount,
       details: {
-        remindersSent,
         dryRun,
         checked: purgeResults.length,
         purged: purgeResults,
       },
     };
+  }
+
+  async executeReminders(): Promise<JobOutcome> {
+    const remindersSent = await this.sendReminders();
+    return { rowsAffected: remindersSent, details: { remindersSent } };
   }
 
   private async sendReminders(): Promise<number> {
@@ -169,6 +180,7 @@ export class PurgeDeletedAccountsJob {
 
   private async purgeEligibleAccounts(
     dryRun: boolean,
+    renew?: () => Promise<void>,
   ): Promise<PurgeAccountResult[]> {
     const purgeDays = getAccountPurgeDays();
     const cutoff = new Date(Date.now() - purgeDays * 24 * 60 * 60 * 1000);
@@ -181,6 +193,10 @@ export class PurgeDeletedAccountsJob {
 
     const results: PurgeAccountResult[] = [];
     for (const user of candidates) {
+      // Renew between accounts, not just once up front — a batch of
+      // up to 50 transactional purges must never let the lease expire
+      // mid-run even if a handful of accounts are unusually slow.
+      await renew?.();
       try {
         results.push(await this.purgeOneAccount(user.id, cutoff, dryRun));
       } catch (err) {

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { ConfigType } from '@nestjs/config';
 import { DataSource } from 'typeorm';
@@ -39,6 +39,13 @@ describe('Admin route guard coverage (e2e)', () => {
 
   const PUBLIC_ADMIN_ROUTES: Array<{ method: string; path: string }> = [
     { method: 'POST', path: '/api/admin/v1/auth/login' },
+    // Same category as login — the one way an invited admin who has
+    // no session yet can set their password. No guard at all runs on
+    // this route (see AdminManagementController), so it's exempt from
+    // both the no-token-401 check below AND the pending-token-401
+    // check (a pending token isn't rejected here, it's just ignored —
+    // there's no auth check to reject it with).
+    { method: 'POST', path: '/api/admin/v1/admins/accept-invite' },
   ];
 
   // Routes a *pending* (pre-MFA) token is allowed to reach. Everything
@@ -54,6 +61,21 @@ describe('Admin route guard coverage (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    // Mirrors main.ts's global pipe — a bare `{}` body to a genuinely
+    // public route (accept-invite, login) must hit the exact same
+    // DTO validation production does, not fall through to a raw
+    // unvalidated handler. Without this, a public route whose
+    // handler assumes valid input can crash with a 500 instead of a
+    // clean 400 — exactly what happened here before accept-invite
+    // gained its own defensive guard (see AdminManagementService).
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      }),
+    );
     await app.init();
 
     dataSource = moduleFixture.get(DataSource);
@@ -248,7 +270,10 @@ describe('Admin route guard coverage (e2e)', () => {
       const isMfaPendingAllowed = MFA_PENDING_ALLOWED_ROUTES.some(
         (p) => p.method === route.method && p.path === route.path,
       );
-      if (isMfaPendingAllowed) {
+      const isPublic = PUBLIC_ADMIN_ROUTES.some(
+        (p) => p.method === route.method && p.path === route.path,
+      );
+      if (isMfaPendingAllowed || isPublic) {
         continue;
       }
 

@@ -397,7 +397,7 @@ export class PaymentsService {
    * the no-network-call-while-locked and late-callback guarantees
    * apply here too.
    */
-  async reconcilePendingPayments(): Promise<{
+  async reconcilePendingPayments(renew?: () => Promise<void>): Promise<{
     checked: number;
     completed: number;
     stillUnresolved: number;
@@ -414,6 +414,11 @@ export class PaymentsService {
     let completed = 0;
     let stillUnresolved = 0;
     for (const payment of pending) {
+      // Renew between payments, not just once up front — each
+      // iteration makes its own gateway round trip (up to
+      // GATEWAY_HTTP_TIMEOUT_MS), so a large batch must never let the
+      // lease expire mid-run.
+      await renew?.();
       try {
         const outcome = await this.verifyAndTransition(payment);
         if (outcome.success) {

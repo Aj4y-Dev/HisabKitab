@@ -41,20 +41,34 @@ The admin must then log in and run setup-mfa/verify-mfa again from
 scratch. The action is audited automatically (global admin audit
 coverage — see `src/admin-audit/`).
 
-## Planned: invite-token enrollment for admins created later
+## Invite-token enrollment for admins created later (Phase 8, built)
 
-Not built yet — the "admins" CRUD surface (invite, list, deactivate,
-change role) is a later phase. Design for when it lands:
+The "admins" CRUD surface (`src/admin-management/`) implements the plan
+this section used to only describe:
 
-- SUPER_ADMIN creates an admin record with no password set and a
-  single-use invite token (random, hashed at rest like a refresh token,
-  24h expiry) instead of a `POST .../admins` body password field.
+- `POST /api/admin/v1/admins/invite` (SUPER_ADMIN only, `admins:invite`)
+  creates an admin record with `passwordHash: null` and a single-use
+  invite token — a random 32-byte value, sha256-hashed at rest exactly
+  like the tenant side's `User.passwordResetToken`, 24h expiry
+  (`PlatformAdmin.inviteTokenHash`/`inviteTokenExpires`). The raw token
+  is only ever emailed, never returned in the response or logged.
 - `POST /api/admin/v1/admins/accept-invite` (public, rate-limited):
-  `{ token, newPassword }` — verifies the hash + expiry, sets the
-  password, marks the token used (one-time), and returns a *pending*
-  token so the new admin lands directly in the setup-mfa/verify-mfa flow
-  — the same flow described above, no separate code path.
-- An expired or already-used invite token behaves the same as "admin not
-  found" — generic rejection, no enumeration signal.
-- The invite-send/resend action is itself audited and permission-gated
-  the same as reset-mfa.
+  `{ token, newPassword }` — verifies the hash + expiry + that the
+  account is still active, sets the password, clears the token (one-
+  time use), and returns a *pending* token so the new admin lands
+  directly in the setup-mfa/verify-mfa flow described above, no
+  separate code path (`AdminAuthService.issuePendingToken`).
+- An expired, already-used, or unknown invite token all get the exact
+  same `400 "Invalid or expired invite link."` — no enumeration signal
+  between those cases, or between "wrong token" and "admin was
+  deactivated after being invited."
+- `POST /api/admin/v1/admins/:id/resend-invite` (same permission)
+  regenerates the token; refuses with `400` once the admin has actually
+  set a password — nothing left to resend.
+- Both the invite-send and resend actions are audited and permission-
+  gated the same as reset-mfa (global `AdminAuditInterceptor` coverage —
+  no opt-in needed).
+- `login` now refuses an admin with no password set yet
+  (`passwordHash === null`) the same generic way it refuses a wrong
+  password — an invited-but-not-yet-accepted admin can't "log in" at
+  all until they accept.

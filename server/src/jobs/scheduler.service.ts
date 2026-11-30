@@ -4,6 +4,8 @@ import { jobsEnabled } from './jobs-enabled.util';
 import { JobsRegistryService } from './jobs-registry.service';
 import { JobName } from './job-names';
 
+const ASIA_KATHMANDU = 'Asia/Kathmandu';
+
 /**
  * Every cron expression lives here, in one place — each job's own
  * class stays purely about its business logic (execute()), directly
@@ -11,8 +13,14 @@ import { JobName } from './job-names';
  * handler so NODE_ENV=test (JOBS_ENABLED unset) never fires these in
  * the background during an e2e run — see jobs-enabled.util.ts.
  *
- * Daily jobs are staggered (00:10, 00:20, 00:30, 00:40) so they don't
- * all contend for DB connections at exactly midnight.
+ * User-facing daily jobs (the ones that result in an email/notification
+ * reaching a real person) run at 9:00 AM Nepal time — a reasonable
+ * local-morning hour, not the middle of the night UTC happens to land
+ * on. Maintenance jobs (no user ever sees these directly) run
+ * 2:00-3:00 AM Nepal time, staggered 15 minutes apart so they don't all
+ * contend for DB connections at once. billOverdueSweep and the 15-min/
+ * hourly jobs are left on their original UTC-relative schedule — time
+ * of day doesn't matter for those.
  */
 @Injectable()
 export class SchedulerService {
@@ -30,33 +38,43 @@ export class SchedulerService {
     await this.jobsRegistry.runByName(JobName.EXPIRE_SUBSCRIPTIONS);
   }
 
-  @Cron('10 0 * * *')
-  async handleTrialEndingReminders(): Promise<void> {
-    if (!jobsEnabled()) return;
-    await this.jobsRegistry.runByName(JobName.TRIAL_ENDING_REMINDERS);
-  }
-
   @Cron('20 0 * * *')
   async handleBillOverdueSweep(): Promise<void> {
     if (!jobsEnabled()) return;
     await this.jobsRegistry.runByName(JobName.BILL_OVERDUE_SWEEP);
   }
 
-  @Cron('30 0 * * *')
-  async handleUsageSnapshots(): Promise<void> {
+  // --- User-facing, 9:00 AM Nepal time ---
+
+  @Cron('0 9 * * *', { timeZone: ASIA_KATHMANDU })
+  async handleTrialEndingReminders(): Promise<void> {
     if (!jobsEnabled()) return;
-    await this.jobsRegistry.runByName(JobName.USAGE_SNAPSHOTS);
+    await this.jobsRegistry.runByName(JobName.TRIAL_ENDING_REMINDERS);
   }
 
-  @Cron('40 0 * * *')
+  @Cron('5 9 * * *', { timeZone: ASIA_KATHMANDU })
+  async handleSendPurgeReminders(): Promise<void> {
+    if (!jobsEnabled()) return;
+    await this.jobsRegistry.runByName(JobName.SEND_PURGE_REMINDERS);
+  }
+
+  // --- Maintenance, 2:00-3:00 AM Nepal time ---
+
+  @Cron('0 2 * * *', { timeZone: ASIA_KATHMANDU })
   async handleCleanup(): Promise<void> {
     if (!jobsEnabled()) return;
     await this.jobsRegistry.runByName(JobName.CLEANUP);
   }
 
+  @Cron('15 2 * * *', { timeZone: ASIA_KATHMANDU })
+  async handleUsageSnapshots(): Promise<void> {
+    if (!jobsEnabled()) return;
+    await this.jobsRegistry.runByName(JobName.USAGE_SNAPSHOTS);
+  }
+
   // Never dry-run — only the manual admin endpoint can pass dryRun:true
   // (runByName's default here is false either way).
-  @Cron('50 0 * * *')
+  @Cron('30 2 * * *', { timeZone: ASIA_KATHMANDU })
   async handlePurgeDeletedAccounts(): Promise<void> {
     if (!jobsEnabled()) return;
     await this.jobsRegistry.runByName(JobName.PURGE_DELETED_ACCOUNTS);

@@ -6,4 +6,5 @@ export enum JobName {
   USAGE_SNAPSHOTS = 'usageSnapshots',
   CLEANUP = 'cleanup',
   PURGE_DELETED_ACCOUNTS = 'purgeDeletedAccounts',
+  SEND_PURGE_REMINDERS = 'sendPurgeReminders',
 }

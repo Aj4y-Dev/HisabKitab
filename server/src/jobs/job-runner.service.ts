@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { JobRun, JobRunStatus } from './entities/job-run.entity';
 import { JobLockService } from './job-lock.service';
 import { JobName } from './job-names';
+import { getJobLeaseMs } from './job-lease.config';
 
 export interface JobOutcome {
   rowsAffected?: number | null;
@@ -36,16 +37,18 @@ export class JobRunnerService {
 
   async run(
     jobName: JobName,
-    fn: () => Promise<number | void | JobOutcome>,
+    fn: (renew: () => Promise<void>) => Promise<number | void | JobOutcome>,
     triggeredBy: 'schedule' | 'manual' = 'schedule',
   ): Promise<JobRun> {
     try {
       const startedAt = new Date();
+      const leaseMs = getJobLeaseMs(jobName);
       const { acquired, result } = await this.jobLockService.withLock(
         jobName,
-        async () => {
+        leaseMs,
+        async (renew) => {
           try {
-            const raw = await fn();
+            const raw = await fn(renew);
             const outcome: JobOutcome =
               raw && typeof raw === 'object'
                 ? raw
