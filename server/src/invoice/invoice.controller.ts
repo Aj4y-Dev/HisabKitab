@@ -16,6 +16,9 @@ import { InvoiceQueryDto } from './dto/invoice-query.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { AuthUser } from 'src/auth/types/auth-user.type';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
+import { EntitlementGuard } from 'src/entitlements/entitlement.guard';
+import { RequiresEntitlement } from 'src/entitlements/requires-entitlement.decorator';
+import { ResourceType } from 'src/plans/enums';
 import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
 import { Invoice } from './entities/invoice.entity';
 
@@ -32,6 +35,8 @@ import { Invoice } from './entities/invoice.entity';
 export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
 
+  @UseGuards(EntitlementGuard)
+  @RequiresEntitlement(ResourceType.INVOICE_MONTHLY)
   @ApiResponse({
     status: 400,
     description:

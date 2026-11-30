@@ -15,6 +15,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { MailModule } from 'src/common/mail/mail.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
+import { SubscriptionModule } from 'src/subscription/subscription.module';
 import { ConfigModule, ConfigType } from '@nestjs/config';
 import jwtConfig from 'src/config/jwt.config';
 import { TenantSecurityEventsService } from './tenant-security-events.service';
@@ -36,6 +37,7 @@ import { TenantSecurityEventsService } from './tenant-security-events.service';
     }),
     MailModule,
     NotificationsModule,
+    SubscriptionModule,
   ],
   controllers: [AuthController],
   providers: [

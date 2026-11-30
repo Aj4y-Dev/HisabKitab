@@ -7,17 +7,60 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Subscription } from './entities/subscription.entity';
-import { PlanType, BillingCycle, SubscriptionStatus } from './enums';
+import {
+  SubscriptionEvent,
+  SubscriptionEventType,
+} from './entities/subscription-event.entity';
+import { BillingCycle, SubscriptionStatus } from './enums';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { PlansService } from 'src/plans/plans.service';
+import { PlanType } from './enums';
 
 @Injectable()
 export class SubscriptionService {
   constructor(
     @InjectRepository(Subscription)
     private readonly subscriptionRepository: Repository<Subscription>,
+    @InjectRepository(SubscriptionEvent)
+    private readonly eventRepository: Repository<SubscriptionEvent>,
+    private readonly plansService: PlansService,
   ) {}
 
+  private async recordEvent(
+    params: {
+      subscriptionId: string;
+      accountId: string;
+      eventType: SubscriptionEventType;
+      fromPlanId?: string | null;
+      toPlanId?: string | null;
+      metadata?: Record<string, unknown> | null;
+    },
+    manager?: EntityManager,
+  ): Promise<void> {
+    const repo = manager
+      ? manager.getRepository(SubscriptionEvent)
+      : this.eventRepository;
+    await repo.save(
+      repo.create({
+        subscriptionId: params.subscriptionId,
+        accountId: params.accountId,
+        eventType: params.eventType,
+        fromPlanId: params.fromPlanId ?? null,
+        toPlanId: params.toPlanId ?? null,
+        metadata: params.metadata ?? null,
+      }),
+    );
+  }
+
+  /**
+   * Called once, right when registration completes (see
+   * AuthService.setPassword) — every account gets a 14-day FREE-plan
+   * trial automatically. Not reachable a second time for the same
+   * account: setPassword only runs once per account (registrationStatus
+   * flips to COMPLETED), and create()'s own duplicate check below would
+   * reject a second attempt regardless.
+   */
   async createInitialSubscription(
     accountId: string,
     manager?: EntityManager,
@@ -26,26 +69,42 @@ export class SubscriptionService {
       ? manager.getRepository(Subscription)
       : this.subscriptionRepository;
 
+    const freePlan = await this.plansService.findByType(PlanType.FREE);
+
     const now = new Date();
     const trialEnd = new Date(now);
     trialEnd.setDate(trialEnd.getDate() + 14);
 
-    const subscription = repo.create({
-      accountId,
-      planType: PlanType.FREE,
-      billingCycle: BillingCycle.MONTHLY,
-      status: SubscriptionStatus.TRIAL,
-      startsAt: now,
-      expiresAt: trialEnd,
-    });
+    const subscription = await repo.save(
+      repo.create({
+        accountId,
+        planId: freePlan.id,
+        billingCycle: BillingCycle.MONTHLY,
+        status: SubscriptionStatus.TRIAL,
+        startsAt: now,
+        expiresAt: trialEnd,
+      }),
+    );
 
-    return repo.save(subscription);
+    await this.recordEvent(
+      {
+        subscriptionId: subscription.id,
+        accountId,
+        eventType: SubscriptionEventType.TRIAL_STARTED,
+        toPlanId: freePlan.id,
+        metadata: { trialDays: 14 },
+      },
+      manager,
+    );
+
+    return subscription;
   }
 
   async findByAccount(accountId: string): Promise<Subscription> {
     const subscription = await this.subscriptionRepository.findOne({
       where: { accountId },
       order: { createdAt: 'DESC' },
+      relations: { plan: true },
     });
 
     if (!subscription) {
@@ -69,8 +128,7 @@ export class SubscriptionService {
 
     // Application-level guard against duplicate rows until a DB-level
     // unique constraint on accountId is added via migration (deferred —
-    // needs a live-DB duplicate check and migration tooling that doesn't
-    // exist in this project yet; see audit remediation Phase 2 notes).
+    // see audit remediation Phase 2 notes).
     const existing = await this.subscriptionRepository.findOne({
       where: { accountId },
     });
@@ -78,15 +136,26 @@ export class SubscriptionService {
       throw new ConflictException('Account already has a subscription');
     }
 
-    const subscription = this.subscriptionRepository.create({
+    const plan = await this.plansService.findByType(planType);
+
+    const subscription = await this.subscriptionRepository.save(
+      this.subscriptionRepository.create({
+        accountId,
+        planId: plan.id,
+        billingCycle,
+        startsAt,
+        expiresAt,
+      }),
+    );
+
+    await this.recordEvent({
+      subscriptionId: subscription.id,
       accountId,
-      planType,
-      billingCycle,
-      startsAt,
-      expiresAt,
+      eventType: SubscriptionEventType.PLAN_CHANGED,
+      toPlanId: plan.id,
     });
 
-    return this.subscriptionRepository.save(subscription);
+    return subscription;
   }
 
   // TODO: once a payment provider exists, this should only be called from
@@ -101,15 +170,31 @@ export class SubscriptionService {
       updateSubscriptionDto;
 
     const subscription = await this.findByAccount(accountId);
+    const previousPlanId = subscription.planId;
 
-    if (planType) subscription.planType = planType;
+    if (planType) {
+      const plan = await this.plansService.findByType(planType);
+      subscription.planId = plan.id;
+    }
     if (billingCycle) subscription.billingCycle = billingCycle;
     if (startsAt) subscription.startsAt = new Date(startsAt);
     if (expiresAt) subscription.expiresAt = new Date(expiresAt);
 
     subscription.status = SubscriptionStatus.ACTIVE;
 
-    return this.subscriptionRepository.save(subscription);
+    const saved = await this.subscriptionRepository.save(subscription);
+
+    if (saved.planId !== previousPlanId) {
+      await this.recordEvent({
+        subscriptionId: saved.id,
+        accountId,
+        eventType: SubscriptionEventType.PLAN_CHANGED,
+        fromPlanId: previousPlanId,
+        toPlanId: saved.planId,
+      });
+    }
+
+    return saved;
   }
 
   async cancel(accountId: string): Promise<Subscription> {
@@ -120,7 +205,14 @@ export class SubscriptionService {
     }
 
     subscription.status = SubscriptionStatus.CANCELLED;
+    const saved = await this.subscriptionRepository.save(subscription);
 
-    return this.subscriptionRepository.save(subscription);
+    await this.recordEvent({
+      subscriptionId: saved.id,
+      accountId,
+      eventType: SubscriptionEventType.CANCELLED,
+    });
+
+    return saved;
   }
 }

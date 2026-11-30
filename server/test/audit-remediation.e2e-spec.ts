@@ -19,6 +19,9 @@ import {
   BillingCycle,
   SubscriptionStatus,
 } from '../src/subscription/enums';
+import { Plan } from '../src/plans/entities/plan.entity';
+import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
+import { ResourceType } from '../src/plans/enums';
 import jwtConfiguration from '../src/config/jwt.config';
 import { truncateTestDataStandalone } from './utils/db-cleanup';
 
@@ -95,6 +98,52 @@ describe('Audit remediation (e2e)', () => {
     await truncateTestDataStandalone();
   });
 
+  // Phase 3: EntitlementGuard fails closed (403 NO_SUBSCRIPTION) for any
+  // account with no subscription row at all — correct for production
+  // (every real signup gets one), but every fixture user in THIS file
+  // needs one too now, since many tests here create several
+  // businesses/products/invoices per user and aren't testing entitlement
+  // limits at all. Giving every fixture an unlimited ENTERPRISE plan
+  // keeps this file's actual scenarios (stock races, pagination,
+  // invoice numbering, etc.) decoupled from plan limits entirely — the
+  // dedicated limit-reached test lives in
+  // test/phase3-plans-entitlements.e2e-spec.ts instead.
+  let enterprisePlanId: string | undefined;
+
+  async function ensureEnterprisePlan(): Promise<string> {
+    if (enterprisePlanId) return enterprisePlanId;
+
+    const planRepo = dataSource.getRepository(Plan);
+    let plan = await planRepo.findOne({
+      where: { type: PlanType.ENTERPRISE },
+    });
+    if (!plan) {
+      plan = await planRepo.save(
+        planRepo.create({
+          type: PlanType.ENTERPRISE,
+          name: 'Enterprise',
+          priceMonthly: 0,
+          priceYearly: 0,
+        }),
+      );
+    }
+
+    const entitlementRepo = dataSource.getRepository(PlanEntitlement);
+    for (const resource of Object.values(ResourceType)) {
+      const exists = await entitlementRepo.findOne({
+        where: { planId: plan.id, resource },
+      });
+      if (!exists) {
+        await entitlementRepo.save(
+          entitlementRepo.create({ planId: plan.id, resource, limit: null }),
+        );
+      }
+    }
+
+    enterprisePlanId = plan.id;
+    return plan.id;
+  }
+
   async function createUser(): Promise<{ id: string; token: string }> {
     const userRepo = dataSource.getRepository(User);
     const passwordHash = await bcrypt.hash('Test1234!', 10);
@@ -109,6 +158,19 @@ describe('Audit remediation (e2e)', () => {
       }),
     );
     createdUserIds.push(user.id);
+
+    const planId = await ensureEnterprisePlan();
+    const subscriptionRepo = dataSource.getRepository(Subscription);
+    await subscriptionRepo.save(
+      subscriptionRepo.create({
+        accountId: user.id,
+        planId,
+        billingCycle: BillingCycle.MONTHLY,
+        status: SubscriptionStatus.ACTIVE,
+        startsAt: new Date(),
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      }),
+    );
 
     const token = await jwtService.signAsync(
       { sub: user.id, iss: 'hisabkitab-api', aud: 'hisabkitab-client' },
@@ -241,18 +303,10 @@ describe('Audit remediation (e2e)', () => {
     });
 
     it('rejects a second subscription for the same account (duplicate prevention)', async () => {
+      // createUser() already gives this account one (Enterprise)
+      // subscription — exactly the precondition this test needs, no
+      // separate manual insert required.
       const user = await createUser();
-      const subscriptionRepo = dataSource.getRepository(Subscription);
-      await subscriptionRepo.save(
-        subscriptionRepo.create({
-          accountId: user.id,
-          planType: PlanType.FREE,
-          billingCycle: BillingCycle.MONTHLY,
-          status: SubscriptionStatus.TRIAL,
-          startsAt: new Date(),
-          expiresAt: new Date(Date.now() + 86400000),
-        }),
-      );
 
       // Mark this user as a platform admin so the request clears
       // PlatformAdminGuard and we're testing the duplicate check itself,

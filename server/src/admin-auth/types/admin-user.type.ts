@@ -6,4 +6,7 @@ export interface AdminUser {
   email: string;
   roleId: string;
   stage: 'pending' | 'authenticated';
+  // The admin_sessions row this token was minted for — only present on
+  // 'authenticated'-stage tokens (a 'pending' token predates any session).
+  sid?: string;
 }

@@ -35,6 +35,7 @@ import {
   TenantSecurityEventsService,
 } from './tenant-security-events.service';
 import { throwAccountSuspended } from './account-suspended.util';
+import { SubscriptionService } from 'src/subscription/subscription.service';
 
 export interface AuthRequestMeta extends SecurityEventMeta {
   userAgent: string | null;
@@ -62,6 +63,8 @@ export class AuthService {
     private readonly mailService: MailService,
 
     private readonly securityEventsService: TenantSecurityEventsService,
+
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   // Private Helper Methods
@@ -439,6 +442,11 @@ export class AuthService {
     user.registrationStatus = RegistrationStatus.COMPLETED;
 
     await this.userRepository.save(user);
+
+    // Signup is complete — every account gets a 14-day FREE-plan trial
+    // automatically from here. This is the one place registrationStatus
+    // flips to COMPLETED, so this never runs twice for the same account.
+    await this.subscriptionService.createInitialSubscription(user.id);
 
     const refreshToken = await this.generateRefreshToken(user.id);
 

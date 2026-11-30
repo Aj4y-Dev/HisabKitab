@@ -41,6 +41,8 @@ import { AdminManagementModule } from './admin-management/admin-management.modul
 import { NotificationsModule } from './notifications/notifications.module';
 import { AdminWorkspacesModule } from './admin-workspaces/admin-workspaces.module';
 import { AdminAccountsModule } from './admin-accounts/admin-accounts.module';
+import { PlansModule } from './plans/plans.module';
+import { EntitlementsModule } from './entitlements/entitlements.module';
 
 @Module({
   imports: [
@@ -55,8 +57,15 @@ import { AdminAccountsModule } from './admin-accounts/admin-accounts.module';
     // security events) make far more than 5 requests/min against auth
     // routes from the same test-harness "IP"; this never applies outside
     // NODE_ENV=test, so production rate limiting is unaffected.
+    // THROTTLE_E2E_TEST=1 re-enables it for the one suite that needs to
+    // prove the limiter actually works (test/throttling.e2e-spec.ts) —
+    // skipIf is evaluated per-request, so that suite can flip this env
+    // var on/off around just its own assertions without affecting any
+    // other suite in the same run.
     ThrottlerModule.forRoot({
-      skipIf: () => process.env.NODE_ENV === 'test',
+      skipIf: () =>
+        process.env.NODE_ENV === 'test' &&
+        process.env.THROTTLE_E2E_TEST !== '1',
       throttlers: [
         {
           ttl: 60_000,
@@ -128,6 +137,8 @@ import { AdminAccountsModule } from './admin-accounts/admin-accounts.module';
     NotificationsModule,
     AdminWorkspacesModule,
     AdminAccountsModule,
+    PlansModule,
+    EntitlementsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

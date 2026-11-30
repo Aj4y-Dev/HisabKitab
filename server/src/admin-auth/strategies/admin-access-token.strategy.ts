@@ -10,6 +10,7 @@ interface AdminJwtPayload {
   email: string;
   roleId: string;
   stage: 'pending' | 'authenticated';
+  sid?: string;
   iss: string;
   aud: string;
 }
@@ -44,6 +45,7 @@ export class AdminAccessTokenStrategy extends PassportStrategy(
       email: payload.email,
       roleId: payload.roleId,
       stage: payload.stage,
+      sid: payload.sid,
     };
   }
 }

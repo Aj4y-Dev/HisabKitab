@@ -197,7 +197,7 @@ export class AdminAuthController {
     @CurrentAdmin() admin: AdminUser,
     @Body() dto: AdminChangePasswordDto,
   ) {
-    await this.adminAuthService.changePassword(admin.id, dto);
+    await this.adminAuthService.changePassword(admin.id, dto, admin.sid);
     return { message: 'Password changed successfully.' };
   }
 }
