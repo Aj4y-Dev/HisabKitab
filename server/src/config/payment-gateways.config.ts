@@ -28,16 +28,10 @@ export default registerAs('paymentGateways', () => ({
       process.env.KHALTI_LOOKUP_URL ??
       'https://dev.khalti.com/api/v2/epayment/lookup/',
   },
-  // Where the browser lands after the callback redirect handles the
-  // gateway's own return — not the gateway return_url itself (that's
-  // always our own /payments/callback/:gateway, built from
-  // apiBaseUrl below).
-  frontendSuccessUrl:
-    process.env.PAYMENT_SUCCESS_REDIRECT_URL ??
-    `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/billing/success`,
-  frontendFailureUrl:
-    process.env.PAYMENT_FAILURE_REDIRECT_URL ??
-    `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/billing/failure`,
+  // Where the browser lands after CallbackController handles the
+  // gateway's own return — always FRONTEND_URL + a fixed path (never a
+  // separately configurable URL), per the Phase 4 payment fixes.
+  frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:3000',
   // Base URL this API is reachable at, used to build the gateway
   // return_url/success_url/failure_url that the gateway redirects back
   // to (our own /payments/callback/:gateway endpoints).

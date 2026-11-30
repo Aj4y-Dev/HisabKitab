@@ -36,7 +36,10 @@ export class AccountStatusService {
     }
 
     const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (!user) {
+    if (!user || user.deletedAt) {
+      // Same message either way — a soft-deleted account should be
+      // indistinguishable from one that never existed, from the
+      // caller's side.
       throw new UnauthorizedException('Account no longer exists.');
     }
 

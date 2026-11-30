@@ -58,6 +58,10 @@ export class AdminPaymentsController {
   })
   @Post(':id/mark-refunded')
   markRefunded(@Param('id') id: string, @Body() dto: MarkRefundedDto) {
-    return this.adminPaymentsService.markRefunded(id, dto.reason);
+    return this.adminPaymentsService.markRefunded(
+      id,
+      dto.reason,
+      dto.keepAccess ?? false,
+    );
   }
 }

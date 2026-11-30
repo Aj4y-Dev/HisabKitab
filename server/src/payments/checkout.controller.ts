@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Param, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -31,5 +31,15 @@ export class CheckoutController {
   @Post('checkout')
   checkout(@CurrentUser() user: AuthUser, @Body() dto: CreateCheckoutDto) {
     return this.paymentsService.checkout(user.id, dto);
+  }
+
+  @ApiOperation({
+    summary:
+      'Re-verify a PENDING/EXPIRED payment of your own with the gateway (manual reconciliation — e.g. you closed the tab before the gateway redirected back)',
+  })
+  @ApiResponse({ status: 404, description: "Payment not found or isn't yours" })
+  @Post('payments/:id/check-status')
+  checkStatus(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.paymentsService.checkStatus(user.id, id);
   }
 }

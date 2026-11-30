@@ -1,4 +1,12 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -13,6 +21,7 @@ import { CurrentAdmin } from 'src/admin-auth/decorators/current-admin.decorator'
 import type { AdminUser } from 'src/admin-auth/types/admin-user.type';
 import { AdminWorkspacesService } from './admin-workspaces.service';
 import { SuspendWorkspaceDto } from './dto/suspend-workspace.dto';
+import { AdminWorkspaceQueryDto } from './dto/admin-workspace-query.dto';
 
 // Permission resource is 'workspaces' — already seeded for MODERATOR
 // (workspaces:suspend/reactivate) in scripts/seed-admin-rbac.ts;
@@ -26,6 +35,51 @@ export class AdminWorkspacesController {
   constructor(
     private readonly adminWorkspacesService: AdminWorkspacesService,
   ) {}
+
+  @ApiBearerAuth()
+  @AdminPermission('workspaces:list')
+  @ApiOperation({
+    summary:
+      'List businesses — owner, plan, status, counts of staff/products/invoices',
+  })
+  @Get('businesses')
+  listBusinesses(@Query() query: AdminWorkspaceQueryDto) {
+    return this.adminWorkspacesService.listBusinesses(query);
+  }
+
+  @ApiBearerAuth()
+  @AdminPermission('workspaces:read')
+  @ApiOperation({
+    summary:
+      'Business detail — metadata and counts only, never invoices/products themselves',
+  })
+  @ApiResponse({ status: 404, description: 'Business not found' })
+  @Get('businesses/:id')
+  findBusinessDetail(@Param('id') id: string) {
+    return this.adminWorkspacesService.findBusinessDetail(id);
+  }
+
+  @ApiBearerAuth()
+  @AdminPermission('workspaces:list')
+  @ApiOperation({
+    summary: 'List families — owner, plan, status, member counts',
+  })
+  @Get('families')
+  listFamilies(@Query() query: AdminWorkspaceQueryDto) {
+    return this.adminWorkspacesService.listFamilies(query);
+  }
+
+  @ApiBearerAuth()
+  @AdminPermission('workspaces:read')
+  @ApiOperation({
+    summary:
+      'Family detail — metadata and counts only, never income/expense/loan records',
+  })
+  @ApiResponse({ status: 404, description: 'Family not found' })
+  @Get('families/:id')
+  findFamilyDetail(@Param('id') id: string) {
+    return this.adminWorkspacesService.findFamilyDetail(id);
+  }
 
   @ApiBearerAuth()
   @AdminPermission('workspaces:suspend')

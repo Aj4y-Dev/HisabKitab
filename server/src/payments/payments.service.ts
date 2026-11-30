@@ -13,6 +13,7 @@ import { PaymentGateway, PaymentStatus } from './enums';
 import { CreateCheckoutDto } from './dto/create-checkout.dto';
 import { EsewaGatewayService } from './gateways/esewa-gateway.service';
 import { KhaltiGatewayService } from './gateways/khalti-gateway.service';
+import { GatewayVerificationState } from './gateways/gateway-verification-state';
 import { PlansService } from 'src/plans/plans.service';
 import { SubscriptionService } from 'src/subscription/subscription.service';
 import { SubscriptionEventType } from 'src/subscription/entities/subscription-event.entity';
@@ -29,8 +30,16 @@ export interface CheckoutResult {
   gateway: PaymentGateway;
   amount: number;
   currency: string;
+  /** Shown to the user before they're redirected to the gateway — see activateFromPayment's upgrade/downgrade handling. */
+  warning?: string;
   esewa?: { formUrl: string; fields: Record<string, string> };
   khalti?: { paymentUrl: string };
+}
+
+export interface CallbackOutcome {
+  success: boolean;
+  /** Short, non-sensitive code — safe to put in a redirect query string. */
+  reason?: string;
 }
 
 @Injectable()
@@ -69,6 +78,19 @@ export class PaymentsService {
     return url.toString();
   }
 
+  private warningFor(
+    changeType: 'renewal' | 'upgrade' | 'downgrade',
+    currentExpiresAt: Date,
+  ): string | undefined {
+    if (changeType === 'upgrade') {
+      return 'Upgrading starts immediately: a new billing period begins right now, and any time remaining on your current plan is not carried over.';
+    }
+    if (changeType === 'downgrade') {
+      return `This change takes effect at the end of your current billing period (${currentExpiresAt.toISOString().slice(0, 10)}) — you keep your current plan and its limits until then.`;
+    }
+    return undefined;
+  }
+
   /**
    * Amount is always computed here, from the plans table — the DTO has
    * no amount field at all, so there's nothing for a client to tamper
@@ -88,6 +110,11 @@ export class PaymentsService {
 
     const subscription =
       await this.subscriptionService.findByAccount(accountId);
+    const changeType = await this.subscriptionService.classifyPlanChange(
+      subscription.planId,
+      dto.planId,
+    );
+    const warning = this.warningFor(changeType, subscription.expiresAt);
 
     const orderId = randomUUID();
     let payment = await this.paymentRepo.save(
@@ -114,6 +141,7 @@ export class PaymentsService {
         gateway: dto.gateway,
         amount,
         currency: 'NPR',
+        warning,
         esewa: form,
       };
     }
@@ -135,11 +163,12 @@ export class PaymentsService {
       gateway: dto.gateway,
       amount,
       currency: 'NPR',
+      warning,
       khalti: { paymentUrl: initiated.paymentUrl },
     };
   }
 
-  /** Lazily flips a stale PENDING row to EXPIRED — see AdminPaymentsService. */
+  /** Lazily flips a stale PENDING row to EXPIRED for display purposes (admin list/detail). Never changes what verifyAndTransition is willing to resurrect — see fix #1's comment there. */
   async expireIfStale(payment: Payment): Promise<Payment> {
     if (
       payment.status === PaymentStatus.PENDING &&
@@ -159,85 +188,247 @@ export class PaymentsService {
     return payment;
   }
 
+  private async verifyWithGateway(payment: Payment): Promise<{
+    state: GatewayVerificationState;
+    raw: Record<string, unknown>;
+    gatewayTxnId: string | null;
+  }> {
+    if (payment.gateway === PaymentGateway.ESEWA) {
+      const result = await this.esewaGateway.verifyTransaction(payment);
+      return result;
+    }
+    const result = await this.khaltiGateway.verifyTransaction(payment);
+    return { ...result, gatewayTxnId: payment.gatewayTxnId };
+  }
+
   /**
-   * The only entry point for a gateway callback. Takes nothing from the
-   * inbound request except orderId — our own id, used purely to look
-   * the payment up. Every other fact (status, amount, txn id) comes
-   * from calling the gateway's own server-side verification API right
-   * here, never from query params the browser redirect carried.
-   * Idempotent: a second call for an already-COMPLETED/FAILED/EXPIRED
-   * payment is a no-op that just reports the stored outcome again.
+   * The single core of every gateway-truth check — the callback, the
+   * owner-facing reconciliation endpoint, and the Phase 7 job all call
+   * this, never anything else. Two guarantees:
+   *  - Fix #1 (late callbacks): PENDING and EXPIRED are both always
+   *    re-verified with the gateway. A gateway-confirmed completion is
+   *    never discarded just because our own 1-hour local expiry fired
+   *    first. COMPLETED/FAILED/REFUNDED are terminal and short-circuit
+   *    without calling the gateway again.
+   *  - Fix #2 (concurrency): the actual COMPLETED transition happens
+   *    inside a transaction that takes a pessimistic row lock on the
+   *    Payment (and, inside activateFromPayment, on the Subscription)
+   *    — re-checking status under that lock before touching anything.
+   *    Two overlapping calls for the same payment can only ever have
+   *    one of them actually extend the subscription; the loser just
+   *    observes the winner's result.
+   */
+  private async verifyAndTransition(
+    initial: Payment,
+  ): Promise<CallbackOutcome> {
+    if (initial.status === PaymentStatus.COMPLETED) {
+      return { success: true };
+    }
+    if (initial.status === PaymentStatus.FAILED) {
+      return { success: false, reason: 'payment_failed' };
+    }
+    if (initial.status === PaymentStatus.REFUNDED) {
+      return { success: false, reason: 'payment_refunded' };
+    }
+
+    const { state, raw, gatewayTxnId } = await this.verifyWithGateway(initial);
+
+    const { success, transitioned, planId, reason } =
+      await this.dataSource.transaction(async (manager) => {
+        const paymentRepo = manager.getRepository(Payment);
+        const locked = await paymentRepo.findOne({
+          where: { id: initial.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!locked) {
+          throw new NotFoundException('Payment not found');
+        }
+
+        if (locked.status === PaymentStatus.COMPLETED) {
+          return {
+            success: true,
+            transitioned: false,
+            planId: locked.planId,
+            reason: undefined,
+          };
+        }
+        if (locked.status === PaymentStatus.FAILED) {
+          return {
+            success: false,
+            transitioned: false,
+            planId: locked.planId,
+            reason: 'payment_failed',
+          };
+        }
+        if (locked.status === PaymentStatus.REFUNDED) {
+          return {
+            success: false,
+            transitioned: false,
+            planId: locked.planId,
+            reason: 'payment_refunded',
+          };
+        }
+
+        // locked.status is PENDING or EXPIRED here.
+        if (state === 'pending') {
+          // Not resolved on the gateway's side yet — leave status
+          // untouched so a later callback/reconcile can re-check,
+          // rather than terminally marking it FAILED on one
+          // inconclusive check.
+          return {
+            success: false,
+            transitioned: false,
+            planId: locked.planId,
+            reason: 'still_pending',
+          };
+        }
+
+        if (state === 'failed') {
+          locked.status = PaymentStatus.FAILED;
+          locked.rawVerificationResponse = raw;
+          await paymentRepo.save(locked);
+          return {
+            success: false,
+            transitioned: false,
+            planId: locked.planId,
+            reason: 'not_verified',
+          };
+        }
+
+        // state === 'completed'
+        locked.status = PaymentStatus.COMPLETED;
+        locked.verifiedAt = new Date();
+        locked.rawVerificationResponse = raw;
+        locked.gatewayTxnId = gatewayTxnId;
+        await paymentRepo.save(locked);
+
+        // A null accountId here means the owning account was purged
+        // while this payment was still pending/expired — the money is
+        // still recorded (locked.status is already COMPLETED above),
+        // but there is no account left to activate a subscription for.
+        if (locked.accountId) {
+          await this.subscriptionService.activateFromPayment(
+            {
+              accountId: locked.accountId,
+              planId: locked.planId,
+              billingCycle: locked.billingCycle,
+              paymentId: locked.id,
+              orderId: locked.orderId,
+            },
+            manager,
+          );
+        }
+
+        return {
+          success: true,
+          transitioned: true,
+          planId: locked.planId,
+          reason: undefined,
+        };
+      });
+
+    if (transitioned && success && initial.accountId) {
+      const plan = await this.plansService.findById(planId);
+      await this.notificationsService.create({
+        recipientId: initial.accountId,
+        eventType: SubscriptionEventType.PLAN_CHANGED,
+        title: 'Payment received',
+        body: `Your payment for the ${plan.name} plan was received and your subscription has been updated.`,
+      });
+    }
+
+    return success ? { success: true } : { success: false, reason };
+  }
+
+  /**
+   * The only entry point reachable from a gateway redirect. Takes
+   * nothing from the inbound request except orderId — our own id, used
+   * purely to look the payment up. Every other fact comes from
+   * verifyAndTransition calling the gateway's own server-side
+   * verification API, never from query params the browser carried.
    */
   async handleCallback(
     gateway: PaymentGateway,
     orderId: string,
-  ): Promise<{ success: boolean }> {
-    let payment = await this.findByOrderId(orderId);
-
+  ): Promise<CallbackOutcome> {
+    const payment = await this.findByOrderId(orderId);
     if (payment.gateway !== gateway) {
       throw new BadRequestException('Gateway mismatch for this order');
     }
+    return this.verifyAndTransition(payment);
+  }
 
-    if (payment.status !== PaymentStatus.PENDING) {
-      return { success: payment.status === PaymentStatus.COMPLETED };
-    }
-
-    payment = await this.expireIfStale(payment);
-    if (payment.status === PaymentStatus.EXPIRED) {
-      return { success: false };
-    }
-
-    let verified: boolean;
-    let raw: Record<string, unknown>;
-    let gatewayTxnId: string | null = payment.gatewayTxnId;
-
-    if (gateway === PaymentGateway.ESEWA) {
-      const result = await this.esewaGateway.verifyTransaction(payment);
-      verified = result.verified;
-      raw = result.raw;
-      gatewayTxnId = result.gatewayTxnId;
-    } else {
-      const result = await this.khaltiGateway.verifyTransaction(payment);
-      verified = result.verified;
-      raw = result.raw;
-    }
-
-    if (!verified) {
-      payment.status = PaymentStatus.FAILED;
-      payment.rawVerificationResponse = raw;
-      await this.paymentRepo.save(payment);
-      return { success: false };
-    }
-
-    await this.dataSource.transaction(async (manager) => {
-      const paymentRepo = manager.getRepository(Payment);
-
-      payment.status = PaymentStatus.COMPLETED;
-      payment.verifiedAt = new Date();
-      payment.rawVerificationResponse = raw;
-      payment.gatewayTxnId = gatewayTxnId;
-      await paymentRepo.save(payment);
-
-      await this.subscriptionService.activateFromPayment(
-        {
-          accountId: payment.accountId,
-          planId: payment.planId,
-          billingCycle: payment.billingCycle,
-          paymentId: payment.id,
-          orderId: payment.orderId,
-        },
-        manager,
-      );
+  /** POST /subscription/payments/:id/check-status — owner-only manual reconciliation. */
+  async checkStatus(
+    accountId: string,
+    paymentId: string,
+  ): Promise<{ status: PaymentStatus; success: boolean }> {
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId },
     });
+    if (!payment || payment.accountId !== accountId) {
+      throw new NotFoundException('Payment not found');
+    }
 
-    const plan = await this.plansService.findById(payment.planId);
-    await this.notificationsService.create({
-      recipientId: payment.accountId,
-      eventType: SubscriptionEventType.PLAN_CHANGED,
-      title: 'Payment received',
-      body: `Your payment for the ${plan.name} plan was received and your subscription has been updated.`,
+    if (
+      payment.status !== PaymentStatus.PENDING &&
+      payment.status !== PaymentStatus.EXPIRED
+    ) {
+      return {
+        status: payment.status,
+        success: payment.status === PaymentStatus.COMPLETED,
+      };
+    }
+
+    const outcome = await this.verifyAndTransition(payment);
+    const refreshed = await this.paymentRepo.findOneOrFail({
+      where: { id: paymentId },
     });
+    return { status: refreshed.status, success: outcome.success };
+  }
 
-    return { success: true };
+  /**
+   * Called by the Phase 7 ReconcilePendingPaymentsJob (every 15 min).
+   * Re-checks every payment still sitting in PENDING or EXPIRED,
+   * created within the last 48h, against its gateway — anything older
+   * is treated as genuinely abandoned and left alone (the owner can
+   * still reconcile it by hand indefinitely via check-status). Reuses
+   * the exact same verifyAndTransition core every other path uses, so
+   * the no-network-call-while-locked and late-callback guarantees
+   * apply here too.
+   */
+  async reconcilePendingPayments(): Promise<{
+    checked: number;
+    completed: number;
+    stillUnresolved: number;
+  }> {
+    const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const pending = await this.paymentRepo
+      .createQueryBuilder('payment')
+      .where('payment.status IN (:...statuses)', {
+        statuses: [PaymentStatus.PENDING, PaymentStatus.EXPIRED],
+      })
+      .andWhere('payment.createdAt >= :cutoff', { cutoff })
+      .getMany();
+
+    let completed = 0;
+    let stillUnresolved = 0;
+    for (const payment of pending) {
+      try {
+        const outcome = await this.verifyAndTransition(payment);
+        if (outcome.success) {
+          completed++;
+        } else {
+          stillUnresolved++;
+        }
+      } catch {
+        // One payment's gateway call timing out/erroring (see
+        // GATEWAY_HTTP_TIMEOUT_MS) must never abort the whole batch —
+        // it's just still unresolved, picked up again next run.
+        stillUnresolved++;
+      }
+    }
+
+    return { checked: pending.length, completed, stillUnresolved };
   }
 }

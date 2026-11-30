@@ -4,8 +4,8 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Subscription } from './entities/subscription.entity';
 import {
   SubscriptionEvent,
@@ -16,6 +16,7 @@ import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { PlansService } from 'src/plans/plans.service';
 import { PlanType } from './enums';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class SubscriptionService {
@@ -24,7 +25,10 @@ export class SubscriptionService {
     private readonly subscriptionRepository: Repository<Subscription>,
     @InjectRepository(SubscriptionEvent)
     private readonly eventRepository: Repository<SubscriptionEvent>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
     private readonly plansService: PlansService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   private async recordEvent(
@@ -217,13 +221,118 @@ export class SubscriptionService {
   }
 
   /**
-   * Called only from PaymentsService.handleCallback, inside the same
+   * Called only from AdminPaymentsService.markRefunded when the admin
+   * did NOT pass keepAccess:true. Ends the current paid period right
+   * now — expiresAt is pulled to the present (never pushed later, in
+   * case it's already in the past) — so the account falls back to Free
+   * immediately via the same live EntitlementService.getEffectivePlan
+   * fallback every other expiry uses, not a separate code path. Any
+   * scheduled downgrade is cleared too, since the period it was meant
+   * to apply at no longer exists. planId itself is left as-is — it's
+   * the historical record of what was actually paid for and refunded.
+   */
+  async endPeriodForRefund(
+    accountId: string,
+    reason: string,
+    manager: EntityManager,
+  ): Promise<Subscription> {
+    const subscriptionRepo = manager.getRepository(Subscription);
+    const eventRepo = manager.getRepository(SubscriptionEvent);
+
+    const subscription = await subscriptionRepo.findOne({
+      where: { accountId },
+      order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!subscription) {
+      throw new NotFoundException('No subscription found for this account');
+    }
+
+    const now = new Date();
+    if (subscription.expiresAt.getTime() > now.getTime()) {
+      subscription.expiresAt = now;
+    }
+    subscription.pendingPlanId = null;
+    subscription.pendingBillingCycle = null;
+
+    const saved = await subscriptionRepo.save(subscription);
+
+    await eventRepo.save(
+      eventRepo.create({
+        subscriptionId: saved.id,
+        accountId,
+        eventType: SubscriptionEventType.EXPIRED,
+        fromPlanId: saved.planId,
+        toPlanId: null,
+        metadata: { reason: 'refund', refundReason: reason },
+      }),
+    );
+
+    return saved;
+  }
+
+  /**
+   * Called only from PaymentsService.verifyAndTransition, inside the same
    * transaction that marks the Payment row COMPLETED — never reachable
    * from any client-facing endpoint. Renewal math: if the account's
    * current expiresAt is still in the future, the new period starts
    * from THAT date (extends it), not from now — paying early never
    * shortens what was already paid for. Only once expiresAt has already
    * passed does the new period start from now.
+   */
+  /**
+   * Classifies a plan change by comparing priceMonthly as the tier
+   * indicator (plan tiers are monotonic — free < basic < pro <
+   * enterprise — regardless of which billingCycle was actually
+   * purchased), and reports whether a checkout for `newPlanId` would be
+   * a renewal, upgrade, or downgrade relative to `currentPlanId`. Used
+   * both by activateFromPayment (to decide what actually happens) and
+   * by PaymentsService.checkout (to warn the frontend up front).
+   */
+  async classifyPlanChange(
+    currentPlanId: string,
+    newPlanId: string,
+  ): Promise<'renewal' | 'upgrade' | 'downgrade'> {
+    if (currentPlanId === newPlanId) {
+      return 'renewal';
+    }
+    const [currentPlan, newPlan] = await Promise.all([
+      this.plansService.findById(currentPlanId),
+      this.plansService.findById(newPlanId),
+    ]);
+    return Number(newPlan.priceMonthly) > Number(currentPlan.priceMonthly)
+      ? 'upgrade'
+      : 'downgrade';
+  }
+
+  private addBillingPeriod(date: Date, billingCycle: BillingCycle): Date {
+    const result = new Date(date);
+    if (billingCycle === BillingCycle.YEARLY) {
+      result.setFullYear(result.getFullYear() + 1);
+    } else {
+      result.setMonth(result.getMonth() + 1);
+    }
+    return result;
+  }
+
+  /**
+   * Called only from PaymentsService.verifyAndTransition, inside the same
+   * transaction — and under the same row lock — that marks the Payment
+   * row COMPLETED, so two concurrent callbacks for the same account
+   * (whether the same payment or two different ones) can never both
+   * apply here at once. Three outcomes, per Phase 4's payment-fixes
+   * decisions:
+   *  - renewal (same plan): extends from the current expiresAt if
+   *    still in the future — paying early never shortens what was
+   *    already paid for.
+   *  - upgrade (pricier plan): takes effect immediately, a fresh
+   *    period starting now — any remaining days on the old plan are
+   *    not carried over (the checkout response warns about this before
+   *    the frontend ever redirects to the gateway).
+   *  - downgrade (cheaper plan): never taken away early. The current
+   *    plan/expiresAt are left untouched; the cheaper plan is only
+   *    recorded as pending and takes effect once the current period
+   *    actually ends — see EntitlementService.getEffectivePlan.
    */
   async activateFromPayment(
     params: {
@@ -241,6 +350,7 @@ export class SubscriptionService {
     const subscription = await subscriptionRepo.findOne({
       where: { accountId: params.accountId },
       order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!subscription) {
       throw new NotFoundException(
@@ -250,22 +360,34 @@ export class SubscriptionService {
 
     const previousPlanId = subscription.planId;
     const now = new Date();
-    const base =
-      subscription.expiresAt.getTime() > now.getTime()
-        ? subscription.expiresAt
-        : now;
+    const changeType = await this.classifyPlanChange(
+      previousPlanId,
+      params.planId,
+    );
+    let scheduled = false;
 
-    const newExpiresAt = new Date(base);
-    if (params.billingCycle === BillingCycle.YEARLY) {
-      newExpiresAt.setFullYear(newExpiresAt.getFullYear() + 1);
+    if (changeType === 'renewal') {
+      const base =
+        subscription.expiresAt.getTime() > now.getTime()
+          ? subscription.expiresAt
+          : now;
+      subscription.billingCycle = params.billingCycle;
+      subscription.status = SubscriptionStatus.ACTIVE;
+      subscription.expiresAt = this.addBillingPeriod(base, params.billingCycle);
+      subscription.pendingPlanId = null;
+      subscription.pendingBillingCycle = null;
+    } else if (changeType === 'upgrade') {
+      subscription.planId = params.planId;
+      subscription.billingCycle = params.billingCycle;
+      subscription.status = SubscriptionStatus.ACTIVE;
+      subscription.expiresAt = this.addBillingPeriod(now, params.billingCycle);
+      subscription.pendingPlanId = null;
+      subscription.pendingBillingCycle = null;
     } else {
-      newExpiresAt.setMonth(newExpiresAt.getMonth() + 1);
+      subscription.pendingPlanId = params.planId;
+      subscription.pendingBillingCycle = params.billingCycle;
+      scheduled = true;
     }
-
-    subscription.planId = params.planId;
-    subscription.billingCycle = params.billingCycle;
-    subscription.status = SubscriptionStatus.ACTIVE;
-    subscription.expiresAt = newExpiresAt;
 
     const saved = await subscriptionRepo.save(subscription);
 
@@ -276,10 +398,137 @@ export class SubscriptionService {
         eventType: SubscriptionEventType.PLAN_CHANGED,
         fromPlanId: previousPlanId,
         toPlanId: params.planId,
-        metadata: { paymentId: params.paymentId, orderId: params.orderId },
+        metadata: {
+          paymentId: params.paymentId,
+          orderId: params.orderId,
+          changeType,
+          scheduled,
+        },
       }),
     );
 
     return saved;
+  }
+
+  /** Subscription ids past expiresAt, not already CANCELLED or EXPIRED — the ExpireSubscriptionsJob's candidate list. */
+  async findExpirableSubscriptionIds(): Promise<string[]> {
+    const rows = await this.subscriptionRepository
+      .createQueryBuilder('sub')
+      .select('sub.id', 'id')
+      .where('sub.expiresAt < :now', { now: new Date() })
+      .andWhere('sub.status NOT IN (:...statuses)', {
+        statuses: [SubscriptionStatus.CANCELLED, SubscriptionStatus.EXPIRED],
+      })
+      .getRawMany<{ id: string }>();
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * Called only from ExpireSubscriptionsJob, once per candidate id from
+   * findExpirableSubscriptionIds. Re-checks expiry under a row lock
+   * (the id list above is read outside any lock, so something could
+   * have changed it — e.g. a payment completing — in between) before
+   * doing anything, so this is safe to call even on a slightly stale
+   * id.
+   *
+   *  - A scheduled downgrade (pendingPlanId) is applied for real here —
+   *    the exact same "start a new period from now" math
+   *    activateFromPayment's upgrade branch uses, since the downgrade
+   *    was already paid for; this is just the deferred activation of
+   *    it once the previous (pricier) period actually runs out.
+   *  - No pending downgrade: status flips to EXPIRED. planId/expiresAt
+   *    are left as historical record — this has no effect on
+   *    enforcement, which already keys off expiresAt (not status) via
+   *    EntitlementService.getEffectivePlan's live fallback; it's purely
+   *    so admin-facing reads (dashboard, account list) reflect reality
+   *    without needing their own expiresAt math.
+   */
+  async processExpiredSubscription(
+    subscriptionId: string,
+  ): Promise<'expired' | 'downgraded' | 'skipped'> {
+    return this.dataSource.transaction(async (manager) => {
+      const subscriptionRepo = manager.getRepository(Subscription);
+      const eventRepo = manager.getRepository(SubscriptionEvent);
+
+      const subscription = await subscriptionRepo.findOne({
+        where: { id: subscriptionId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (
+        !subscription ||
+        subscription.expiresAt.getTime() >= Date.now() ||
+        subscription.status === SubscriptionStatus.CANCELLED ||
+        subscription.status === SubscriptionStatus.EXPIRED
+      ) {
+        return 'skipped';
+      }
+
+      if (subscription.pendingPlanId) {
+        const previousPlanId = subscription.planId;
+        const newPlanId = subscription.pendingPlanId;
+        const billingCycle =
+          subscription.pendingBillingCycle ?? subscription.billingCycle;
+
+        subscription.planId = newPlanId;
+        subscription.billingCycle = billingCycle;
+        subscription.status = SubscriptionStatus.ACTIVE;
+        subscription.expiresAt = this.addBillingPeriod(
+          new Date(),
+          billingCycle,
+        );
+        subscription.pendingPlanId = null;
+        subscription.pendingBillingCycle = null;
+        const saved = await subscriptionRepo.save(subscription);
+
+        await eventRepo.save(
+          eventRepo.create({
+            subscriptionId: saved.id,
+            accountId: saved.accountId,
+            eventType: SubscriptionEventType.PLAN_CHANGED,
+            fromPlanId: previousPlanId,
+            toPlanId: newPlanId,
+            metadata: { reason: 'scheduled_downgrade_applied' },
+          }),
+        );
+
+        // A purged account's subscription keeps its row (anonymized)
+        // but accountId is nulled — nobody left to notify.
+        if (saved.accountId) {
+          const newPlan = await this.plansService.findById(newPlanId);
+          await this.notificationsService.create({
+            recipientId: saved.accountId,
+            eventType: SubscriptionEventType.PLAN_CHANGED,
+            title: 'Your plan has changed',
+            body: `Your scheduled downgrade to the ${newPlan.name} plan has taken effect.`,
+          });
+        }
+
+        return 'downgraded';
+      }
+
+      subscription.status = SubscriptionStatus.EXPIRED;
+      const saved = await subscriptionRepo.save(subscription);
+
+      await eventRepo.save(
+        eventRepo.create({
+          subscriptionId: saved.id,
+          accountId: saved.accountId,
+          eventType: SubscriptionEventType.EXPIRED,
+          fromPlanId: saved.planId,
+          toPlanId: null,
+        }),
+      );
+
+      if (saved.accountId) {
+        await this.notificationsService.create({
+          recipientId: saved.accountId,
+          eventType: SubscriptionEventType.EXPIRED,
+          title: 'Your plan has expired',
+          body: "Your plan has expired and you're now limited to the Free plan until you renew or upgrade.",
+        });
+      }
+
+      return 'expired';
+    });
   }
 }

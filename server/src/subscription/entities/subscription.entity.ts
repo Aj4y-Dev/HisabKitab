@@ -17,13 +17,16 @@ export class Subscription {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  // Nullable — Phase 7's purgeDeletedAccounts job hard-deletes the User
+  // row but keeps this one (billing/accounting history), anonymizing
+  // the link via this FK's ON DELETE SET NULL rather than cascading.
   @Index()
-  @Column()
-  accountId!: string;
+  @Column({ nullable: true })
+  accountId!: string | null;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'accountId' })
-  account!: User;
+  account!: User | null;
 
   // Phase 3: replaces planType as the source of truth — see the
   // SubscriptionPlanId migration for the backfill. planType itself is
@@ -56,6 +59,25 @@ export class Subscription {
 
   @Column({ type: 'timestamptz' })
   expiresAt!: Date;
+
+  // A paid downgrade (new plan cheaper than the current one) never
+  // takes the current plan away early — it's recorded here instead and
+  // takes effect only once the current period actually ends (checked
+  // live in EntitlementService.getEffectivePlan, same "no scheduled job
+  // needed yet" pattern as the expiry-to-Free fallback; Phase 7's job
+  // can later also commit it for real instead of computing it on every
+  // read). planId/billingCycle/expiresAt above are untouched by a
+  // downgrade until then — the account keeps what it already paid for.
+  @Column({ name: 'pending_plan_id', type: 'uuid', nullable: true })
+  pendingPlanId!: string | null;
+
+  @Column({
+    name: 'pending_billing_cycle',
+    type: 'enum',
+    enum: BillingCycle,
+    nullable: true,
+  })
+  pendingBillingCycle!: BillingCycle | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;

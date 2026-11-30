@@ -2,26 +2,78 @@
 
 Running list of every backend API change the frontend needs to know about, from the audit-remediation work onward. Updated at the end of every phase — newest phase at the top.
 
+## Phase 7 (scheduled jobs)
+
+Admin-only, under `/api/admin/v1/system` — not tenant-facing. Same auth/permission model as every other admin endpoint (see Phase 5 below); `system:read` is additionally granted to ANALYST, `system:run_job` is SUPER_ADMIN only.
+
+- `GET /system/jobs` — the most recent run (any outcome) of each of the 6 jobs: `{ jobName, status: 'RUNNING'|'SUCCESS'|'FAILED'|'SKIPPED', startedAt, finishedAt, durationMs, rowsAffected, error, triggeredBy: 'schedule'|'manual' }[]`. `SKIPPED` means the job's advisory lock was already held (an overlapping schedule tick or manual run) — not a failure.
+- `GET /system/health` — `{ dbOk, failedAuditWrites, lastSuccessfulRunPerJob: [...same shape as above, SUCCESS only...] }`.
+- `POST /system/jobs/:name/run` — manually trigger a job right now. `name` is one of `reconcilePendingPayments`, `expireSubscriptions`, `trialEndingReminders`, `billOverdueSweep`, `usageSnapshots`, `cleanup`. `400` for an unknown name. Still takes the job's advisory lock and writes a `job_runs` row like a scheduled run would — a manual run and the cron can never both run at once.
+- Nothing here changes any tenant-facing behavior directly, but several jobs now do for real what used to only be computed live: `expireSubscriptions` physically flips a lapsed subscription's `status` to `EXPIRED` and applies any scheduled downgrade (Phase 4's `pendingPlanId`) once the paid period actually ends, each with a notification; `trialEndingReminders` sends one notification at 3 days and 1 day before a trial ends; `billOverdueSweep` is the existing overdue-bill sweep, now actually scheduled.
+- **`purgeDeletedAccounts` is not built yet** — see the plan presented alongside this phase, awaiting approval. Until it exists, a soft-deleted account's email stays permanently unavailable for re-registration (no automatic 30-day release yet, despite what the "payment + admin fixes" entry above says about the eventual behavior).
+
+## Payment + admin fixes (post Phase 5)
+
+- **New registration error**: `POST /auth/register` now returns `409` with `code: 'ACCOUNT_DELETED_CONTACT_SUPPORT'` (body `{ statusCode: 409, message: string, code: 'ACCOUNT_DELETED_CONTACT_SUPPORT' }`) when the email belongs to an account that's been soft-deleted by an admin — distinct from the plain `409 "Email already exists"` for a normal existing account. Show a "contact support" message, not a generic retry prompt. The email becomes registrable again automatically once the account is hard-purged (30 days after deletion by default — see the Phase 7 `purgeDeletedAccounts` job); there's no way to resolve this sooner from the frontend.
+- No other contract changes — the payment-reliability fixes (gateway timeout, transaction/locking order, late-callback handling) and the admin send-password-reset token-leak hardening are internal-only.
+
+## Phase 5 (admin endpoints)
+
+Everything below is under `/api/admin/v1`, not tenant-facing — this section exists for whoever builds the internal admin dashboard, not the regular app frontend. Every route requires a `platform admin` bearer token (never a tenant token — the two are completely separate token systems) and is permission-gated per admin role; a role without the right grant gets a plain `403`. Every list endpoint is paginated (`page`/`limit`, capped at 100) and every mutating action that was asked to require a `reason` enforces it server-side (`400` if missing).
+
+- **`GET /api/admin/v1/dashboard/stats`** (`dashboard:read` — SUPPORT, BILLING, ANALYST, SUPER_ADMIN; not MODERATOR) — `{ totalAccounts, signupsPerDay: [{date, count}], activeAccounts7d, activeAccounts30d, accountsPerPlan: [{planType, count}], activeTrials, trialToPaidConversion: {trialsStarted, converted}, mrr, revenueLast30Days, failedOrExpiredPaymentsLast30Days }`. All computed via aggregate SQL, not by loading every row.
+- **Accounts** (`accounts:*`, mostly SUPPORT + SUPER_ADMIN; BILLING/MODERATOR/ANALYST only get `list`/`read`):
+  - `GET /accounts` — filters `status` (`active`|`suspended`|`deleted`, defaults to excluding deleted), `plan` (plan type), plus the shared `search` (email/phone/name) and `from`/`to` (created date).
+  - `GET /accounts/:id` — `{ profile, businesses: [{id,name,status,staffCount,productCount}], families: [{id,name,status}], subscription, subscriptionEvents, usage, sessions, recentSecurityEvents }`. Businesses/families show counts only, never their invoices/products/members/income/expense/loan records themselves.
+  - `POST /accounts/:id/force-logout` — revokes every active session, no suspension. `{ revoked: number }`.
+  - `POST /accounts/:id/send-password-reset` — triggers the same email the user's own "forgot password" flow sends.
+  - `POST /accounts/:id/resend-verification` — `400` if the account is already verified (this only applies to an account still mid-registration).
+  - `POST /accounts/:id/soft-delete` (body `{ reason? }`) / `POST /accounts/:id/restore` — a soft-deleted account is locked out of login and every tenant route exactly like a non-existent account (generic `401`, never reveals deletion), but every row is kept; restore reverses it completely. `400` if already in that state.
+  - `suspend`/`reactivate` are unchanged from Phase 2.
+- **Workspaces** (`workspaces:*`, SUPPORT + MODERATOR + ANALYST (list/read only for ANALYST/SUPPORT-without-suspend) + SUPER_ADMIN):
+  - `GET /workspaces/businesses` / `GET /workspaces/families` — each row has `owner: {id, email, fullName, plan}`, `status`, `counts` (`{staff, products, invoices}` for a business; `{members}` for a family). Never the underlying records.
+  - `GET /workspaces/businesses/:id` / `GET /workspaces/families/:id` — metadata (name, industry/country, currency, timezone/privacyMode, suspension info) plus the same counts. Same privacy rule.
+  - `suspend`/`reactivate` are unchanged from Phase 2.
+- **Subscriptions** (`subscriptions:*` — BILLING + SUPER_ADMIN only):
+  - `GET /subscriptions` — filters `plan`, `status`, `expiringWithinDays` (N).
+  - `GET /subscriptions/:id` — includes `events` (last 50) and `payments` (last 50, same sanitized shape as the tenant/admin payments endpoints — no raw gateway payload).
+  - `POST /subscriptions/:id/override` — body `{ planId?, expiresAt?, reason }`. Always clears any pending scheduled downgrade (an explicit override wins).
+  - `POST /subscriptions/:id/extend-trial` — body `{ days, reason }`. `400` if the subscription isn't currently `TRIAL`.
+  - `POST /subscriptions/:id/cancel` — body `{ reason }`. `400` if already cancelled.
+- **Plans** (`plans:list`/`plans:read` — BILLING + SUPER_ADMIN; `create`/`update`/`deactivate` — **SUPER_ADMIN only**, deliberately more restricted than day-to-day billing actions):
+  - `GET /plans` / `GET /plans/:id` — includes entitlements (and, on detail, features).
+  - `POST /plans` — body `{ type, name, priceMonthly, priceYearly, entitlements?: [{resource, limit?, unlimited?}], features?: [{feature, enabled}] }`. `409` if that `type` already exists (there are only 4 fixed types).
+  - `PATCH /plans/:id` — any subset of `{ name, priceMonthly, priceYearly, entitlements?, features? }`; entitlements/features not mentioned are left unchanged.
+  - `POST /plans/:id/deactivate` — `400` if any subscription still uses it (move them first via subscriptions override). Deactivating never affects accounts already on the plan — see Phase 3's expiry/downgrade docs for why nothing here deletes or hides anything.
+- **Payments** admin endpoints are unchanged from Phase 4.
+- **Privacy rule, enforced and tested**: no admin response, anywhere, ever includes an actual invoice/khata/customer/family-income/family-expense/loan/bill/allowance/budget/savings-goal/purchase/supplier record — only counts, metadata, and ids. A dedicated e2e test scans every admin GET endpoint's response body for this.
+
 ## Phase 4 (payments)
 
 - **New endpoint**: `POST /subscription/checkout` — body `{ planId, billingCycle: 'monthly'|'yearly', gateway: 'ESEWA'|'KHALTI' }`. **There is no `amount` field** — the price always comes from the plans table server-side; sending one anyway gets a `400` (unknown-field rejection), not an ignored value. Response shape depends on the gateway:
   ```json
   // ESEWA
-  { "paymentId": "...", "orderId": "...", "gateway": "ESEWA", "amount": 2499, "currency": "NPR",
+  { "paymentId": "...", "orderId": "...", "gateway": "ESEWA", "amount": 2499, "currency": "NPR", "warning": "...optional, see below...",
     "esewa": { "formUrl": "...", "fields": { "amount": "2499.00", "...": "..." } } }
   // KHALTI
-  { "paymentId": "...", "orderId": "...", "gateway": "KHALTI", "amount": 2499, "currency": "NPR",
+  { "paymentId": "...", "orderId": "...", "gateway": "KHALTI", "amount": 2499, "currency": "NPR", "warning": "...optional...",
     "khalti": { "paymentUrl": "https://...khalti.../pay/..." } }
   ```
   For eSewa: build a real `<form>` from `esewa.fields` (as hidden inputs, key→value) and submit it to `esewa.formUrl` — don't `fetch()` it, eSewa expects a real browser form POST. For Khalti: just redirect the browser to `khalti.paymentUrl`. Possible errors: `404` (bad `planId`), `503` with a clear message if the selected gateway has no credentials configured on the server.
-- **New behavior, not a new endpoint**: after the gateway redirects back, our own server (`GET /payments/callback/{esewa,khalti}`) verifies the transaction server-side and then 302-redirects the browser again, this time to `PAYMENT_SUCCESS_REDIRECT_URL` or `PAYMENT_FAILURE_REDIRECT_URL` (both `?orderId=...`) — configured as frontend routes (defaults `/billing/success` / `/billing/failure`). The frontend never calls the callback URLs itself; it only needs pages at those two routes that read `orderId` from the query string and show an outcome (optionally polling `GET /subscription/me` to confirm the plan actually changed, since the redirect alone doesn't carry plan details).
-- **Renewal/upgrade math**: paying while the account's current plan still has time left extends from that `expiresAt`, not from today — e.g. paying for another month with 10 days still remaining on the current period results in `expiresAt` = old `expiresAt` + 1 month, not now + 1 month.
+- **New behavior, not a new endpoint**: after the gateway redirects back, our own server (`GET /payments/callback/{esewa,khalti}`) verifies the transaction server-side and then 302-redirects the browser again — **always to `FRONTEND_URL/billing/success?orderId=...` or `FRONTEND_URL/billing/failed?reason=<short code>`**, never JSON, and never anything sensitive in the redirect URL itself (`reason` is always a short code like `not_verified`, `still_pending`, `payment_failed`, `missing_order_id` — never an amount or gateway-supplied data). The frontend never calls the callback URLs itself; it only needs pages at those two routes. `/billing/success` should confirm the plan actually changed by calling `GET /subscription/me` (the redirect alone doesn't carry plan details); `/billing/failed` can show a generic retry prompt keyed off `reason` if useful, but doesn't need to handle every code specially.
+- **Plan changes — three different behaviors depending on what's being purchased relative to the account's current plan** (compared by `priceMonthly`, regardless of which `billingCycle` is actually being purchased):
+  - **Renewal** (same plan as current): extends from the current `expiresAt` if it's still in the future — paying early never shortens what's already paid for. No `warning` in the checkout response.
+  - **Upgrade** (pricier plan): takes effect **immediately** on successful payment — a brand-new period starts from the moment of payment, and *any remaining time on the old plan is lost, not carried over*. The checkout response's `warning` field says exactly this — **show it to the user before redirecting them to the gateway**, since it's irreversible once they pay.
+  - **Downgrade** (cheaper plan): **never applied immediately** — the account keeps its current plan and limits for the rest of the period it already paid for. The downgrade is recorded and takes effect automatically once that period ends. The checkout response's `warning` field says when that will be. There is currently no endpoint to see or cancel a pending downgrade — if that's needed, it'll be a separate, explicitly-approved addition.
+- **New endpoint**: `POST /subscription/payments/:id/check-status` (owner only, `404` if the payment isn't the caller's) — manually re-verifies a `PENDING`/`EXPIRED` payment of your own against the gateway. Useful if the user closed the tab/lost connectivity before the gateway's redirect ever reached `/payments/callback/...`. Response: `{ status: 'PENDING'|'COMPLETED'|'FAILED'|'REFUNDED'|'EXPIRED', success: boolean }`.
 - A completed payment also creates an in-app notification (existing `GET /notifications` / `GET /notifications/unread-count` endpoints from Phase 2 — no new notification endpoint).
 - **New admin endpoints** (not frontend-facing, BILLING or SUPER_ADMIN admin role only):
   - `GET /api/admin/v1/payments` — paginated, filters `status`, `gateway`, `accountId`, plus the shared `page`/`limit`/`search`/`from`/`to`. `search` matches `orderId`/`gatewayTxnId`.
   - `GET /api/admin/v1/payments/:id` — detail.
-  - `POST /api/admin/v1/payments/:id/mark-refunded` — body `{ reason: string }`. `400` if the payment isn't currently `COMPLETED`.
+  - `POST /api/admin/v1/payments/:id/mark-refunded` — body `{ reason: string, keepAccess?: boolean }`. `400` if the payment isn't currently `COMPLETED`. **By default this also ends the linked subscription's current period immediately** (the account falls back to Free right away) — pass `keepAccess: true` to refund the money record without touching the account's access. This endpoint only updates our own records; the actual money movement always happens manually in the gateway's merchant dashboard (see `docs/payments-manual-test.md`).
   - Every payment response (tenant or admin) **never includes the gateway's raw verification payload** — that's stored for audit only, never serialized back.
+- **Money handling**: every amount is NPR rupees in API responses (`amount: 2499`, not paisa) — the paisa/rupee distinction between Khalti and eSewa is purely an internal server-side detail (see `src/payments/money.ts`) and never reaches the frontend.
+- **Reliability notes, no contract impact**: a payment whose gateway lookup comes back "still pending" (as opposed to confirmed failed) is left alone rather than permanently marked failed, so a later `check-status` call or an automatic reconciliation job can still resolve it later — don't treat `/billing/failed` as necessarily final; the user can retry `check-status` later via support if needed. Two callbacks/reconciliations racing for the same payment can only ever extend the subscription once.
 
 ## Phase 3
 
