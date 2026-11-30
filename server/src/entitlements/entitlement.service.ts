@@ -135,6 +135,21 @@ export class EntitlementService {
     if (!expired) {
       return { planId: subscription.planId, expired: false, subscription };
     }
+
+    // A scheduled downgrade (Phase 4 payment fix #6) takes effect right
+    // here, the instant the paid-for period actually ends — the
+    // account chose this plan, so it's the real effective plan, not an
+    // expiry fallback (hence expired: false below). Computed live, same
+    // as the Free fallback below it — nothing writes pendingPlanId back
+    // into planId yet; a future Phase 7 job can do that for real.
+    if (subscription.pendingPlanId) {
+      return {
+        planId: subscription.pendingPlanId,
+        expired: false,
+        subscription,
+      };
+    }
+
     const freePlan = await this.plansService.findByType(PlanType.FREE);
     return { planId: freePlan.id, expired: true, subscription };
   }

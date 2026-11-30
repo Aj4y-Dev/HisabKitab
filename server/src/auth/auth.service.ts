@@ -244,6 +244,18 @@ export class AuthService {
     });
 
     if (existingUser) {
+      // Deliberately a distinct, informative code here (unlike login's
+      // generic "Invalid email or password" for a deleted account) —
+      // someone trying to register with this email needs to know to
+      // contact support rather than just retrying forever. The email
+      // only becomes registrable again once the account is hard-purged
+      // (see the Phase 7 purgeDeletedAccounts job).
+      if (existingUser.deletedAt) {
+        throw new ConflictException({
+          message: 'This email belongs to a deleted account. Contact support.',
+          code: 'ACCOUNT_DELETED_CONTACT_SUPPORT',
+        });
+      }
       if (existingUser.registrationStatus === RegistrationStatus.COMPLETED) {
         throw new ConflictException('Email already exists');
       }
@@ -266,7 +278,10 @@ export class AuthService {
       .orWhere('user.phone = :identifier', { identifier })
       .getOne();
 
-    if (!user) {
+    if (!user || user.deletedAt) {
+      // A soft-deleted account looks exactly like no account at all —
+      // same generic message, no hint that credentials would otherwise
+      // have been valid.
       await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Invalid email or password');
     }

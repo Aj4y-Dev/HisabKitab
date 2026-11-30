@@ -26,12 +26,16 @@ export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'account_id', type: 'uuid' })
-  accountId!: string;
+  // Nullable — see Subscription.accountId's comment; kept for
+  // accounting (orderId/gatewayTxnId/amount/currency/plan/dates) after
+  // the owning account is hard-purged, with the link anonymized via
+  // ON DELETE SET NULL rather than cascading the row away.
+  @Column({ name: 'account_id', type: 'uuid', nullable: true })
+  accountId!: string | null;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'account_id' })
-  account!: User;
+  account!: User | null;
 
   @Column({ name: 'subscription_id', type: 'uuid' })
   subscriptionId!: string;
@@ -68,7 +72,9 @@ export class Payment {
   @Column({ name: 'gateway_txn_id', type: 'varchar', nullable: true })
   gatewayTxnId!: string | null;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  // Always NPR rupees. Every comparison against a gateway's own amount
+  // happens in integer paisa, never here — see src/payments/money.ts.
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
   amount!: number;
 
   @Column({ type: 'varchar', default: 'NPR' })

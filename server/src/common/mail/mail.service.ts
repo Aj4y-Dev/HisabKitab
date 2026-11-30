@@ -16,7 +16,7 @@ export class MailService {
       },
     });
 
-    this.transporter.verify((err, success) => {
+    this.transporter.verify((err) => {
       if (err) {
         console.error('SMTP Connection Failed');
         console.error(err);
@@ -130,6 +130,40 @@ export class MailService {
       console.log(info.messageId);
     } catch (error) {
       console.error('Failed to send reset email');
+      console.error(error);
+    }
+  }
+
+  // Deliberately never includes WHY the account was deleted or any
+  // admin note — see AdminAccountsService.softDelete and the Phase 7
+  // purge job's own comment on this.
+  async sendAccountPurgeWarning(email: string, purgeDate: Date) {
+    try {
+      const formattedDate = purgeDate.toISOString().slice(0, 10);
+      const info = await this.transporter.sendMail({
+        from: process.env.MAIL_FROM,
+        to: email,
+        subject: 'Your HisabKitab account will be permanently deleted soon',
+        html: `
+        <h2>Account deletion reminder</h2>
+
+        <p>
+          Your HisabKitab account is scheduled to be permanently deleted on
+          <strong>${formattedDate}</strong>. This also removes any businesses
+          or families you own.
+        </p>
+
+        <p>
+          If this is unexpected, contact support before that date to restore
+          your account.
+        </p>
+      `,
+      });
+
+      console.log('Account purge warning email sent');
+      console.log(info.messageId);
+    } catch (error) {
+      console.error('Failed to send account purge warning email');
       console.error(error);
     }
   }

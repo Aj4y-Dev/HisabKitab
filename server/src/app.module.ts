@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -46,6 +47,11 @@ import { PlansModule } from './plans/plans.module';
 import { EntitlementsModule } from './entitlements/entitlements.module';
 import { PaymentsModule } from './payments/payments.module';
 import { AdminPaymentsModule } from './admin-payments/admin-payments.module';
+import { AdminDashboardModule } from './admin-dashboard/admin-dashboard.module';
+import { AdminSubscriptionsModule } from './admin-subscriptions/admin-subscriptions.module';
+import { AdminPlansModule } from './admin-plans/admin-plans.module';
+import { JobsModule } from './jobs/jobs.module';
+import { AdminSystemModule } from './admin-system/admin-system.module';
 
 @Module({
   imports: [
@@ -65,6 +71,12 @@ import { AdminPaymentsModule } from './admin-payments/admin-payments.module';
     // skipIf is evaluated per-request, so that suite can flip this env
     // var on/off around just its own assertions without affecting any
     // other suite in the same run.
+    // Registers @nestjs/schedule's cron driver globally — individual
+    // @Cron() handlers (see jobs/scheduler.service.ts) still each check
+    // jobsEnabled() before doing anything, which is what actually keeps
+    // jobs from firing under NODE_ENV=test; this just makes the
+    // decorator mechanism itself available.
+    ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({
       skipIf: () =>
         process.env.NODE_ENV === 'test' &&
@@ -144,6 +156,11 @@ import { AdminPaymentsModule } from './admin-payments/admin-payments.module';
     EntitlementsModule,
     PaymentsModule,
     AdminPaymentsModule,
+    AdminDashboardModule,
+    AdminSubscriptionsModule,
+    AdminPlansModule,
+    JobsModule,
+    AdminSystemModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

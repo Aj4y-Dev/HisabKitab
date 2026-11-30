@@ -86,6 +86,23 @@ export class User {
   @Column({ name: 'suspended_by', type: 'uuid', nullable: true })
   suspendedBy!: string | null;
 
+  // Phase 5: admin soft-delete/restore — distinct from suspension
+  // (which is a tenant-visible "contact support" lockout, see
+  // AdminAccountsService.suspendAccount). A soft-deleted account is
+  // locked out the same as a non-existent one (see
+  // AccountStatusService.assertActive) and hidden from the default
+  // admin accounts list, but every row is kept — restore clears this
+  // and nothing else needs reconstructing. No DB-level FK on
+  // deletedBy, same reasoning as suspendedBy.
+  @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt!: Date | null;
+
+  @Column({ name: 'deleted_reason', type: 'text', nullable: true })
+  deletedReason!: string | null;
+
+  @Column({ name: 'deleted_by', type: 'uuid', nullable: true })
+  deletedBy!: string | null;
+
   @ApiHideProperty()
   @Column({
     type: 'varchar',

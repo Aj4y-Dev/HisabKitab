@@ -38,9 +38,11 @@ export class SubscriptionEvent {
   subscription!: Subscription;
 
   // Denormalized for querying "every event for this account" without a
-  // join — same pattern as audit_logs.actorId.
-  @Column({ name: 'account_id', type: 'uuid' })
-  accountId!: string;
+  // join — same pattern as audit_logs.actorId. Nullable so Phase 7's
+  // purgeDeletedAccounts job can anonymize it (explicit UPDATE, no FK
+  // here to drive it automatically) while keeping the event history.
+  @Column({ name: 'account_id', type: 'uuid', nullable: true })
+  accountId!: string | null;
 
   @Column({ name: 'event_type', type: 'enum', enum: SubscriptionEventType })
   eventType!: SubscriptionEventType;

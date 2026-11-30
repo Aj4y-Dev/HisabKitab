@@ -55,6 +55,10 @@ import { TenantSecurityEventsService } from './tenant-security-events.service';
     // ~30s instead of waiting for the access token to naturally expire.
     { provide: APP_GUARD, useClass: AccountStatusGuard },
   ],
-  exports: [TypeOrmModule],
+  // AuthService exported so AdminAccountsService (Phase 5) can reuse
+  // forgetPassword/resendCode for the admin-triggered
+  // send-password-reset/resend-verification actions, rather than
+  // duplicating that logic.
+  exports: [TypeOrmModule, AuthService],
 })
 export class AuthModule {}

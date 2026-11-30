@@ -32,6 +32,8 @@ const PERMISSION_MATRIX: Record<AdminRoleName, [string, string][]> = {
     ['accounts', 'send_password_reset'],
     ['accounts', 'resend_verification'],
     ['accounts', 'impersonate'],
+    ['accounts', 'delete'],
+    ['accounts', 'restore'],
     ['workspaces', 'list'],
     ['workspaces', 'read'],
     ['tickets', 'list'],
