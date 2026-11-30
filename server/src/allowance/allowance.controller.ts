@@ -15,7 +15,11 @@ import { AllowanceService } from './allowance.service';
 import { CreateAllowanceDto } from './dto/create-allowance.dto';
 import { UpdateAllowanceDto } from './dto/update-allowance.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
+import { FeatureGuard } from 'src/entitlements/feature.guard';
+import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
+import { FeatureKey } from 'src/plans/enums';
 
+@RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Allowances')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
@@ -24,7 +28,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
   description: "Caller doesn't belong to this family",
 })
 @ApiResponse({ status: 404, description: 'Family or allowance not found' })
-@UseGuards(FamilyAccessGuard)
+@UseGuards(FamilyAccessGuard, FeatureGuard)
 @Controller('families/:familyId/allowances')
 export class AllowanceController {
   constructor(private readonly allowanceService: AllowanceService) {}

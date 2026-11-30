@@ -16,7 +16,11 @@ import { FamilyExpenseService } from './family-expense.service';
 import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
 import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
+import { FeatureGuard } from 'src/entitlements/feature.guard';
+import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
+import { FeatureKey } from 'src/plans/enums';
 
+@RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Family Expenses')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
@@ -25,7 +29,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
   description: "Caller doesn't belong to this family",
 })
 @ApiResponse({ status: 404, description: 'Family or expense not found' })
-@UseGuards(FamilyAccessGuard)
+@UseGuards(FamilyAccessGuard, FeatureGuard)
 @Controller('families/:familyId/expenses')
 export class FamilyExpenseController {
   constructor(private readonly familyExpenseService: FamilyExpenseService) {}
@@ -47,6 +51,7 @@ export class FamilyExpenseController {
     return this.familyExpenseService.findAllForFamily(familyId, from, to);
   }
 
+  @RequiresFeature(FeatureKey.REPORTS)
   @Get('summary')
   getCategorySummary(
     @Param('familyId') familyId: string,

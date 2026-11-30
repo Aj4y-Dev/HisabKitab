@@ -14,12 +14,16 @@ import { FamilyMembersService } from './family-members.service';
 import { CreateFamilyMemberDto } from './dto/create-family-member.dto';
 import { UpdateFamilyMemberDto } from './dto/update-family-member.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
+import { FeatureGuard } from 'src/entitlements/feature.guard';
+import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
+import { FeatureKey } from 'src/plans/enums';
 
 // Previously a flat /family-members/:id route with family_id taken from
 // the request body and no ownership check of any kind — any caller could
 // list, read, edit, or delete any family's members. Nested under
 // families/:familyId/members + FamilyAccessGuard like every other
 // family-scoped resource.
+@RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Family Members')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Missing or invalid access token' })
@@ -28,7 +32,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
   description: "Caller doesn't belong to this family",
 })
 @ApiResponse({ status: 404, description: 'Family or family member not found' })
-@UseGuards(FamilyAccessGuard)
+@UseGuards(FamilyAccessGuard, FeatureGuard)
 @Controller('families/:familyId/members')
 export class FamilyMembersController {
   constructor(private readonly familyMembersService: FamilyMembersService) {}

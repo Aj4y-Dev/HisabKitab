@@ -215,4 +215,71 @@ export class SubscriptionService {
 
     return saved;
   }
+
+  /**
+   * Called only from PaymentsService.handleCallback, inside the same
+   * transaction that marks the Payment row COMPLETED — never reachable
+   * from any client-facing endpoint. Renewal math: if the account's
+   * current expiresAt is still in the future, the new period starts
+   * from THAT date (extends it), not from now — paying early never
+   * shortens what was already paid for. Only once expiresAt has already
+   * passed does the new period start from now.
+   */
+  async activateFromPayment(
+    params: {
+      accountId: string;
+      planId: string;
+      billingCycle: BillingCycle;
+      paymentId: string;
+      orderId: string;
+    },
+    manager: EntityManager,
+  ): Promise<Subscription> {
+    const subscriptionRepo = manager.getRepository(Subscription);
+    const eventRepo = manager.getRepository(SubscriptionEvent);
+
+    const subscription = await subscriptionRepo.findOne({
+      where: { accountId: params.accountId },
+      order: { createdAt: 'DESC' },
+    });
+    if (!subscription) {
+      throw new NotFoundException(
+        'No subscription found for this account — cannot activate payment',
+      );
+    }
+
+    const previousPlanId = subscription.planId;
+    const now = new Date();
+    const base =
+      subscription.expiresAt.getTime() > now.getTime()
+        ? subscription.expiresAt
+        : now;
+
+    const newExpiresAt = new Date(base);
+    if (params.billingCycle === BillingCycle.YEARLY) {
+      newExpiresAt.setFullYear(newExpiresAt.getFullYear() + 1);
+    } else {
+      newExpiresAt.setMonth(newExpiresAt.getMonth() + 1);
+    }
+
+    subscription.planId = params.planId;
+    subscription.billingCycle = params.billingCycle;
+    subscription.status = SubscriptionStatus.ACTIVE;
+    subscription.expiresAt = newExpiresAt;
+
+    const saved = await subscriptionRepo.save(subscription);
+
+    await eventRepo.save(
+      eventRepo.create({
+        subscriptionId: saved.id,
+        accountId: params.accountId,
+        eventType: SubscriptionEventType.PLAN_CHANGED,
+        fromPlanId: previousPlanId,
+        toPlanId: params.planId,
+        metadata: { paymentId: params.paymentId, orderId: params.orderId },
+      }),
+    );
+
+    return saved;
+  }
 }

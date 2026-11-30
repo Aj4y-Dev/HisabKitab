@@ -16,7 +16,9 @@ import { ResourceType } from 'src/plans/enums';
  * product counts against the business owner's subscription, which is
  * the one that's actually paying), resolved by loading the Business row.
  * On a route with no :businessId (e.g. POST /businesses itself), the
- * caller IS the account being checked.
+ * caller IS the account being checked. businessId is also passed through
+ * to EntitlementService for the one resource (STAFF) that's limited
+ * per-business rather than account-total.
  */
 @Injectable()
 export class EntitlementGuard implements CanActivate {
@@ -62,7 +64,11 @@ export class EntitlementGuard implements CanActivate {
       return true;
     }
 
-    await this.entitlementService.assertWithinLimit(accountId, resource);
+    await this.entitlementService.assertWithinLimit(
+      accountId,
+      resource,
+      businessId,
+    );
     return true;
   }
 }

@@ -34,6 +34,7 @@ import { LoanModule } from './loan/loan.module';
 import { AuditLogModule } from './audit-logs/audit-logs.module';
 import jwtConfig from './config/jwt.config';
 import adminJwtConfig from './config/admin-jwt.config';
+import paymentGatewaysConfig from './config/payment-gateways.config';
 import { AdminRbacModule } from './admin-rbac/admin-rbac.module';
 import { AdminAuditModule } from './admin-audit/admin-audit.module';
 import { AdminAuthModule } from './admin-auth/admin-auth.module';
@@ -43,12 +44,14 @@ import { AdminWorkspacesModule } from './admin-workspaces/admin-workspaces.modul
 import { AdminAccountsModule } from './admin-accounts/admin-accounts.module';
 import { PlansModule } from './plans/plans.module';
 import { EntitlementsModule } from './entitlements/entitlements.module';
+import { PaymentsModule } from './payments/payments.module';
+import { AdminPaymentsModule } from './admin-payments/admin-payments.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [jwtConfig, adminJwtConfig],
+      load: [jwtConfig, adminJwtConfig, paymentGatewaysConfig],
     }),
     // Default rate limit for the whole API. Auth routes get a stricter,
     // separate limit via @Throttle(...) on AuthController (see there).
@@ -139,6 +142,8 @@ import { EntitlementsModule } from './entitlements/entitlements.module';
     AdminAccountsModule,
     PlansModule,
     EntitlementsModule,
+    PaymentsModule,
+    AdminPaymentsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
