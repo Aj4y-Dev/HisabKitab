@@ -4,7 +4,11 @@ import "@/styles/globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ToastProvider } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider, NO_FLASH_THEME_SCRIPT } from "@/components/theme-provider";
+import { QueryProvider } from "@/lib/query-provider";
 import AppearanceBootstrap from "@/features/settings/components/AppearanceBootstrap";
+import ScenarioToolbar from "@/mocks/scenario-toolbar";
+import MockGate from "@/mocks/mock-gate";
 
 export const metadata: Metadata = {
   title: "HisabKitab",
@@ -17,14 +21,27 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <body className={geist.className}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        {/* Applies the persisted/default theme class before first paint —
+            see ThemeProvider's own comment on why this can't just live
+            in a useEffect. */}
+        <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME_SCRIPT }} />
+      </head>
+      <body className={geist.className} suppressHydrationWarning>
         <AppearanceBootstrap />
-        <AuthProvider>
-          <TooltipProvider>
-            <ToastProvider>{children}</ToastProvider>
-          </TooltipProvider>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <QueryProvider>
+              <TooltipProvider>
+                <ToastProvider>
+                  <MockGate>{children}</MockGate>
+                  <ScenarioToolbar />
+                </ToastProvider>
+              </TooltipProvider>
+            </QueryProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
