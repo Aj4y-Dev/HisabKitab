@@ -16,6 +16,7 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const STORAGE_KEY = "hisabkitab-theme";
+const DEFAULT_THEME: Theme = "dark";
 
 function getSystemTheme(): ResolvedTheme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -23,9 +24,23 @@ function getSystemTheme(): ResolvedTheme {
     : "light";
 }
 
+/**
+ * Inline script injected into <head> (see app/layout.tsx) so the `dark`
+ * class lands on <html> before first paint — without this, the real
+ * theme is only known after this provider's effect runs post-hydration,
+ * which flashes the light palette for a frame on every dark-mode load.
+ * Kept in sync with DEFAULT_THEME/STORAGE_KEY above by hand (can't
+ * import a shared constant into a raw inline script string).
+ */
+export const NO_FLASH_THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${STORAGE_KEY}")||"${DEFAULT_THEME}";var r=t==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;if(r==="dark")document.documentElement.classList.add("dark");}catch(e){}})();`;
+
+const DEFAULT_RESOLVED_THEME: ResolvedTheme = "dark";
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("light");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
+  const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(
+    DEFAULT_RESOLVED_THEME,
+  );
   const [mounted, setMounted] = useState(false);
 
   function applyResolvedTheme(next: ResolvedTheme) {
@@ -35,9 +50,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
-    const initial = stored ?? "light";
+    const initial = stored ?? DEFAULT_THEME;
     // Reading localStorage must happen post-mount (SSR has no access to it),
     // and this gates the "mounted" flag below to avoid a theme-flash on hydration.
+    // The inline head script above already applied the right class
+    // pre-paint; this just syncs React state to match.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setThemeState(initial);
     applyResolvedTheme(initial === "system" ? getSystemTheme() : initial);

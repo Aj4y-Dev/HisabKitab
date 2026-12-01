@@ -10,7 +10,7 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 export default function LoginPage() {
-  const { setAccessToken } = useAuth();
+  const { setAccessToken, setUser } = useAuth();
 
   const [form, setForm] = useState({ identifier: "", password: "" });
   const [errors, setErrors] = useState<{
@@ -63,6 +63,7 @@ export default function LoginPage() {
 
       const data = await res.json(); // { accessToken, user } — refreshToken set as httpOnly cookie
       setAccessToken(data.accessToken);
+      setUser(data.user);
 
       window.location.href = "/dashboard";
     } catch (err) {

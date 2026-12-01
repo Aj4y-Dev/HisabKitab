@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated/vendored — never hand-edited, never linted.
+    "src/api/generated/**",
+    "public/mockServiceWorker.js",
   ]),
 ]);
 

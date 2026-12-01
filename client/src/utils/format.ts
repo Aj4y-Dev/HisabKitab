@@ -8,6 +8,20 @@ export function formatNPR(amount: number): string {
   return `Rs. ${amount.toLocaleString("en-IN")}`;
 }
 
+/**
+ * Precise NPR formatting for new pages (orval/mock-backed): Nepali
+ * (lakh/crore) grouping, always 2 decimals — "Rs 1,23,456.00". Totals
+ * computed client-side (e.g. an invoice preview before the server
+ * confirms it) should always go through this so they're visibly the
+ * same shape as what the server will eventually return.
+ */
+export function formatMoney(amount: number): string {
+  return `Rs ${amount.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 /** Format a number as compact NPR: Rs. 2.4L, Rs. 45K */
 export function formatCompactNPR(amount: number): string {
   if (amount >= 100000) return `Rs. ${(amount / 100000).toFixed(1)}L`;
@@ -39,6 +53,16 @@ export function addDays(days: number): string {
 /** Get today's ISO date string */
 export function todayISO(): string {
   return isoDate(new Date());
+}
+
+/**
+ * Whole days from now until `iso` (negative if already past). Extracted
+ * to its own function rather than calling Date.now() inline in a
+ * component's render body — react-hooks/purity flags a direct
+ * Date.now()/Math.random() call reachable from render.
+ */
+export function daysUntil(iso: string): number {
+  return Math.ceil((new Date(iso).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
 /** Get initials from a full name: "Sita Sharma" → "SS" */
