@@ -1,0 +1,49 @@
+import type { AxiosError } from "axios";
+import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
+
+/** The shape every backend error response takes (see scenario-responses.ts). */
+export interface BackendErrorBody {
+  statusCode: number;
+  message: string | string[];
+  errors?: Record<string, string>;
+  code?: string;
+}
+
+function getErrorBody(error: unknown): BackendErrorBody | undefined {
+  return (error as AxiosError<BackendErrorBody> | undefined)?.response?.data;
+}
+
+export function getErrorStatus(error: unknown): number | undefined {
+  return (error as AxiosError | undefined)?.response?.status;
+}
+
+export function getErrorCode(error: unknown): string | undefined {
+  return getErrorBody(error)?.code;
+}
+
+export function getErrorMessage(
+  error: unknown,
+  fallback = "Something went wrong. Please try again.",
+): string {
+  const body = getErrorBody(error);
+  if (!body?.message) return fallback;
+  return Array.isArray(body.message) ? (body.message[0] ?? fallback) : body.message;
+}
+
+/**
+ * Maps a 400 validation error's per-field messages onto a react-hook-form
+ * instance ("Backend-style 400 errors mapped to fields"). Returns true
+ * when field errors were found and applied, so the caller knows whether
+ * it still needs to show a top-level message itself.
+ */
+export function applyFieldErrors<T extends FieldValues>(
+  error: unknown,
+  setError: UseFormSetError<T>,
+): boolean {
+  const body = getErrorBody(error);
+  if (!body?.errors) return false;
+  for (const [field, message] of Object.entries(body.errors)) {
+    setError(field as Path<T>, { type: "server", message });
+  }
+  return true;
+}

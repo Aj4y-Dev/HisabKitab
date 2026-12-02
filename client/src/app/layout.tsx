@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider, NO_FLASH_THEME_SCRIPT } from "@/components/theme-provider";
 import { QueryProvider } from "@/lib/query-provider";
 import AppearanceBootstrap from "@/features/settings/components/AppearanceBootstrap";
-import ScenarioToolbar from "@/mocks/scenario-toolbar";
+import ScenarioToolbarGate from "@/mocks/scenario-toolbar-gate";
 import MockGate from "@/mocks/mock-gate";
 
 export const metadata: Metadata = {
@@ -36,7 +36,7 @@ export default function RootLayout({
               <TooltipProvider>
                 <ToastProvider>
                   <MockGate>{children}</MockGate>
-                  <ScenarioToolbar />
+                  <ScenarioToolbarGate />
                 </ToastProvider>
               </TooltipProvider>
             </QueryProvider>
