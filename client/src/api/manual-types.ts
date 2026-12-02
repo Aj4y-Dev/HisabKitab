@@ -45,3 +45,66 @@ export interface AuthSession {
 export interface ApiMessage {
   message: string;
 }
+
+/** POST /auth/register, POST /auth/resend-otp (server/docs/frontend-changes.md Phase 1). */
+export interface RegisterResponse {
+  message: string;
+  registrationToken: string;
+}
+
+/** POST /auth/verify-otp — fresh registrationToken + where to go next. */
+export interface VerifyOtpResponse {
+  message: string;
+  registrationToken: string;
+  nextStep: "choose-plan";
+}
+
+/**
+ * POST /auth/choose-plan. Despite the endpoint's name, the request body
+ * is `{ registrationToken, tenantType: "business" | "family" }` (see
+ * ChoosePlanDto) — this step picks which kind of workspace the account
+ * is for, not a pricing plan. Every account gets a 14-day Free trial
+ * automatically regardless (server/docs/backend-overview.md,
+ * "Entitlements & plans"); real plan/pricing selection happens later,
+ * separately, via the Pricing page + billing checkout.
+ */
+export interface ChoosePlanResponse {
+  message: string;
+  registrationToken: string;
+  nextStep: "set-password";
+}
+
+/**
+ * GET /plans (public) — client/docs/backend-gaps.md gap #1. Doesn't
+ * exist on the tenant API yet (plans are currently admin-managed only);
+ * mocked to this target shape so the Pricing page can be built now and
+ * swapped to a real orval hook with zero UI changes once it ships.
+ */
+export interface Plan {
+  id: string;
+  type: "free" | "basic" | "pro" | "enterprise";
+  name: string;
+  slug: string;
+  priceMonthly: number;
+  priceYearly: number;
+  entitlements: {
+    maxBusinesses: number;
+    maxStaffPerBusiness: number;
+    maxProductsPerBusiness: number;
+    maxInvoicesPerMonth: number;
+  };
+  features: string[];
+  isPopular?: boolean;
+}
+
+/** GET /permissions/catalog (backend-gaps.md gap #3). */
+export interface PermissionCatalog {
+  resources: {
+    key: string;
+    label: string;
+    actions: { key: string; label: string }[];
+  }[];
+}
+
+/** GET /me/permissions?businessId= (backend-gaps.md gap #3). */
+export type EffectivePermissions = Record<string, string[]>;

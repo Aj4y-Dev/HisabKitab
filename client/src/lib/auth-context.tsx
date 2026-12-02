@@ -7,7 +7,6 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { MOCK_ACCESS_TOKEN, MOCK_AUTH_USER } from "@/mocks/mock-session";
 
 /**
  * The backend's own /auth/login, /auth/register, etc. responses don't
@@ -48,23 +47,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (storedToken) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAccessTokenState(storedToken);
-    } else if (MOCKING_ENABLED) {
-      // This UI phase has no real backend — there's a fixed mock session
-      // (owner of biz-1 and fam-1, Pro plan, see src/mocks/mock-session.ts)
-      // so /dashboard is reachable without ever visiting /login.
-      setAccessTokenState(MOCK_ACCESS_TOKEN);
     }
-
     if (storedUser) {
       try {
         setUserState(JSON.parse(storedUser) as AuthUser);
       } catch {
         // Corrupt/stale value — ignore, stays logged out of profile display.
       }
-    } else if (MOCKING_ENABLED) {
-      setUserState(MOCK_AUTH_USER);
     }
     setHydrated(true);
+
+    if (!storedToken && MOCKING_ENABLED) {
+      // Dynamically imported, never statically — this is the only
+      // place in the app that references the mock session, and it must
+      // stay reachable only through a build-time-false branch so a real
+      // production build (NEXT_PUBLIC_API_MOCKING unset) excludes
+      // mock-session.ts from the bundle entirely. See next.config.ts
+      // for the build-time guard that backs this up.
+      import("@/mocks/mock-session").then(({ MOCK_ACCESS_TOKEN, MOCK_AUTH_USER }) => {
+        setAccessTokenState(MOCK_ACCESS_TOKEN);
+        if (!storedUser) setUserState(MOCK_AUTH_USER);
+      });
+    }
   }, []);
 
   function setAccessToken(token: string | null) {
