@@ -30,6 +30,11 @@ export function getErrorMessage(
   return Array.isArray(body.message) ? (body.message[0] ?? fallback) : body.message;
 }
 
+/** The per-field message map a 400/409 error body carries, if any. */
+export function getErrorFields(error: unknown): Record<string, string> | undefined {
+  return getErrorBody(error)?.errors;
+}
+
 /**
  * Maps a 400 validation error's per-field messages onto a react-hook-form
  * instance ("Backend-style 400 errors mapped to fields"). Returns true
@@ -40,9 +45,9 @@ export function applyFieldErrors<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
 ): boolean {
-  const body = getErrorBody(error);
-  if (!body?.errors) return false;
-  for (const [field, message] of Object.entries(body.errors)) {
+  const fields = getErrorFields(error);
+  if (!fields) return false;
+  for (const [field, message] of Object.entries(fields)) {
     setError(field as Path<T>, { type: "server", message });
   }
   return true;

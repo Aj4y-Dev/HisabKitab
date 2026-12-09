@@ -2,16 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { ArrowLeft, User, ArrowRight, Loader2, MailCheck } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
+import AuthCard from "@/components/auth/AuthCard";
 import FormField from "@/components/auth/FormField";
-import { apiFetch } from "@/lib/api";
+import { useAuthControllerForgetPassword } from "@/api/generated/auth/auth";
 
 export default function ForgotPasswordPage() {
+  const forgotPassword = useAuthControllerForgetPassword();
   const [identifier, setIdentifier] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
   function validate() {
@@ -35,58 +35,50 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     if (!validate()) return;
 
-    setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/forgot-password", {
-        method: "POST",
-        body: JSON.stringify({ identifier: identifier.trim() }),
+      await forgotPassword.mutateAsync({
+        data: { identifier: identifier.trim() },
       });
-
-      // Backend always returns 200 with a generic message, even if user
-      // doesn't exist — this is intentional to avoid account enumeration.
-      await res.json().catch(() => null);
-      setSent(true);
     } catch {
-      setError("Something went wrong. Try again.");
+      // Intentionally ignored: the backend always returns success here to
+      // avoid account enumeration, so a network/transport failure is the
+      // only way this can throw. Show the same success state either way.
     } finally {
-      setSubmitting(false);
+      setSent(true);
     }
   }
+
+  const submitting = forgotPassword.isPending;
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center px-6 py-12">
+      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <Link
           href="/login"
-          className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-steel-blue)]"
+          className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-muted-text transition-colors hover:text-steel-blue dark:text-dark-muted dark:hover:text-sky-accent"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
           Back to login
         </Link>
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-sm"
-        >
+        <AuthCard>
           {sent ? (
             <>
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-pale-blue-grey)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pale-blue-grey dark:bg-dark-surface-2">
                 <MailCheck
-                  className="h-6 w-6 text-[var(--color-steel-blue)]"
+                  className="h-6 w-6 text-steel-blue dark:text-sky-accent"
                   strokeWidth={2}
                 />
               </div>
 
-              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                 Check your inbox
               </h1>
-              <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+              <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                 If an account exists for{" "}
-                <span className="font-medium text-[var(--color-charcoal)]">
+                <span className="font-medium text-charcoal dark:text-dark-text">
                   {identifier}
                 </span>
                 , we&apos;ve sent a link to reset your password. It expires in
@@ -95,17 +87,17 @@ export default function ForgotPasswordPage() {
 
               <button
                 onClick={() => setSent(false)}
-                className="mt-8 flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] py-2.5 text-sm font-semibold text-[var(--color-charcoal)] transition-colors hover:bg-[var(--color-pale-blue-grey)]"
+                className="mt-8 flex w-full items-center justify-center gap-2 rounded-lg border border-border py-2.5 text-sm font-semibold text-charcoal transition-colors hover:bg-pale-blue-grey dark:border-dark-border dark:text-dark-text dark:hover:bg-dark-surface-2"
               >
                 Use a different email or phone
               </button>
             </>
           ) : (
             <>
-              <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+              <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                 Forgot your password?
               </h1>
-              <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+              <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                 Enter the email or phone linked to your account and we&apos;ll
                 send you a reset link.
               </p>
@@ -133,7 +125,7 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {submitting ? (
                     <Loader2
@@ -150,7 +142,7 @@ export default function ForgotPasswordPage() {
               </form>
             </>
           )}
-        </motion.div>
+        </AuthCard>
       </div>
     </div>
   );

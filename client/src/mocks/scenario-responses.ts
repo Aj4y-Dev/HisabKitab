@@ -55,6 +55,17 @@ export function accountSuspendedError() {
   );
 }
 
+export function accountDeletedError() {
+  return HttpResponse.json(
+    {
+      statusCode: 409,
+      message: "This account has been deleted. Contact support to restore it.",
+      code: "ACCOUNT_DELETED_CONTACT_SUPPORT",
+    },
+    { status: 409 },
+  );
+}
+
 export function workspaceSuspendedError() {
   return HttpResponse.json(
     {
@@ -66,8 +77,11 @@ export function workspaceSuspendedError() {
   );
 }
 
-export function conflictError(message: string) {
-  return HttpResponse.json({ statusCode: 409, message }, { status: 409 });
+export function conflictError(message: string, fields?: Record<string, string>) {
+  return HttpResponse.json(
+    { statusCode: 409, message, ...(fields ? { errors: fields } : {}) },
+    { status: 409 },
+  );
 }
 
 export function rateLimitedError() {

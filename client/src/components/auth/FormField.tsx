@@ -25,13 +25,13 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
       <div>
         <label
           htmlFor={id}
-          className="mb-1.5 block text-sm font-medium text-[var(--color-charcoal)]"
+          className="mb-1.5 block text-sm font-medium text-charcoal dark:text-dark-text"
         >
           {label}
         </label>
         <div className="relative">
           <Icon
-            className="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[var(--color-muted-text)]"
+            className="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-text dark:text-dark-muted"
             strokeWidth={2}
           />
           <input
@@ -40,10 +40,12 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
             type={inputType}
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-error` : undefined}
-            className={`[&::-ms-reveal]:hidden [&::-ms-clear]:hidden w-full rounded-lg border bg-[var(--color-white)] py-2.5 pl-10 ${
+            className={`[&::-ms-reveal]:hidden [&::-ms-clear]:hidden w-full rounded-lg border bg-white py-2.5 pl-10 dark:bg-dark-surface ${
               isPassword ? "pr-10" : "pr-3.5"
-            } text-sm text-[var(--color-charcoal)] outline-none transition-colors placeholder:text-[var(--color-muted-text)] focus:border-[var(--color-steel-blue)] focus:ring-2 focus:ring-[var(--color-sky-accent)]/25 ${
-              error ? "border-red-400" : "border-[var(--color-border)]"
+            } text-sm text-charcoal outline-none transition-colors placeholder:text-muted-text focus:border-steel-blue focus:ring-2 focus:ring-sky-accent/25 dark:text-dark-text dark:placeholder:text-dark-muted dark:focus:border-sky-accent dark:focus:ring-sky-accent/20 ${
+              error
+                ? "border-red-400 dark:border-red-400/70"
+                : "border-border dark:border-dark-border"
             }`}
             {...props}
           />
@@ -51,7 +53,7 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
             <button
               type="button"
               onClick={() => setVisible((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-charcoal)]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-muted-text transition-colors hover:text-charcoal dark:text-dark-muted dark:hover:text-dark-text"
               aria-label={visible ? "Hide password" : "Show password"}
             >
               {visible ? (
@@ -66,7 +68,7 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
           <p
             id={`${id}-error`}
             role="alert"
-            className="mt-1.5 text-xs font-medium text-red-500"
+            className="mt-1.5 text-xs font-medium text-red-500 dark:text-red-400"
           >
             {error}
           </p>

@@ -2,22 +2,26 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, User, Lock, ArrowRight, Loader2 } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
+import AuthCard from "@/components/auth/AuthCard";
 import FormField from "@/components/auth/FormField";
-import { apiFetch } from "@/lib/api";
+import { useAuthControllerLogin } from "@/api/generated/auth/auth";
+import { getErrorCode, getErrorMessage, getErrorStatus } from "@/api/errors";
 import { useAuth } from "@/lib/auth-context";
+import type { AuthSession } from "@/api/manual-types";
 
 export default function LoginPage() {
+  const router = useRouter();
   const { setAccessToken, setUser } = useAuth();
+  const login = useAuthControllerLogin();
 
   const [form, setForm] = useState({ identifier: "", password: "" });
   const [errors, setErrors] = useState<{
     identifier?: string;
     password?: string;
   }>({});
-  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   function handleChange(field: "identifier" | "password", value: string) {
@@ -46,43 +50,45 @@ export default function LoginPage() {
     setFormError(null);
     if (!validate()) return;
 
-    setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/login", {
-        method: "POST",
-        body: JSON.stringify(form),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(
-          data?.message ??
-            "Couldn't sign you in. Check your details and try again.",
-        );
-      }
-
-      const data = await res.json(); // { accessToken, user } — refreshToken set as httpOnly cookie
+      const data = (await login.mutateAsync({
+        data: form,
+      })) as unknown as AuthSession;
       setAccessToken(data.accessToken);
       setUser(data.user);
-
       window.location.href = "/dashboard";
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Something went wrong. Try again.",
-      );
-    } finally {
-      setSubmitting(false);
+      const status = getErrorStatus(err);
+      const code = getErrorCode(err);
+
+      if (status === 403 && code === "ACCOUNT_SUSPENDED") {
+        router.push("/account-suspended");
+        return;
+      }
+      if (status === 429) {
+        setFormError(
+          getErrorMessage(err, "Too many attempts. Please wait a moment and try again."),
+        );
+        return;
+      }
+      if (status === 401) {
+        setFormError(getErrorMessage(err, "Incorrect email/phone or password."));
+        return;
+      }
+      setFormError(getErrorMessage(err));
     }
   }
+
+  const submitting = login.isPending;
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center px-6 py-12">
+      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <Link
           href="/"
-          className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted-text)] transition-all hover:bg-[var(--color-pale-blue-grey)] hover:text-[var(--color-steel-blue)]"
+          className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-text transition-all hover:bg-pale-blue-grey hover:text-steel-blue dark:text-dark-muted dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent"
         >
           <ArrowLeft
             className="h-4 w-4 transition-transform group-hover:-translate-x-0.5"
@@ -91,16 +97,11 @@ export default function LoginPage() {
           Back
         </Link>
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-sm"
-        >
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+        <AuthCard>
+          <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Welcome back
           </h1>
-          <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+          <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
             Sign in to keep your khata up to date.
           </p>
 
@@ -132,14 +133,17 @@ export default function LoginPage() {
             <div className="flex items-center justify-end">
               <Link
                 href="/forgot-password"
-                className="text-sm font-medium text-[var(--color-steel-blue)] hover:text-[var(--color-sky-accent)]"
+                className="text-sm font-medium text-steel-blue hover:text-sky-accent dark:text-sky-accent dark:hover:text-sky-accent/80"
               >
                 Forgot password?
               </Link>
             </div>
 
             {formError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-400"
+              >
                 {formError}
               </div>
             )}
@@ -147,7 +151,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
             >
               {submitting ? (
                 <Loader2
@@ -163,16 +167,16 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-[var(--color-muted-text)]">
+          <p className="mt-8 text-center text-sm text-muted-text dark:text-dark-muted">
             Don&apos;t have an account?{" "}
             <Link
               href="/register"
-              className="font-semibold text-[var(--color-steel-blue)] hover:text-[var(--color-sky-accent)]"
+              className="font-semibold text-steel-blue hover:text-sky-accent dark:text-sky-accent dark:hover:text-sky-accent/80"
             >
               Create one
             </Link>
           </p>
-        </motion.div>
+        </AuthCard>
       </div>
     </div>
   );
