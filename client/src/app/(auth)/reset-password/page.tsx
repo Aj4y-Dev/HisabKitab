@@ -56,7 +56,13 @@ function ResetPasswordForm() {
     confirmPassword?: string;
   }>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [tokenInvalid, setTokenInvalid] = useState(false);
+  // "expired"/"invalid" are the same sentinel tokens the mock
+  // /auth/reset-password handler recognizes — recognizing them client-side
+  // too means both states are reachable straight from the URL, not only
+  // after a submit round-trip.
+  const [tokenInvalid, setTokenInvalid] = useState(
+    token === "expired" || token === "invalid",
+  );
   const [done, setDone] = useState(false);
 
   function handleChange(

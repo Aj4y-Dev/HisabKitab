@@ -1,8 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  Suspense,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import {
   User,
@@ -18,7 +25,7 @@ import {
 import BrandPanel from "@/components/auth/BrandPanel";
 import AuthCard from "@/components/auth/AuthCard";
 import FormField from "@/components/auth/FormField";
-import OtpInput from "@/components/auth/OtpInput";
+import OtpInput from "@/components/ui/otp-input";
 import PasswordStrengthMeter from "@/components/auth/PasswordStrengthMeter";
 import {
   useAuthControllerRegister,
@@ -34,6 +41,7 @@ import {
   getErrorStatus,
 } from "@/api/errors";
 import { useAuth } from "@/lib/auth-context";
+import { setPendingUpgrade } from "@/lib/pending-upgrade";
 import type {
   AuthSession,
   ChoosePlanResponse,
@@ -69,10 +77,19 @@ function formatTime(totalSeconds: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export default function RegisterPage() {
+function RegisterPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setAccessToken, setUser } = useAuth();
   const [step, setStep] = useState<Step>("register");
+
+  // A plan picked on the Pricing page while signed out (?plan=pro&cycle=yearly)
+  // — carried through every step here, then handed to localStorage only once
+  // the account actually exists, for the dashboard to offer finishing later.
+  const [pendingPlanSlug] = useState(() => searchParams.get("plan"));
+  const [pendingCycle] = useState<"monthly" | "yearly">(() =>
+    searchParams.get("cycle") === "yearly" ? "yearly" : "monthly",
+  );
 
   const registerMutation = useAuthControllerRegister();
   const verifyOtpMutation = useAuthControllerVerifyOtp();
@@ -297,6 +314,10 @@ export default function RegisterPage() {
       })) as unknown as AuthSession;
       setAccessToken(data.accessToken);
       setUser(data.user);
+
+      if (pendingPlanSlug) {
+        setPendingUpgrade({ planSlug: pendingPlanSlug, cycle: pendingCycle });
+      }
 
       setStep("success");
       setTimeout(() => {
@@ -752,5 +773,13 @@ export default function RegisterPage() {
         </AuthCard>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={null}>
+      <RegisterPageInner />
+    </Suspense>
   );
 }

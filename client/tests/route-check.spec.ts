@@ -61,21 +61,57 @@ const NOT_FOUND_ROUTES: RouteCase[] = [
 
 const ALL_ROUTES = [...BUSINESS_ROUTES, ...FAMILY_ROUTES, ...ACCOUNT_ROUTES];
 
+// Phase 2: auth, onboarding, pricing — all public except
+// /onboarding/create-workspace (behind AuthGuard, same auto-login-via-mock-
+// session as the dashboard routes above).
+const AUTH_ROUTES: RouteCase[] = [
+  { href: "/login", label: "Login" },
+  { href: "/register", label: "Register" },
+  { href: "/forgot-password", label: "Forgot password" },
+  { href: "/reset-password?token=abc123", label: "Reset password (valid token)" },
+  { href: "/reset-password?token=expired", label: "Reset password (expired token)" },
+  { href: "/reset-password?token=invalid", label: "Reset password (invalid token)" },
+  { href: "/reset-password", label: "Reset password (missing token)" },
+  { href: "/account-suspended", label: "Account suspended" },
+  { href: "/account-deleted", label: "Account deleted" },
+  { href: "/onboarding/create-workspace", label: "Onboarding" },
+  { href: "/pricing", label: "Pricing" },
+];
+
 const VIEWPORTS = [
   { name: "1280", width: 1280, height: 900 },
   { name: "375", width: 375, height: 812 },
 ];
 
 const SCREENSHOT_DIR = path.join(process.cwd(), "screenshots", "phase1");
+const PHASE2_SCREENSHOT_DIR = path.join(process.cwd(), "screenshots", "phase2");
 
 // A page's heading legitimately differs from its link label when the
-// link lands on a redirect (Settings -> its default sub-page).
+// link lands on a redirect (Settings -> its default sub-page), or when the
+// label needs to distinguish cases (same href shape, different query) that
+// the page itself doesn't title differently in the link text sense.
 const HEADING_OVERRIDES: Record<string, string> = {
   Settings: "Profile",
+  Login: "Welcome back",
+  Register: "Create your account",
+  "Forgot password": "Forgot your password?",
+  "Reset password (valid token)": "Set a new password",
+  "Reset password (expired token)": "Invalid or expired link",
+  "Reset password (invalid token)": "Invalid or expired link",
+  "Reset password (missing token)": "Invalid or expired link",
+  "Account suspended": "Your account is suspended",
+  "Account deleted": "This account was deleted",
+  Onboarding: "Let's set up your first workspace",
+  Pricing: "Pricing as clear as your khata",
 };
 
 function slugify(href: string): string {
-  return href.replace(/^\//, "").replace(/\//g, "_") || "root";
+  return (
+    href
+      .replace(/^\//, "")
+      .replace(/[/?&=]/g, "_")
+      .replace(/_+/g, "_") || "root"
+  );
 }
 
 function headingMatches(label: string, heading: string): boolean {
@@ -144,8 +180,10 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(() => {
   fs.rmSync(SCREENSHOT_DIR, { recursive: true, force: true });
+  fs.rmSync(PHASE2_SCREENSHOT_DIR, { recursive: true, force: true });
   for (const vp of VIEWPORTS) {
     fs.mkdirSync(path.join(SCREENSHOT_DIR, vp.name), { recursive: true });
+    fs.mkdirSync(path.join(PHASE2_SCREENSHOT_DIR, vp.name), { recursive: true });
   }
 });
 
@@ -228,6 +266,16 @@ for (const vp of VIEWPORTS) {
         await expect(page.getByRole("link", { name: "Back to dashboard" })).toBeVisible();
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
+          fullPage: true,
+        });
+      });
+    }
+
+    for (const route of AUTH_ROUTES) {
+      test(`${route.label} (${route.href}) loads cleanly`, async ({ page }) => {
+        await assertRouteLoads(page, route.href, route.label);
+        await page.screenshot({
+          path: path.join(PHASE2_SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
           fullPage: true,
         });
       });

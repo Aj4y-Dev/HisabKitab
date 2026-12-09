@@ -64,11 +64,16 @@
   --border: var(--color-border);
   --input: var(--color-border);
   --ring: var(--color-sky-accent);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Categorical chart palette (light) — validated with dataviz skill's
+     validate_palette.js: lightness band, chroma floor, CVD separation
+     (worst adjacent #1f9d7c<->#d6890f ~10 OKLab dE), normal-vision floor,
+     and contrast vs #fcfcfb surface all pass. Fixed hue order — never
+     reassign/cycle these per-series. */
+  --chart-1: #1f5fa8;
+  --chart-2: #d6890f;
+  --chart-3: #1f9d7c;
+  --chart-4: #7c5cbf;
+  --chart-5: #b5542a;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -123,14 +128,6 @@ body {
   background-color: var(--color-pale-blue-grey);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-}
-
-a {
-  color: var(--color-steel-blue);
-}
-
-a:hover {
-  color: var(--color-sky-accent);
 }
 
 .badge-due {
@@ -228,11 +225,15 @@ html.dark body {
   --border: var(--color-dark-border);
   --input: var(--color-dark-border);
   --ring: var(--color-sky-accent);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Categorical chart palette (dark) — its own validated steps against the
+     dark surface (#182534), not a flip of the light set (teal/purple/rust
+     carry over since they already passed; blue and marigold swap to
+     lighter variants that read against a dark surface). */
+  --chart-1: #5b8fc7;
+  --chart-2: #b5720c;
+  --chart-3: #1f9d7c;
+  --chart-4: #7c5cbf;
+  --chart-5: #b5542a;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -241,6 +242,65 @@ html.dark body {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * The public marketing site ((site) route group — hero/about/features/
+ * testimonials/faq/navbar/footer) was built light-only: none of it carries
+ * `dark:` variants. The theme toggle is still global (one `.dark` class on
+ * <html>, shared with the dashboard), so visiting "/" after switching to
+ * dark mode left token-based utilities there (border-border, bg-background,
+ * etc.) reading dark values, and any section with a semi-transparent
+ * background (e.g. about.tsx's bg-[#e8edf5]/40) composited against the now
+ * dark <body> instead of white, turning it into a muddy, broken color.
+ * `.site-light-scope` (wrapped around the (site) layout) resets every
+ * token `.dark` touches back to its light value and repaints an opaque
+ * white background, so the public site always renders light regardless of
+ * the dashboard's theme preference.
+ */
+.site-light-scope {
+  background-color: var(--color-white);
+  color: var(--color-charcoal);
+  color-scheme: light;
+}
+
+.dark .site-light-scope {
+  --background: var(--color-white);
+  --foreground: var(--color-charcoal);
+  --card: var(--color-white);
+  --card-foreground: var(--color-charcoal);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-charcoal);
+  --primary: var(--color-steel-blue);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-pale-blue-grey);
+  --secondary-foreground: var(--color-navy);
+  --muted: var(--color-pale-blue-grey);
+  --muted-foreground: var(--color-muted-text);
+  --accent: var(--color-marigold);
+  --accent-foreground: var(--color-charcoal);
+  --destructive: #dc2626;
+  --destructive-foreground: var(--color-white);
+  --success: #15803d;
+  --success-foreground: var(--color-white);
+  --warning: #92400e;
+  --warning-foreground: var(--color-white);
+  --border: var(--color-border);
+  --input: var(--color-border);
+  --ring: var(--color-sky-accent);
+  --chart-1: #1f5fa8;
+  --chart-2: #d6890f;
+  --chart-3: #1f9d7c;
+  --chart-4: #7c5cbf;
+  --chart-5: #b5542a;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 @layer base {
@@ -252,6 +312,16 @@ html.dark body {
   }
   html {
     @apply font-sans;
+  }
+  /* Base-layer default link color so any Tailwind color/text utility
+     (e.g. text-white on a Link styled as a solid button) can still win —
+     an unlayered `a { color }` rule would otherwise always beat utilities
+     regardless of specificity or source order. */
+  a {
+    color: var(--color-steel-blue);
+  }
+  a:hover {
+    color: var(--color-sky-accent);
   }
 }
 

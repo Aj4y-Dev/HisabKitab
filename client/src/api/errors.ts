@@ -7,9 +7,15 @@ export interface BackendErrorBody {
   message: string | string[];
   errors?: Record<string, string>;
   code?: string;
+  // Present alongside specific codes — PLAN_LIMIT_REACHED / FEATURE_NOT_IN_PLAN.
+  resource?: string;
+  limit?: number;
+  used?: number;
+  feature?: string;
+  planExpired?: boolean;
 }
 
-function getErrorBody(error: unknown): BackendErrorBody | undefined {
+export function getErrorBody(error: unknown): BackendErrorBody | undefined {
   return (error as AxiosError<BackendErrorBody> | undefined)?.response?.data;
 }
 
@@ -52,3 +58,11 @@ export function applyFieldErrors<T extends FieldValues>(
   }
   return true;
 }
+
+/**
+ * Form-kit's name for {@link applyFieldErrors} — same contract, bind it to
+ * a react-hook-form `setError` from `onError` to map a 400's per-field
+ * messages onto the form. Returns false when the caller still needs to
+ * show its own top-level message (no `errors` map on the response).
+ */
+export const mapServerErrors = applyFieldErrors;
