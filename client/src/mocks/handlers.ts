@@ -40,13 +40,17 @@ import {
 } from "./fixtures/nepali";
 import { getScenario } from "./scenario";
 import {
+  accountDeletedError,
   accountSuspendedError,
   applySlowScenario,
+  conflictError,
+  rateLimitedError,
   rotatingError,
   validationError,
   workspaceSuspendedError,
 } from "./scenario-responses";
 import { MOCK_AUTH_USER } from "./mock-session";
+import type { Plan } from "@/api/manual-types";
 
 let seq = 1;
 const nextId = (prefix: string) => `${prefix}-${seq++}`;
@@ -67,11 +71,37 @@ function authHandlers(): RequestHandler[] {
   const registrationToken = "mock-registration-token";
 
   return [
-    http.post("*/auth/register", async () => {
+    // Sentinel values for exercising register's 409 branches without the
+    // global scenario toggle, since they need to trigger on what the user
+    // actually typed: email/phone containing "taken@"/"9800000000" ->
+    // already-registered conflict; "deleted@" -> ACCOUNT_DELETED_CONTACT_SUPPORT.
+    http.post("*/auth/register", async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ email: "This email is already registered." });
       }
+
+      const body = (await request.json().catch(() => ({}))) as {
+        email?: string;
+        phone?: string;
+      };
+      const email = body.email?.toLowerCase() ?? "";
+      const phone = body.phone ?? "";
+
+      if (email.includes("deleted@")) return accountDeletedError();
+
+      const emailTaken = email.includes("taken@");
+      const phoneTaken = phone.includes("9800000000");
+      if (emailTaken || phoneTaken) {
+        return conflictError(
+          "An account with that email or phone number already exists.",
+          {
+            ...(emailTaken ? { email: "This email is already registered." } : {}),
+            ...(phoneTaken ? { phone: "This phone number is already registered." } : {}),
+          },
+        );
+      }
+
       return HttpResponse.json(
         { message: "Verification code sent.", registrationToken },
         { status: 201 },
@@ -130,6 +160,19 @@ function authHandlers(): RequestHandler[] {
       if (!body.identifier || !body.password) {
         return validationError({ password: "Password is required." });
       }
+
+      // Sentinel identifiers for exercising login's other error branches
+      // without the global scenario toggle.
+      const identifier = body.identifier.toLowerCase();
+      if (identifier.includes("ratelimited@")) return rateLimitedError();
+      if (identifier.includes("suspended@")) return accountSuspendedError();
+      if (body.password === "wrongpassword") {
+        return HttpResponse.json(
+          { statusCode: 401, message: "Invalid email or password" },
+          { status: 401 },
+        );
+      }
+
       return HttpResponse.json({
         accessToken: "mock-access-token",
         user: MOCK_USER,
@@ -146,10 +189,22 @@ function authHandlers(): RequestHandler[] {
           "If an account with that email or phone exists, a password reset link has been sent.",
       });
     }),
-    http.post("*/auth/reset-password", async () => {
+    // ?token=expired / ?token=invalid are sentinels for exercising the
+    // invalid/expired states directly from the URL, without the global
+    // scenario toggle.
+    http.post("*/auth/reset-password", async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ token: "This reset link has expired." });
+      }
+      const body = (await request.json().catch(() => ({}))) as {
+        token?: string;
+      };
+      if (body.token === "expired") {
+        return validationError({ token: "This reset link has expired." });
+      }
+      if (body.token === "invalid") {
+        return validationError({ token: "This reset link is invalid." });
       }
       return HttpResponse.json({ message: "Password reset successfully." });
     }),
@@ -160,6 +215,116 @@ function authHandlers(): RequestHandler[] {
     http.post("*/auth/logout", async () => {
       await applySlowScenario();
       return HttpResponse.json({ message: "Logged out successfully." });
+    }),
+  ];
+}
+
+/**
+ * GET /plans (public) — client/docs/backend-gaps.md gap #1, doesn't exist
+ * on the tenant API yet. Shared by the Pricing page and register's plan
+ * step. priceMonthly/priceYearly are -1 for Enterprise ("custom pricing"),
+ * matching entitlements' existing "-1 = unlimited" convention.
+ */
+const PLANS: Plan[] = [
+  {
+    id: "plan-free",
+    type: "free",
+    name: "Free",
+    slug: "free",
+    priceMonthly: 0,
+    priceYearly: 0,
+    entitlements: {
+      maxBusinesses: 1,
+      maxStaffPerBusiness: 1,
+      maxProductsPerBusiness: 30,
+      maxInvoicesPerMonth: 20,
+    },
+    features: [
+      "1 business, 1 user",
+      "Up to 30 products",
+      "20 invoices a month",
+      "Basic khata (credit ledger)",
+      "Basic inventory tracking",
+      "Basic sales reports",
+    ],
+  },
+  {
+    id: "plan-basic",
+    type: "basic",
+    name: "Basic",
+    slug: "basic",
+    priceMonthly: 999,
+    priceYearly: 799 * 12,
+    entitlements: {
+      maxBusinesses: 1,
+      maxStaffPerBusiness: 3,
+      maxProductsPerBusiness: 500,
+      maxInvoicesPerMonth: 300,
+    },
+    features: [
+      "Up to 500 products",
+      "300 invoices a month",
+      "Up to 3 staff users",
+      "Full POS & billing",
+      "Supplier management",
+      "Expense tracking",
+      "Standard reports",
+    ],
+  },
+  {
+    id: "plan-pro",
+    type: "pro",
+    name: "Pro",
+    slug: "pro",
+    priceMonthly: 2499,
+    priceYearly: 1999 * 12,
+    entitlements: {
+      maxBusinesses: 1,
+      maxStaffPerBusiness: 15,
+      maxProductsPerBusiness: -1,
+      maxInvoicesPerMonth: -1,
+    },
+    features: [
+      "Unlimited products",
+      "Unlimited invoices",
+      "Up to 15 staff users",
+      "Advanced inventory (stock alerts, batches)",
+      "Advanced analytics & reports",
+      "SMS & email reminders",
+      "Priority support",
+    ],
+    isPopular: true,
+  },
+  {
+    id: "plan-enterprise",
+    type: "enterprise",
+    name: "Enterprise",
+    slug: "enterprise",
+    priceMonthly: -1,
+    priceYearly: -1,
+    entitlements: {
+      maxBusinesses: -1,
+      maxStaffPerBusiness: -1,
+      maxProductsPerBusiness: -1,
+      maxInvoicesPerMonth: -1,
+    },
+    features: [
+      "Multiple branches",
+      "Custom user limits",
+      "Advanced role management",
+      "Custom integrations & API access",
+      "Dedicated account manager",
+      "SLA-backed support",
+    ],
+  },
+];
+
+function plansHandlers(): RequestHandler[] {
+  return [
+    http.get("*/plans", async () => {
+      await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("plans-list");
+      return HttpResponse.json(PLANS);
     }),
   ];
 }
@@ -484,6 +649,7 @@ export const handlers: RequestHandler[] = [
   ...workspaceSwitcherHandlers(),
   ...globalSuspensionGate(),
   ...authHandlers(),
+  ...plansHandlers(),
   ...getAuthMock(),
   ...getBusinessesMock(),
   ...getFamiliesMock(),

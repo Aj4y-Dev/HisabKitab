@@ -3,22 +3,52 @@
 import { useState, type FormEvent, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "motion/react";
 import {
   ArrowLeft,
   Lock,
   ArrowRight,
   Loader2,
   CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
+import AuthCard from "@/components/auth/AuthCard";
 import FormField from "@/components/auth/FormField";
-import { apiFetch } from "@/lib/api";
+import PasswordStrengthMeter from "@/components/auth/PasswordStrengthMeter";
+import { useAuthControllerResetPassword } from "@/api/generated/auth/auth";
+import { getErrorMessage } from "@/api/errors";
+
+function InvalidLinkState() {
+  return (
+    <>
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 dark:bg-red-400/10">
+        <AlertTriangle
+          className="h-6 w-6 text-red-500 dark:text-red-400"
+          strokeWidth={2}
+        />
+      </div>
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
+        Invalid or expired link
+      </h1>
+      <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
+        This password reset link is invalid or has expired. Request a new one
+        to continue.
+      </p>
+      <Link
+        href="/forgot-password"
+        className="mt-8 flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent"
+      >
+        Request a new link
+      </Link>
+    </>
+  );
+}
 
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
+  const resetPassword = useAuthControllerResetPassword();
 
   const [form, setForm] = useState({ newPassword: "", confirmPassword: "" });
   const [errors, setErrors] = useState<{
@@ -26,7 +56,7 @@ function ResetPasswordForm() {
     confirmPassword?: string;
   }>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [tokenInvalid, setTokenInvalid] = useState(false);
   const [done, setDone] = useState(false);
 
   function handleChange(
@@ -55,78 +85,67 @@ function ResetPasswordForm() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-
-    if (!token) {
-      setFormError("This reset link is invalid or missing a token.");
-      return;
-    }
     if (!validate()) return;
 
-    setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/reset-password", {
-        method: "POST",
-        body: JSON.stringify({ token, newPassword: form.newPassword }),
+      await resetPassword.mutateAsync({
+        data: { token, newPassword: form.newPassword },
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(
-          data?.message ?? "This reset link is invalid or has expired.",
-        );
-      }
-
       setDone(true);
       setTimeout(() => router.push("/login"), 2500);
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Something went wrong. Try again.",
+      const message = getErrorMessage(
+        err,
+        "This reset link is invalid or has expired.",
       );
-    } finally {
-      setSubmitting(false);
+      if (message.toLowerCase().includes("expired") || message.toLowerCase().includes("invalid")) {
+        setTokenInvalid(true);
+        return;
+      }
+      setFormError(message);
     }
   }
+
+  const submitting = resetPassword.isPending;
+  const showInvalidLink = !token || tokenInvalid;
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center px-6 py-12">
+      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <Link
           href="/login"
-          className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted-text)] transition-colors hover:text-[var(--color-steel-blue)]"
+          className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-muted-text transition-colors hover:text-steel-blue dark:text-dark-muted dark:hover:text-sky-accent"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
           Back to login
         </Link>
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-sm"
-        >
-          {done ? (
+        <AuthCard>
+          {showInvalidLink ? (
+            <InvalidLinkState />
+          ) : done ? (
             <>
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-pale-blue-grey)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pale-blue-grey dark:bg-dark-surface-2">
                 <CheckCircle2
-                  className="h-6 w-6 text-[var(--color-steel-blue)]"
+                  className="h-6 w-6 text-steel-blue dark:text-sky-accent"
                   strokeWidth={2}
                 />
               </div>
-              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                 Password updated
               </h1>
-              <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+              <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                 Redirecting you to login...
               </p>
             </>
           ) : (
             <>
-              <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+              <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                 Set a new password
               </h1>
-              <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+              <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                 Choose a strong password you haven&apos;t used before.
               </p>
 
@@ -135,17 +154,20 @@ function ResetPasswordForm() {
                 noValidate
                 className="mt-8 space-y-5"
               >
-                <FormField
-                  id="newPassword"
-                  label="New password"
-                  icon={Lock}
-                  isPassword
-                  autoComplete="new-password"
-                  placeholder="••••••••"
-                  value={form.newPassword}
-                  onChange={(e) => handleChange("newPassword", e.target.value)}
-                  error={errors.newPassword}
-                />
+                <div>
+                  <FormField
+                    id="newPassword"
+                    label="New password"
+                    icon={Lock}
+                    isPassword
+                    autoComplete="new-password"
+                    placeholder="••••••••"
+                    value={form.newPassword}
+                    onChange={(e) => handleChange("newPassword", e.target.value)}
+                    error={errors.newPassword}
+                  />
+                  <PasswordStrengthMeter password={form.newPassword} />
+                </div>
 
                 <FormField
                   id="confirmPassword"
@@ -162,7 +184,10 @@ function ResetPasswordForm() {
                 />
 
                 {formError && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-400"
+                  >
                     {formError}
                   </div>
                 )}
@@ -170,7 +195,7 @@ function ResetPasswordForm() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {submitting ? (
                     <Loader2
@@ -187,7 +212,7 @@ function ResetPasswordForm() {
               </form>
             </>
           )}
-        </motion.div>
+        </AuthCard>
       </div>
     </div>
   );

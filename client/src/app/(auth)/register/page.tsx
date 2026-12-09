@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  type FormEvent,
-} from "react";
+import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
@@ -19,13 +13,33 @@ import {
   ArrowRight,
   Loader2,
   Check,
-  ShieldCheck,
   CircleDollarSign,
 } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
+import AuthCard from "@/components/auth/AuthCard";
 import FormField from "@/components/auth/FormField";
-import { apiFetch } from "@/lib/api";
+import OtpInput from "@/components/auth/OtpInput";
+import PasswordStrengthMeter from "@/components/auth/PasswordStrengthMeter";
+import {
+  useAuthControllerRegister,
+  useAuthControllerVerifyOtp,
+  useAuthControllerResendCode,
+  useAuthControllerChoosePlan,
+  useAuthControllerSetPassword,
+} from "@/api/generated/auth/auth";
+import {
+  getErrorCode,
+  getErrorFields,
+  getErrorMessage,
+  getErrorStatus,
+} from "@/api/errors";
 import { useAuth } from "@/lib/auth-context";
+import type {
+  AuthSession,
+  ChoosePlanResponse,
+  RegisterResponse,
+  VerifyOtpResponse,
+} from "@/api/manual-types";
 
 type Step = "register" | "otp" | "plan" | "password" | "success";
 
@@ -57,8 +71,14 @@ function formatTime(totalSeconds: number) {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { setAccessToken } = useAuth();
+  const { setAccessToken, setUser } = useAuth();
   const [step, setStep] = useState<Step>("register");
+
+  const registerMutation = useAuthControllerRegister();
+  const verifyOtpMutation = useAuthControllerVerifyOtp();
+  const resendOtpMutation = useAuthControllerResendCode();
+  const choosePlanMutation = useAuthControllerChoosePlan();
+  const setPasswordMutation = useAuthControllerSetPassword();
 
   const [registerForm, setRegisterForm] = useState<RegisterForm>({
     fullName: "",
@@ -68,6 +88,7 @@ export default function RegisterPage() {
   const [registerErrors, setRegisterErrors] = useState<Partial<RegisterForm>>(
     {},
   );
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -91,7 +112,6 @@ export default function RegisterPage() {
     {},
   );
 
-  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // ---- OTP countdown ----
@@ -149,36 +169,34 @@ export default function RegisterPage() {
     return Object.keys(next).length === 0;
   }
 
-  async function submitRegister() {
-    const res = await apiFetch("/auth/register", {
-      method: "POST",
-      body: JSON.stringify(registerForm),
-    });
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(data?.message ?? "Couldn't send OTP. Try again.");
-    }
-
-    const data = await res.json();
-    setRegistrationToken(data.registrationToken);
-  }
-
   async function handleRegisterSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    setAccountDeleted(false);
     if (!validateRegister()) return;
 
-    setSubmitting(true);
     try {
-      await submitRegister();
+      const data = (await registerMutation.mutateAsync({
+        data: registerForm,
+      })) as unknown as RegisterResponse;
+      setRegistrationToken(data.registrationToken);
       setStep("otp");
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Something went wrong. Try again.",
-      );
-    } finally {
-      setSubmitting(false);
+      const status = getErrorStatus(err);
+      const code = getErrorCode(err);
+
+      if (status === 409 && code === "ACCOUNT_DELETED_CONTACT_SUPPORT") {
+        setAccountDeleted(true);
+        return;
+      }
+      if (status === 409) {
+        const fields = getErrorFields(err);
+        if (fields) {
+          setRegisterErrors((e) => ({ ...e, ...fields }));
+          return;
+        }
+      }
+      setFormError(getErrorMessage(err, "Couldn't send OTP. Try again."));
     }
   }
 
@@ -195,27 +213,14 @@ export default function RegisterPage() {
       return;
     }
 
-    setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/verify-otp", {
-        method: "POST",
-        body: JSON.stringify({ registrationToken, otp }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message ?? "Invalid or expired code.");
-      }
-
-      const data = await res.json(); // { message, registrationToken, nextStep }
+      const data = (await verifyOtpMutation.mutateAsync({
+        data: { registrationToken, otp },
+      })) as unknown as VerifyOtpResponse;
       setRegistrationToken(data.registrationToken);
       setStep("plan");
     } catch (err) {
-      setOtpError(
-        err instanceof Error ? err.message : "Something went wrong. Try again.",
-      );
-    } finally {
-      setSubmitting(false);
+      setOtpError(getErrorMessage(err, "Invalid or expired code."));
     }
   }
 
@@ -226,32 +231,18 @@ export default function RegisterPage() {
     setOtpError(null);
     setResending(true);
     try {
-      const res = await apiFetch("/auth/resend-otp", {
-        method: "POST",
-        body: JSON.stringify({ identifier: registerForm.email }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        // Surfaces backend messages as-is, e.g. "Current OTP is still
-        // valid. Please wait before requesting another." or
-        // "Account is already verified."
-        throw new Error(
-          data?.message ?? "Couldn't resend the code. Try again.",
-        );
-      }
-
-      const data = await res.json(); // { message, registrationToken, nextStep }
+      const data = (await resendOtpMutation.mutateAsync({
+        data: { identifier: registerForm.email },
+      })) as unknown as VerifyOtpResponse;
       if (data.registrationToken) setRegistrationToken(data.registrationToken);
 
       setOtp("");
       startCountdown();
     } catch (err) {
-      setOtpError(
-        err instanceof Error
-          ? err.message
-          : "Couldn't resend the code. Try again.",
-      );
+      // Surfaces backend messages as-is, e.g. "Current OTP is still
+      // valid. Please wait before requesting another." or
+      // "Account is already verified."
+      setOtpError(getErrorMessage(err, "Couldn't resend the code. Try again."));
     } finally {
       setResending(false);
     }
@@ -268,30 +259,14 @@ export default function RegisterPage() {
       return;
     }
     setPlanError(null);
-    setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/choose-plan", {
-        method: "POST",
-        body: JSON.stringify({
-          registrationToken,
-          tenantType: selectedTenantType,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message ?? "Couldn't save your plan. Try again.");
-      }
-
-      const data = await res.json(); // { message, registrationToken, nextStep }
+      const data = (await choosePlanMutation.mutateAsync({
+        data: { registrationToken, tenantType: selectedTenantType },
+      })) as unknown as ChoosePlanResponse;
       setRegistrationToken(data.registrationToken);
       setStep("password");
     } catch (err) {
-      setPlanError(
-        err instanceof Error ? err.message : "Something went wrong. Try again.",
-      );
-    } finally {
-      setSubmitting(false);
+      setPlanError(getErrorMessage(err, "Couldn't save your plan. Try again."));
     }
   }
 
@@ -316,38 +291,29 @@ export default function RegisterPage() {
       return;
     }
 
-    setSubmitting(true);
     try {
-      const res = await apiFetch("/auth/set-password", {
-        method: "POST",
-        body: JSON.stringify({
-          registrationToken,
-          password: passwordForm.password,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(
-          data?.message ?? "Couldn't create your account. Try again.",
-        );
-      }
-
-      const data = await res.json(); // { accessToken, user } — refreshToken set as httpOnly cookie
+      const data = (await setPasswordMutation.mutateAsync({
+        data: { registrationToken, password: passwordForm.password },
+      })) as unknown as AuthSession;
       setAccessToken(data.accessToken);
+      setUser(data.user);
 
       setStep("success");
       setTimeout(() => {
-        window.location.href = "/dashboard";
+        window.location.href = "/onboarding/create-workspace";
       }, 1200);
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Something went wrong. Try again.",
+        getErrorMessage(err, "Couldn't create your account. Try again."),
       );
-    } finally {
-      setSubmitting(false);
     }
   }
+
+  const submitting =
+    registerMutation.isPending ||
+    verifyOtpMutation.isPending ||
+    choosePlanMutation.isPending ||
+    setPasswordMutation.isPending;
 
   const stepIndex = STEP_ORDER.indexOf(step);
   const otpExpired = secondsLeft === 0;
@@ -356,12 +322,12 @@ export default function RegisterPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center px-6 py-12">
+      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         {step !== "success" && (
           <button
             type="button"
             onClick={goBack}
-            className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted-text)] transition-all hover:bg-[var(--color-pale-blue-grey)] hover:text-[var(--color-steel-blue)] cursor-pointer"
+            className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-text transition-all hover:bg-pale-blue-grey hover:text-steel-blue dark:text-dark-muted dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
           >
             <ArrowLeft
               className="h-4 w-4 transition-transform group-hover:-translate-x-0.5"
@@ -371,12 +337,7 @@ export default function RegisterPage() {
           </button>
         )}
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-sm"
-        >
+        <AuthCard>
           {step !== "success" && (
             <div className="mb-8 flex items-center gap-1.5">
               {STEP_ORDER.map((s, i) => (
@@ -384,8 +345,8 @@ export default function RegisterPage() {
                   key={s}
                   className={`h-1 flex-1 rounded-full transition-colors ${
                     i <= stepIndex
-                      ? "bg-[var(--color-steel-blue)]"
-                      : "bg-[var(--color-border)]"
+                      ? "bg-steel-blue dark:bg-sky-accent"
+                      : "bg-border dark:bg-dark-border"
                   }`}
                 />
               ))}
@@ -401,10 +362,10 @@ export default function RegisterPage() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.3 }}
               >
-                <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+                <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                   Create your account
                 </h1>
-                <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+                <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                   Start keeping a digital khata in minutes.
                 </p>
 
@@ -457,8 +418,27 @@ export default function RegisterPage() {
                     error={registerErrors.phone}
                   />
 
+                  {accountDeleted && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-400"
+                    >
+                      This account was deleted.{" "}
+                      <Link
+                        href="/account-deleted"
+                        className="font-semibold underline underline-offset-2"
+                      >
+                        Contact support
+                      </Link>{" "}
+                      to restore it.
+                    </div>
+                  )}
+
                   {formError && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-400"
+                    >
                       {formError}
                     </div>
                   )}
@@ -466,7 +446,7 @@ export default function RegisterPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {submitting ? (
                       <Loader2
@@ -482,11 +462,11 @@ export default function RegisterPage() {
                   </button>
                 </form>
 
-                <p className="mt-8 text-center text-sm text-[var(--color-muted-text)]">
+                <p className="mt-8 text-center text-sm text-muted-text dark:text-dark-muted">
                   Already have an account?{" "}
                   <Link
                     href="/login"
-                    className="font-semibold text-[var(--color-steel-blue)] hover:text-[var(--color-sky-accent)]"
+                    className="font-semibold text-steel-blue hover:text-sky-accent dark:text-sky-accent dark:hover:text-sky-accent/80"
                   >
                     Sign in
                   </Link>
@@ -502,10 +482,10 @@ export default function RegisterPage() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.3 }}
               >
-                <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+                <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                   Verify your details
                 </h1>
-                <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+                <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                   We sent a 6-digit code to {registerForm.email}.
                 </p>
 
@@ -514,27 +494,36 @@ export default function RegisterPage() {
                   noValidate
                   className="mt-8 space-y-5"
                 >
-                  <FormField
-                    id="otp"
-                    label="Verification code"
-                    icon={ShieldCheck}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    placeholder="123456"
-                    value={otp}
-                    onChange={(e) =>
-                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    error={otpError ?? undefined}
-                  />
+                  <div>
+                    <label
+                      htmlFor="otp"
+                      className="mb-2 block text-sm font-medium text-charcoal dark:text-dark-text"
+                    >
+                      Verification code
+                    </label>
+                    <OtpInput
+                      id="otp"
+                      value={otp}
+                      onChange={setOtp}
+                      error={!!otpError}
+                      disabled={submitting}
+                    />
+                    {otpError && (
+                      <p
+                        role="alert"
+                        className="mt-1.5 text-xs font-medium text-red-500 dark:text-red-400"
+                      >
+                        {otpError}
+                      </p>
+                    )}
+                  </div>
 
                   <div className="flex items-center justify-between text-sm">
                     <span
                       className={
                         otpExpired
-                          ? "font-medium text-red-600"
-                          : "text-[var(--color-muted-text)]"
+                          ? "font-medium text-red-600 dark:text-red-400"
+                          : "text-muted-text dark:text-dark-muted"
                       }
                     >
                       {otpExpired
@@ -547,7 +536,7 @@ export default function RegisterPage() {
                         type="button"
                         onClick={handleResendOtp}
                         disabled={resending}
-                        className="font-semibold text-[var(--color-steel-blue)] hover:text-[var(--color-sky-accent)] disabled:opacity-60"
+                        className="font-semibold text-steel-blue hover:text-sky-accent disabled:opacity-60 dark:text-sky-accent dark:hover:text-sky-accent/80"
                       >
                         {resending ? "Resending…" : "Resend code"}
                       </button>
@@ -557,7 +546,7 @@ export default function RegisterPage() {
                   <button
                     type="submit"
                     disabled={submitting || otpExpired}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {submitting ? (
                       <Loader2
@@ -583,11 +572,12 @@ export default function RegisterPage() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.3 }}
               >
-                <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+                <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                   What&apos;s this khata for?
                 </h1>
-                <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
-                  Free for your first month, either way.
+                <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
+                  Free for your first 14 days, either way — pick a plan
+                  anytime from the Pricing page afterwards.
                 </p>
 
                 <div className="mt-8 space-y-3">
@@ -601,20 +591,20 @@ export default function RegisterPage() {
                       }}
                       className={`flex w-full items-center justify-between rounded-lg border px-4 py-3.5 text-left transition-colors ${
                         selectedTenantType === type.id
-                          ? "border-[var(--color-steel-blue)] bg-[var(--color-pale-blue-grey)]"
-                          : "border-[var(--color-border)] hover:border-[var(--color-steel-blue)]"
+                          ? "border-steel-blue bg-pale-blue-grey dark:border-sky-accent dark:bg-dark-surface-2"
+                          : "border-border hover:border-steel-blue dark:border-dark-border dark:hover:border-sky-accent"
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <CircleDollarSign
-                          className="h-5 w-5 text-[var(--color-steel-blue)]"
+                          className="h-5 w-5 text-steel-blue dark:text-sky-accent"
                           strokeWidth={2}
                         />
                         <div>
-                          <p className="text-sm font-semibold text-[var(--color-charcoal)]">
+                          <p className="text-sm font-semibold text-charcoal dark:text-dark-text">
                             {type.name}
                           </p>
-                          <p className="text-xs text-[var(--color-muted-text)]">
+                          <p className="text-xs text-muted-text dark:text-dark-muted">
                             {type.tagline}
                           </p>
                         </div>
@@ -624,7 +614,10 @@ export default function RegisterPage() {
                 </div>
 
                 {planError && (
-                  <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-400"
+                  >
                     {planError}
                   </div>
                 )}
@@ -633,7 +626,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={handlePlanContinue}
                   disabled={submitting}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {submitting ? (
                     <Loader2
@@ -658,10 +651,10 @@ export default function RegisterPage() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.3 }}
               >
-                <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-charcoal)]">
+                <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
                   Set a password
                 </h1>
-                <p className="mt-1.5 text-sm text-[var(--color-muted-text)]">
+                <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
                   Last step — secure your account.
                 </p>
 
@@ -670,22 +663,25 @@ export default function RegisterPage() {
                   noValidate
                   className="mt-8 space-y-5"
                 >
-                  <FormField
-                    id="password"
-                    label="Password"
-                    icon={Lock}
-                    isPassword
-                    autoComplete="new-password"
-                    placeholder="At least 8 characters"
-                    value={passwordForm.password}
-                    onChange={(e) =>
-                      setPasswordForm((f) => ({
-                        ...f,
-                        password: e.target.value,
-                      }))
-                    }
-                    error={passwordErrors.password}
-                  />
+                  <div>
+                    <FormField
+                      id="password"
+                      label="Password"
+                      icon={Lock}
+                      isPassword
+                      autoComplete="new-password"
+                      placeholder="At least 8 characters"
+                      value={passwordForm.password}
+                      onChange={(e) =>
+                        setPasswordForm((f) => ({
+                          ...f,
+                          password: e.target.value,
+                        }))
+                      }
+                      error={passwordErrors.password}
+                    />
+                    <PasswordStrengthMeter password={passwordForm.password} />
+                  </div>
 
                   <FormField
                     id="confirmPassword"
@@ -705,7 +701,10 @@ export default function RegisterPage() {
                   />
 
                   {formError && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-400"
+                    >
                       {formError}
                     </div>
                   )}
@@ -713,7 +712,7 @@ export default function RegisterPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-steel-blue)] py-2.5 text-sm font-semibold text-[var(--color-white)] transition-colors hover:bg-[var(--color-sky-accent)] disabled:cursor-not-allowed disabled:opacity-70"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-steel-blue py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-accent disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {submitting ? (
                       <Loader2
@@ -736,24 +735,21 @@ export default function RegisterPage() {
                 key="success"
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="flex flex-col items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-pale-blue-grey)] px-6 py-10 text-center"
+                className="flex flex-col items-center rounded-xl border border-border bg-pale-blue-grey px-6 py-10 text-center dark:border-dark-border dark:bg-dark-surface-2"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-marigold)]">
-                  <Check
-                    className="h-6 w-6 text-[var(--color-charcoal)]"
-                    strokeWidth={2.5}
-                  />
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-marigold">
+                  <Check className="h-6 w-6 text-charcoal" strokeWidth={2.5} />
                 </div>
-                <h2 className="mt-4 text-lg font-semibold text-[var(--color-charcoal)]">
+                <h2 className="mt-4 text-lg font-semibold text-charcoal dark:text-dark-text">
                   Account created
                 </h2>
-                <p className="mt-1 text-sm text-[var(--color-muted-text)]">
-                  Taking you to your dashboard…
+                <p className="mt-1 text-sm text-muted-text dark:text-dark-muted">
+                  Taking you to set up your workspace…
                 </p>
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.div>
+        </AuthCard>
       </div>
     </div>
   );
