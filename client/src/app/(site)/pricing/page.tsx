@@ -192,7 +192,7 @@ function PlanCTA({
 
   const href = isLoggedIn
     ? "/dashboard/settings/billing"
-    : `/register?plan=${plan.slug}&billing=${cycle}`;
+    : `/register?plan=${plan.slug}&cycle=${cycle}`;
   const label = isLoggedIn
     ? "Switch plan"
     : plan.type === "free"
