@@ -14,30 +14,51 @@ import {
 import { CalendarIcon } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import Calendar, { type DateRange } from "@/components/ui/calendar";
-import { fiscalYearRange } from "@/utils/format";
+import { nepaliFiscalYearRange } from "@/utils/nepali-date";
 import { cn } from "cn";
 
-const PRESETS: { label: string; getRange: () => DateRange }[] = [
-  {
+export interface DateRangePreset {
+  label: string;
+  getRange: () => DateRange;
+}
+
+/** Individual preset builders, reusable by callers assembling their own list (e.g. the dashboard header's Today/Yesterday/This week/This month/This fiscal year). */
+export const DATE_RANGE_PRESET_BUILDERS = {
+  today: (): DateRangePreset => ({
     label: "Today",
     getRange: () => ({ from: startOfDay(new Date()), to: endOfDay(new Date()) }),
-  },
-  {
+  }),
+  yesterday: (): DateRangePreset => ({
+    label: "Yesterday",
+    getRange: () => ({
+      from: startOfDay(subDays(new Date(), 1)),
+      to: endOfDay(subDays(new Date(), 1)),
+    }),
+  }),
+  thisWeek: (): DateRangePreset => ({
     label: "This week",
     getRange: () => ({ from: startOfWeek(new Date()), to: endOfWeek(new Date()) }),
-  },
-  {
+  }),
+  thisMonth: (): DateRangePreset => ({
     label: "This month",
     getRange: () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) }),
-  },
-  {
+  }),
+  last30Days: (): DateRangePreset => ({
     label: "Last 30 days",
     getRange: () => ({ from: subDays(new Date(), 29), to: new Date() }),
-  },
-  {
+  }),
+  thisFiscalYear: (): DateRangePreset => ({
     label: "This fiscal year",
-    getRange: () => fiscalYearRange(new Date()),
-  },
+    getRange: () => nepaliFiscalYearRange(new Date()),
+  }),
+};
+
+const DEFAULT_PRESETS: DateRangePreset[] = [
+  DATE_RANGE_PRESET_BUILDERS.today(),
+  DATE_RANGE_PRESET_BUILDERS.thisWeek(),
+  DATE_RANGE_PRESET_BUILDERS.thisMonth(),
+  DATE_RANGE_PRESET_BUILDERS.last30Days(),
+  DATE_RANGE_PRESET_BUILDERS.thisFiscalYear(),
 ];
 
 export interface DateRangePickerProps {
@@ -45,6 +66,8 @@ export interface DateRangePickerProps {
   onChange: (range: DateRange) => void;
   disabled?: boolean;
   className?: string;
+  /** Override the default preset list (Today/This week/This month/Last 30 days/This fiscal year). */
+  presets?: DateRangePreset[];
 }
 
 export default function DateRangePicker({
@@ -52,6 +75,7 @@ export default function DateRangePicker({
   onChange,
   disabled,
   className,
+  presets = DEFAULT_PRESETS,
 }: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(value.from ?? new Date());
@@ -101,7 +125,7 @@ export default function DateRangePicker({
       <PopoverContent className="w-auto p-0">
         <div className="flex">
           <div className="flex flex-col gap-0.5 border-r border-border p-2">
-            {PRESETS.map((preset) => (
+            {presets.map((preset) => (
               <button
                 key={preset.label}
                 type="button"

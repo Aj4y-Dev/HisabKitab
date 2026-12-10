@@ -296,7 +296,7 @@ export default function SalesPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Sales
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Every sale, cash or khata, in one place.
           </p>
         </div>
@@ -339,7 +339,7 @@ export default function SalesPage() {
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
           <input
@@ -365,7 +365,7 @@ export default function SalesPage() {
             <option value="digital">Digital</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -384,7 +384,7 @@ export default function SalesPage() {
             <option value="month">Last 30 days</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -395,25 +395,25 @@ export default function SalesPage() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/50 dark:bg-dark-surface-2/50">
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Invoice
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Customer
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Items
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Amount
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Payment
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Status
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Date
               </th>
               <th className="px-4 py-3" />
@@ -439,7 +439,7 @@ export default function SalesPage() {
                     <td className="px-4 py-3 text-charcoal dark:text-dark-text">
                       {sale.customer}
                     </td>
-                    <td className="px-4 py-3 text-muted dark:text-dark-muted">
+                    <td className="px-4 py-3 text-muted-foreground dark:text-dark-muted">
                       {sale.description}
                     </td>
                     <td className="px-4 py-3 font-medium text-charcoal dark:text-dark-text">
@@ -467,7 +467,7 @@ export default function SalesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted dark:text-dark-muted">
+                    <td className="px-4 py-3 text-muted-foreground dark:text-dark-muted">
                       {formatDate(sale.date)}
                     </td>
                     <td className="px-4 py-3">
@@ -475,7 +475,7 @@ export default function SalesPage() {
                         <button
                           type="button"
                           onClick={() => handleDelete(sale.id)}
-                          className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-red-50 dark:hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                          className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-red-50 dark:hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={2} />
                         </button>
@@ -491,13 +491,13 @@ export default function SalesPage() {
         {filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2 py-14 text-center">
             <ShoppingBag
-              className="h-8 w-8 text-muted dark:text-dark-muted"
+              className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
               strokeWidth={1.5}
             />
             <p className="text-sm font-medium text-charcoal dark:text-dark-text">
               No sales found
             </p>
-            <p className="text-xs text-muted dark:text-dark-muted">
+            <p className="text-xs text-muted-foreground dark:text-dark-muted">
               Try a different search or filter.
             </p>
           </div>
@@ -529,7 +529,7 @@ export default function SalesPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="rounded-md p-1 text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
+                  className="rounded-md p-1 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
                 >
                   <X className="h-4.5 w-4.5" strokeWidth={2.25} />
                 </button>
@@ -537,7 +537,7 @@ export default function SalesPage() {
 
               <form onSubmit={handleAddSale} className="mt-5 space-y-4">
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Customer
                   </label>
                   <input
@@ -552,7 +552,7 @@ export default function SalesPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Items sold
                   </label>
                   <input
@@ -569,7 +569,7 @@ export default function SalesPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Amount (Rs.)
                     </label>
                     <input
@@ -585,7 +585,7 @@ export default function SalesPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Payment method
                     </label>
                     <select
@@ -677,7 +677,7 @@ function StatCard({
             strokeWidth={2}
           />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>

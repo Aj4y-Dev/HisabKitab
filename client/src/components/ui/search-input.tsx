@@ -27,7 +27,7 @@ export default function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="bg-transparent w-full text-sm text-charcoal dark:text-dark-text placeholder:text-muted dark:placeholder:text-dark-muted outline-none"
+        className="bg-transparent w-full text-sm text-charcoal dark:text-dark-text placeholder:text-muted-foreground dark:placeholder:text-dark-muted outline-none"
       />
     </div>
   );

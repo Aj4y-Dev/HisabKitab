@@ -53,7 +53,7 @@ export default function UserMenu() {
               {displayName}
             </p>
           </div>
-          <ChevronDown size={16} className="text-muted dark:text-dark-muted" />
+          <ChevronDown size={16} className="text-muted-foreground dark:text-dark-muted" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

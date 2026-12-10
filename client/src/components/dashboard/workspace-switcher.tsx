@@ -36,7 +36,7 @@ export default function WorkspaceSwitcher() {
           <span className="truncate">
             {activeWorkspace?.name ?? "Select workspace"}
           </span>
-          <ChevronsUpDown size={14} className="shrink-0 text-muted dark:text-dark-muted" />
+          <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground dark:text-dark-muted" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">

@@ -75,21 +75,6 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
-/**
- * Nepali government fiscal year containing `date`, approximated in
- * Gregorian terms as Shrawan 1 -> next Ashadh end (16 Jul -> 15 Jul).
- */
-export function fiscalYearRange(date: Date): { from: Date; to: Date } {
-  const fyStartYear =
-    date.getMonth() > 6 || (date.getMonth() === 6 && date.getDate() >= 16)
-      ? date.getFullYear()
-      : date.getFullYear() - 1;
-  return {
-    from: new Date(fyStartYear, 6, 16),
-    to: new Date(fyStartYear + 1, 6, 15),
-  };
-}
-
 /** Format seconds as "m:ss" for countdown timers */
 export function formatTime(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);

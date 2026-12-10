@@ -247,7 +247,7 @@ export default function ActivityLogContent() {
                   {flaggedEvents.length === 1 ? "entry needs" : "entries need"}{" "}
                   your attention
                 </p>
-                <p className="mt-0.5 text-xs text-muted dark:text-dark-muted">
+                <p className="mt-0.5 text-xs text-muted-foreground dark:text-dark-muted">
                   We noticed sign-in activity from a device or location we
                   don&apos;t recognize. If this wasn&apos;t you, change your
                   password immediately.
@@ -296,7 +296,7 @@ export default function ActivityLogContent() {
       {/* Filters */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <ListFilter
-          className="h-4 w-4 text-muted dark:text-dark-muted"
+          className="h-4 w-4 text-muted-foreground dark:text-dark-muted"
           strokeWidth={2.25}
         />
         {FILTERS.map((f) => (
@@ -306,7 +306,7 @@ export default function ActivityLogContent() {
             className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
               filter === f.value
                 ? "border-steel-blue bg-steel-blue text-white dark:border-sky-accent dark:bg-sky-accent"
-                : "border-border bg-white text-muted hover:border-steel-blue/40 hover:text-charcoal dark:border-dark-border dark:bg-dark-surface dark:text-dark-muted dark:hover:border-sky-accent/40 dark:hover:text-dark-text"
+                : "border-border bg-white text-muted-foreground hover:border-steel-blue/40 hover:text-charcoal dark:border-dark-border dark:bg-dark-surface dark:text-dark-muted dark:hover:border-sky-accent/40 dark:hover:text-dark-text"
             }`}
           >
             {f.label}
@@ -319,10 +319,10 @@ export default function ActivityLogContent() {
         {grouped.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
             <ShieldCheck
-              className="h-8 w-8 text-muted dark:text-dark-muted"
+              className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
               strokeWidth={1.75}
             />
-            <p className="text-sm text-muted dark:text-dark-muted">
+            <p className="text-sm text-muted-foreground dark:text-dark-muted">
               No activity matches this filter.
             </p>
           </div>
@@ -330,7 +330,7 @@ export default function ActivityLogContent() {
           <div className="space-y-8">
             {grouped.map(([date, events]) => (
               <div key={date}>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted dark:text-dark-muted">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground dark:text-dark-muted">
                   {formatDateHeading(date)}
                 </p>
                 <div className="mt-3 divide-y divide-border dark:divide-dark-border">
@@ -371,7 +371,7 @@ function StatCard({
         >
           <Icon className="h-4.5 w-4.5" strokeWidth={2} />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>
@@ -415,7 +415,7 @@ function EventRow({ event, index }: { event: SecurityEvent; index: number }) {
               {status.label}
             </span>
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted dark:text-dark-muted">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground dark:text-dark-muted">
             <span className="flex items-center gap-1">
               <DeviceIcon className="h-3.5 w-3.5" strokeWidth={2} />
               {event.device}

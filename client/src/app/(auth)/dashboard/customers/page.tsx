@@ -489,7 +489,7 @@ export default function CustomersPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Customers
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Manage relationships, track khata, and see every customer at a
             glance.
           </p>
@@ -575,7 +575,7 @@ export default function CustomersPage() {
           </div>
           <div className="mt-5">
             {topByOutstanding.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted dark:text-dark-muted">
+              <p className="py-6 text-center text-sm text-muted-foreground dark:text-dark-muted">
                 No outstanding khata right now.
               </p>
             ) : (
@@ -633,7 +633,7 @@ export default function CustomersPage() {
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
           <input
@@ -644,7 +644,7 @@ export default function CustomersPage() {
               resetPage();
             }}
             placeholder="Search by name, phone, or email..."
-            className="w-full rounded-lg border border-border dark:border-dark-border bg-white dark:bg-dark-surface py-2.5 pl-9 pr-3 text-sm text-charcoal dark:text-dark-text outline-none transition-colors placeholder:text-muted dark:placeholder:text-dark-muted focus:border-steel-blue dark:focus:border-sky-accent"
+            className="w-full rounded-lg border border-border dark:border-dark-border bg-white dark:bg-dark-surface py-2.5 pl-9 pr-3 text-sm text-charcoal dark:text-dark-text outline-none transition-colors placeholder:text-muted-foreground dark:placeholder:text-dark-muted focus:border-steel-blue dark:focus:border-sky-accent"
           />
         </div>
 
@@ -684,7 +684,7 @@ export default function CustomersPage() {
           }}
           className="rounded-lg border border-border dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2.5 text-sm text-charcoal dark:text-dark-text outline-none transition-colors focus:border-steel-blue dark:focus:border-sky-accent"
         />
-        <span className="text-xs text-muted dark:text-dark-muted">to</span>
+        <span className="text-xs text-muted-foreground dark:text-dark-muted">to</span>
         <input
           type="date"
           value={regTo}
@@ -722,7 +722,7 @@ export default function CustomersPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/40 dark:bg-dark-surface-2/40 text-left text-muted dark:text-dark-muted">
+              <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/40 dark:bg-dark-surface-2/40 text-left text-muted-foreground dark:text-dark-muted">
                 <th className="px-5 py-3 font-medium">Customer</th>
                 <th className="px-5 py-3 font-medium">Contact</th>
                 <th className="px-5 py-3 font-medium">Purchases</th>
@@ -738,7 +738,7 @@ export default function CustomersPage() {
                 <tr>
                   <td
                     colSpan={8}
-                    className="px-5 py-12 text-center text-sm text-muted dark:text-dark-muted"
+                    className="px-5 py-12 text-center text-sm text-muted-foreground dark:text-dark-muted"
                   >
                     No customers match your filters.
                   </td>
@@ -760,13 +760,13 @@ export default function CustomersPage() {
                           {typeMeta.label}
                         </Badge>
                       </td>
-                      <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
+                      <td className="px-5 py-3.5 text-muted-foreground dark:text-dark-muted">
                         <p>{customer.phone}</p>
                         {customer.email && (
                           <p className="text-xs">{customer.email}</p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
+                      <td className="px-5 py-3.5 text-muted-foreground dark:text-dark-muted">
                         {customer.totalPurchases}
                       </td>
                       <td className="px-5 py-3.5">
@@ -779,12 +779,12 @@ export default function CustomersPage() {
                             {formatNPR(customer.outstandingKhata)}
                           </span>
                         ) : (
-                          <span className="text-muted dark:text-dark-muted">
+                          <span className="text-muted-foreground dark:text-dark-muted">
                             Rs. 0
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
+                      <td className="px-5 py-3.5 text-muted-foreground dark:text-dark-muted">
                         {formatDateLabel(customer.lastPurchaseDate)}
                       </td>
                       <td className="px-5 py-3.5 font-medium text-charcoal dark:text-dark-text">
@@ -795,7 +795,7 @@ export default function CustomersPage() {
                           className={
                             customer.status === "active"
                               ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                              : "bg-pale-blue-grey dark:bg-dark-surface-2 text-muted dark:text-dark-muted"
+                              : "bg-pale-blue-grey dark:bg-dark-surface-2 text-muted-foreground dark:text-dark-muted"
                           }
                         >
                           {customer.status === "active" ? "Active" : "Inactive"}
@@ -830,7 +830,7 @@ export default function CustomersPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border dark:border-dark-border px-5 py-3.5">
-          <p className="text-xs text-muted dark:text-dark-muted">
+          <p className="text-xs text-muted-foreground dark:text-dark-muted">
             Showing{" "}
             {paginated.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}
             {"–"}
@@ -846,7 +846,7 @@ export default function CustomersPage() {
               <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.25} />
               Prev
             </button>
-            <span className="px-2 text-xs font-medium text-muted dark:text-dark-muted">
+            <span className="px-2 text-xs font-medium text-muted-foreground dark:text-dark-muted">
               Page {currentPage} of {totalPages}
             </span>
             <button
@@ -908,7 +908,7 @@ function StatCard({
         >
           <Icon className="h-4.5 w-4.5" strokeWidth={2} />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>
@@ -951,7 +951,7 @@ function IconButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`rounded-lg p-1.5 text-muted transition-colors dark:text-dark-muted ${
+      className={`rounded-lg p-1.5 text-muted-foreground transition-colors dark:text-dark-muted ${
         danger
           ? "hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400"
           : "hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2"
@@ -965,7 +965,7 @@ function IconButton({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <label className="text-xs font-medium text-muted dark:text-dark-muted">
+      <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
         {label}
       </label>
       <div className="mt-1">{children}</div>
@@ -1011,7 +1011,7 @@ function HorizontalBarList({
             <span className="font-medium text-charcoal dark:text-dark-text">
               {d.label}
             </span>
-            <span className="text-muted dark:text-dark-muted">
+            <span className="text-muted-foreground dark:text-dark-muted">
               {formatValue(d.value)}
             </span>
           </div>
@@ -1076,7 +1076,7 @@ function SimpleLineChart({
           />
         ))}
       </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-muted dark:text-dark-muted">
+      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground dark:text-dark-muted">
         {data.map((d) => (
           <span key={d.label}>
             {formatValue
@@ -1137,7 +1137,7 @@ function AddCustomerModal({
           </h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
           >
             <X className="h-4 w-4" strokeWidth={2.25} />
           </button>
@@ -1312,7 +1312,7 @@ function CustomerDrawer({
                 </h2>
                 <Badge className={typeMeta.tone}>{typeMeta.label}</Badge>
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted dark:text-dark-muted">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground dark:text-dark-muted">
                 <span className="flex items-center gap-1">
                   <Phone className="h-3.5 w-3.5" strokeWidth={2} />
                   {customer.phone}
@@ -1331,7 +1331,7 @@ function CustomerDrawer({
             </div>
             <button
               onClick={onClose}
-              className="rounded-lg p-1.5 text-muted transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
+              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
             >
               <X className="h-4 w-4" strokeWidth={2.25} />
             </button>
@@ -1461,7 +1461,7 @@ function CustomerDrawer({
           {tab === "notes" && (
             <div className="space-y-4">
               <div className="rounded-lg border border-border dark:border-dark-border p-3.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-muted dark:text-dark-muted">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground dark:text-dark-muted">
                   <StickyNote className="h-3.5 w-3.5" strokeWidth={2.25} />
                   Business notes
                 </div>
@@ -1470,7 +1470,7 @@ function CustomerDrawer({
                 </p>
               </div>
               <div className="rounded-lg border border-border dark:border-dark-border p-3.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-muted dark:text-dark-muted">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground dark:text-dark-muted">
                   <Clock className="h-3.5 w-3.5" strokeWidth={2.25} />
                   Recent activity
                 </div>
@@ -1478,7 +1478,7 @@ function CustomerDrawer({
                   {ledger.slice(0, 4).map((e) => (
                     <p
                       key={e.id}
-                      className="text-xs text-muted dark:text-dark-muted"
+                      className="text-xs text-muted-foreground dark:text-dark-muted"
                     >
                       {formatDateLabel(e.date)} · {e.note}
                     </p>
@@ -1528,7 +1528,7 @@ function DrawerTabButton({
       className={`shrink-0 border-b-2 px-3 pb-2.5 text-sm font-medium transition-colors ${
         active
           ? "border-steel-blue text-steel-blue dark:border-sky-accent dark:text-sky-accent"
-          : "border-transparent text-muted hover:text-charcoal dark:text-dark-muted dark:hover:text-dark-text"
+          : "border-transparent text-muted-foreground hover:text-charcoal dark:text-dark-muted dark:hover:text-dark-text"
       }`}
     >
       {children}
@@ -1552,7 +1552,7 @@ function DetailCard({
   };
   return (
     <div className="rounded-lg border border-border dark:border-dark-border p-3">
-      <p className="text-xs text-muted dark:text-dark-muted">{label}</p>
+      <p className="text-xs text-muted-foreground dark:text-dark-muted">{label}</p>
       <p className={`mt-0.5 text-sm font-semibold ${toneClasses[tone]}`}>
         {value}
       </p>
@@ -1579,7 +1579,7 @@ function LedgerRow({ entry }: { entry: LedgerEntry }) {
           <p className="text-sm font-medium text-charcoal dark:text-dark-text">
             {entry.note}
           </p>
-          <p className="text-xs text-muted dark:text-dark-muted">
+          <p className="text-xs text-muted-foreground dark:text-dark-muted">
             {formatDateLabel(entry.date)}
           </p>
         </div>
@@ -1608,10 +1608,10 @@ function EmptyTabState({
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
       <Icon
-        className="h-8 w-8 text-muted dark:text-dark-muted"
+        className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
         strokeWidth={1.75}
       />
-      <p className="text-sm text-muted dark:text-dark-muted">{text}</p>
+      <p className="text-sm text-muted-foreground dark:text-dark-muted">{text}</p>
     </div>
   );
 }

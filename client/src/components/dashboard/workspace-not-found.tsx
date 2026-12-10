@@ -21,7 +21,7 @@ export default function WorkspaceNotFound({
       <h1 className="text-lg font-semibold text-charcoal dark:text-dark-text">
         Workspace not found
       </h1>
-      <p className="max-w-sm text-sm text-muted dark:text-dark-muted">
+      <p className="max-w-sm text-sm text-muted-foreground dark:text-dark-muted">
         {`This ${type} doesn't exist, or you don't have access to it. It may have been removed, or the link may be incorrect.`}
       </p>
       <Link

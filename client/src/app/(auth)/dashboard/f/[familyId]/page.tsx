@@ -65,7 +65,7 @@ export default function FamilyOverviewPage() {
                     <p className="text-sm font-medium text-charcoal dark:text-dark-text">
                       {bill.name}
                     </p>
-                    <p className="text-xs text-muted dark:text-dark-muted">
+                    <p className="text-xs text-muted-foreground dark:text-dark-muted">
                       Due {bill.dueDate}
                     </p>
                   </div>
@@ -102,7 +102,7 @@ export default function FamilyOverviewPage() {
                       <span className="font-medium text-charcoal dark:text-dark-text">
                         {goal.name}
                       </span>
-                      <span className="text-muted dark:text-dark-muted">{pct}%</span>
+                      <span className="text-muted-foreground dark:text-dark-muted">{pct}%</span>
                     </div>
                     <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-pale-blue-grey dark:bg-dark-surface-2">
                       <div

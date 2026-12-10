@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical, RotateCcw } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -9,6 +9,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   SCENARIOS,
   SCENARIO_LABELS,
@@ -16,6 +22,7 @@ import {
   setScenario,
   type Scenario,
 } from "./scenario";
+import { resetMockData } from "./mock-db";
 
 const MOCKING_ENABLED = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
 
@@ -63,6 +70,23 @@ export default function ScenarioToolbar() {
           ))}
         </SelectContent>
       </Select>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Reset mock data"
+            onClick={() => {
+              if (window.confirm("Reset all mock data (products, customers, invoices, etc.) back to the seed? This can't be undone.")) {
+                resetMockData();
+              }
+            }}
+          >
+            <RotateCcw size={14} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Reset mock data to seed</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

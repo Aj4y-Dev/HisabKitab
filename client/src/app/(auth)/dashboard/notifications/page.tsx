@@ -42,7 +42,7 @@ export default function NotificationsPage() {
           <h1 className="text-2xl font-semibold text-charcoal dark:text-dark-text">
             Notifications
           </h1>
-          <p className="text-sm text-muted dark:text-dark-muted">
+          <p className="text-sm text-muted-foreground dark:text-dark-muted">
             Alerts across every business and family workspace you belong to.
           </p>
         </div>
@@ -82,9 +82,9 @@ export default function NotificationsPage() {
                 <p className="text-sm font-medium text-charcoal dark:text-dark-text">
                   {n.title}
                 </p>
-                <p className="text-sm text-muted dark:text-dark-muted">{n.body}</p>
+                <p className="text-sm text-muted-foreground dark:text-dark-muted">{n.body}</p>
               </div>
-              <span className="shrink-0 text-xs text-muted dark:text-dark-muted">
+              <span className="shrink-0 text-xs text-muted-foreground dark:text-dark-muted">
                 {timeAgo(n.createdAt)}
               </span>
             </li>

@@ -1,202 +1,115 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import {
-  TrendingUp,
-  Wallet,
-  AlertTriangle,
-  ReceiptText,
-  ArrowRight,
-} from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { PlusCircle } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
-import StatCard from "@/components/ui/stat-card";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import DateRangePicker, { DATE_RANGE_PRESET_BUILDERS } from "@/components/ui/date-range-picker";
+import type { DateRange } from "@/components/ui/calendar";
+import ErrorState from "@/components/ui/error-state";
+import CardsSkeleton from "@/components/ui/skeleton-cards";
 import { Skeleton } from "@/components/ui/skeleton";
-import EmptyState from "@/components/ui/empty-state";
-import { useInvoiceControllerFindAll } from "@/api/generated/invoices/invoices";
-import { useProductControllerFindAll } from "@/api/generated/products/products";
-import { useCustomerControllerFindAll } from "@/api/generated/customers/customers";
-import { formatMoney } from "@/utils/format";
+import SuspendedGuard from "@/components/ui/suspended-guard";
+import { useDashboardSummary, useSetupChecklist } from "@/features/dashboard/hooks";
+import { usePermissions } from "@/features/permissions/use-permissions";
+import KpiRow, { KpiRowSkeleton } from "@/features/dashboard/components/kpi-row";
+import SalesTrendCard from "@/features/dashboard/components/sales-trend-card";
+import NeedsAttentionCard from "@/features/dashboard/components/needs-attention-card";
+import RecentInvoicesCard from "@/features/dashboard/components/recent-invoices-card";
+import TopProductsCard from "@/features/dashboard/components/top-products-card";
+import QuickActionsStrip from "@/features/dashboard/components/quick-actions";
+import SetupChecklist from "@/features/dashboard/components/setup-checklist";
 
-function startOfDay(iso: string): string {
-  return iso.slice(0, 10);
-}
+const DASHBOARD_PRESETS = [
+  DATE_RANGE_PRESET_BUILDERS.today(),
+  DATE_RANGE_PRESET_BUILDERS.yesterday(),
+  DATE_RANGE_PRESET_BUILDERS.thisWeek(),
+  DATE_RANGE_PRESET_BUILDERS.thisMonth(),
+  DATE_RANGE_PRESET_BUILDERS.thisFiscalYear(),
+];
 
 export default function BusinessOverviewPage() {
   const { businessId } = useParams<{ businessId: string }>();
+  const [range, setRange] = useState<DateRange>(() => DASHBOARD_PRESETS[0].getRange());
 
-  const { data: invoiceRes, isLoading: loadingInvoices } =
-    useInvoiceControllerFindAll(businessId, { limit: 50 });
-  const { data: lowStock } = useProductControllerFindAll(businessId, {
-    lowStock: "true",
-    limit: 100,
+  const checklist = useSetupChecklist(businessId);
+  const { can, isLoading: permissionsLoading } = usePermissions(businessId);
+  const canViewReports = can("reports", "view");
+
+  const { data: summary, isLoading, isError, refetch } = useDashboardSummary(businessId, {
+    from: range.from?.toISOString(),
+    to: range.to?.toISOString(),
   });
-  const { data: customers } = useCustomerControllerFindAll(businessId);
 
-  const invoices = invoiceRes?.data ?? [];
-  const today = startOfDay(new Date().toISOString());
-  const monthPrefix = today.slice(0, 7);
-
-  const todaySales = invoices
-    .filter((inv) => startOfDay(inv.createdAt) === today)
-    .reduce((sum, inv) => sum + inv.total, 0);
-  const monthSales = invoices
-    .filter((inv) => inv.createdAt.startsWith(monthPrefix))
-    .reduce((sum, inv) => sum + inv.total, 0);
-  const outstandingCredit = invoices
-    .filter((inv) => inv.status === "PARTIALLY_PAID" || inv.status === "ISSUED")
-    .reduce((sum, inv) => sum + inv.total, 0);
-
-  const salesByDay = new Map<string, number>();
-  for (const inv of invoices) {
-    const day = startOfDay(inv.createdAt);
-    salesByDay.set(day, (salesByDay.get(day) ?? 0) + inv.total);
-  }
-  const chartData = [...salesByDay.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(-14)
-    .map(([date, total]) => ({
-      date: date.slice(5),
-      total: Math.round(total),
-    }));
-
-  const recentInvoices = [...invoices]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5);
+  const showChecklist = checklist.loaded && checklist.shouldShow;
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Overview"
-        description="Today's performance across this business."
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {loadingInvoices ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-[94px] rounded-xl" />
-          ))
-        ) : (
-          <>
-            <StatCard
-              label="Today's Sales"
-              value={formatMoney(todaySales)}
-              icon={TrendingUp}
-              tone="blue"
-            />
-            <StatCard
-              label="This Month's Sales"
-              value={formatMoney(monthSales)}
-              icon={ReceiptText}
-              tone="green"
-            />
-            <StatCard
-              label="Outstanding Credit"
-              value={formatMoney(outstandingCredit)}
-              icon={Wallet}
-              tone="marigold"
-            />
-            <StatCard
-              label="Low Stock Items"
-              value={String(lowStock?.data?.length ?? 0)}
-              icon={AlertTriangle}
-              tone="red"
-              alert={(lowStock?.data?.length ?? 0) > 0}
-            />
-          </>
-        )}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Sales (last 14 days)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {chartData.length === 0 ? (
-              <EmptyState
-                icon={ReceiptText}
-                title="No sales yet"
-                description="Invoices you create will show up here."
-              />
-            ) : (
-              <ResponsiveContainer width="100%" height={240}>
-                <AreaChart data={chartData}>
-                  <defs>
-                    <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--color-steel-blue)" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="var(--color-steel-blue)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis fontSize={12} tickLine={false} axisLine={false} width={40} />
-                  <Tooltip
-                    formatter={(value) => formatMoney(Number(value ?? 0))}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="total"
-                    stroke="var(--color-steel-blue)"
-                    fill="url(#salesFill)"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex items-center justify-between">
-            <CardTitle>Recent Invoices</CardTitle>
+      <PageHeader title="Overview" description="Today's performance across this business.">
+        <div className="flex flex-wrap items-center gap-3">
+          <DateRangePicker
+            value={range}
+            onChange={(r) => r.from && r.to && setRange(r)}
+            presets={DASHBOARD_PRESETS}
+          />
+          <SuspendedGuard>
             <Link
-              href={`/dashboard/b/${businessId}/invoices`}
-              className="flex items-center gap-1 text-xs font-medium text-steel-blue hover:text-sky-accent dark:text-sky-accent"
+              href={`/dashboard/b/${businessId}/invoices/new`}
+              className={buttonVariants()}
             >
-              View all <ArrowRight size={12} />
+              <PlusCircle size={16} />
+              New sale
             </Link>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {recentInvoices.length === 0 ? (
-              <EmptyState icon={ReceiptText} title="No invoices yet" />
-            ) : (
-              recentInvoices.map((inv) => (
-                <Link
-                  key={inv.id}
-                  href={`/dashboard/b/${businessId}/invoices/${inv.id}`}
-                  className="flex items-center justify-between rounded-lg px-2 py-1.5 -mx-2 hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-charcoal dark:text-dark-text">
-                      {inv.invoiceNumber}
-                    </p>
-                    <p className="truncate text-xs text-muted dark:text-dark-muted">
-                      {inv.customer?.name ?? "Walk-in customer"}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-sm font-semibold text-charcoal dark:text-dark-text">
-                    {formatMoney(inv.total)}
-                  </span>
-                </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
+          </SuspendedGuard>
+        </div>
+      </PageHeader>
 
-      <p className="text-xs text-muted dark:text-dark-muted">
-        {customers?.length ?? 0} customer{(customers?.length ?? 0) === 1 ? "" : "s"}{" "}
-        on record.
-      </p>
+      {showChecklist ? (
+        <SetupChecklist
+          steps={checklist.steps}
+          completedCount={checklist.completedCount}
+          onDismiss={checklist.dismiss}
+        />
+      ) : isLoading || permissionsLoading || !checklist.loaded ? (
+        <div className="flex flex-col gap-6">
+          <KpiRowSkeleton />
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Skeleton className="h-[320px] rounded-xl lg:col-span-2" />
+            <Skeleton className="h-[320px] rounded-xl" />
+          </div>
+          <CardsSkeleton count={2} />
+        </div>
+      ) : isError || !summary ? (
+        <ErrorState
+          title="Couldn't load the dashboard"
+          description="Something went wrong loading this business's overview."
+          onRetry={() => refetch()}
+        />
+      ) : (
+        <div className="flex flex-col gap-6">
+          <KpiRow summary={summary} businessId={businessId} canViewReports={canViewReports} />
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            {canViewReports ? (
+              <SalesTrendCard summary={summary} />
+            ) : (
+              <div className="flex items-center justify-center rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground dark:border-dark-border dark:text-dark-muted lg:col-span-2">
+                Sales trends aren&apos;t included in your role. Ask an owner for access.
+              </div>
+            )}
+            <NeedsAttentionCard summary={summary} businessId={businessId} />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <RecentInvoicesCard summary={summary} businessId={businessId} />
+            {canViewReports && <TopProductsCard summary={summary} businessId={businessId} />}
+          </div>
+
+          <QuickActionsStrip businessId={businessId} />
+        </div>
+      )}
     </div>
   );
 }

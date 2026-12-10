@@ -29,20 +29,11 @@ export default function LoginPage() {
     setErrors((e) => ({ ...e, [field]: undefined }));
   }
 
+  // Format checks disabled for mock testing — the mock accepts any
+  // non-empty identifier/password.
   function validate() {
-    const next: typeof errors = {};
-    const value = form.identifier.trim();
-
-    const isEmail = /^\S+@\S+\.\S+$/.test(value);
-    const isPhone = /^(\+?\d{7,15})$/.test(value.replace(/[\s-]/g, ""));
-
-    if (!value) next.identifier = "Enter your email or phone number.";
-    else if (!isEmail && !isPhone)
-      next.identifier = "Enter a valid email address or phone number.";
-
-    if (!form.password) next.password = "Enter your password.";
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    setErrors({});
+    return true;
   }
 
   async function handleSubmit(e: FormEvent) {

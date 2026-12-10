@@ -73,7 +73,7 @@ function LedgerCard() {
       </div>
 
       <div className="mb-5 flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Today&apos;s Khata
         </span>
         <span className="rounded-full bg-pale-blue-grey px-2.5 py-1 text-[11px] font-medium text-navy">
@@ -114,7 +114,7 @@ function LedgerCard() {
               </motion.span>
               <div>
                 <p className="text-sm font-medium text-charcoal">{row.label}</p>
-                <p className="text-xs text-muted">{row.tag}</p>
+                <p className="text-xs text-muted-foreground">{row.tag}</p>
               </div>
             </div>
             <span
@@ -238,7 +238,7 @@ export default function Hero() {
             </Link>
           </motion.div>
 
-          <motion.p variants={item} className="mt-6 text-sm text-muted">
+          <motion.p variants={item} className="mt-6 text-sm text-muted-foreground">
             No card required · Set up in under 5 minutes
           </motion.p>
         </motion.div>
@@ -253,7 +253,7 @@ export default function Hero() {
       <motion.a
         href="#about"
         aria-label="Scroll to learn what HisabKitab is"
-        className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-navy"
+        className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-navy"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1, y: [0, 6, 0] }}
         transition={{

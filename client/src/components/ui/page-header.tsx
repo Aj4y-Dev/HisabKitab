@@ -22,7 +22,7 @@ export default function PageHeader({
         <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
           {title}
         </h1>
-        <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+        <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
           {description}
         </p>
       </div>

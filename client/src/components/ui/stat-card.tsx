@@ -80,7 +80,7 @@ export default function StatCard({
       <p className="text-xl font-semibold text-charcoal dark:text-dark-text tracking-tight">
         {value}
       </p>
-      <p className="text-xs font-medium text-muted dark:text-dark-muted mt-1">
+      <p className="text-xs font-medium text-muted-foreground dark:text-dark-muted mt-1">
         {label}
       </p>
     </div>

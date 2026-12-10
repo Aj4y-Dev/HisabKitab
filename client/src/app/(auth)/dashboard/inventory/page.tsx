@@ -249,7 +249,7 @@ export default function InventoryPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Inventory
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Track stock levels across your shop.
           </p>
         </div>
@@ -293,7 +293,7 @@ export default function InventoryPage() {
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
           <input
@@ -318,7 +318,7 @@ export default function InventoryPage() {
             ))}
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -337,7 +337,7 @@ export default function InventoryPage() {
             <option value="out-of-stock">Out of stock</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -348,25 +348,25 @@ export default function InventoryPage() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/50 dark:bg-dark-surface-2/50">
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Item
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 SKU
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Category
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Stock
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Price
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Value
               </th>
-              <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+              <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                 Status
               </th>
               <th className="px-4 py-3" />
@@ -388,10 +388,10 @@ export default function InventoryPage() {
                     <td className="px-4 py-3 font-medium text-charcoal dark:text-dark-text">
                       {item.name}
                     </td>
-                    <td className="px-4 py-3 text-muted dark:text-dark-muted">
+                    <td className="px-4 py-3 text-muted-foreground dark:text-dark-muted">
                       {item.sku}
                     </td>
-                    <td className="px-4 py-3 text-muted dark:text-dark-muted">
+                    <td className="px-4 py-3 text-muted-foreground dark:text-dark-muted">
                       {item.category}
                     </td>
                     <td className="px-4 py-3 text-charcoal dark:text-dark-text">
@@ -414,14 +414,14 @@ export default function InventoryPage() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
-                          className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
+                          className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
                         >
                           <Pencil className="h-4 w-4" strokeWidth={2} />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(item.id)}
-                          className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400 cursor-pointer"
+                          className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={2} />
                         </button>
@@ -437,13 +437,13 @@ export default function InventoryPage() {
         {filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2 py-14 text-center bg-white dark:bg-dark-surface">
             <Package
-              className="h-8 w-8 text-muted dark:text-dark-muted"
+              className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
               strokeWidth={1.5}
             />
             <p className="text-sm font-medium text-charcoal dark:text-dark-text">
               No items found
             </p>
-            <p className="text-xs text-muted dark:text-dark-muted">
+            <p className="text-xs text-muted-foreground dark:text-dark-muted">
               Try a different search or filter.
             </p>
           </div>
@@ -475,7 +475,7 @@ export default function InventoryPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="rounded-md p-1 text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
+                  className="rounded-md p-1 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
                 >
                   <X className="h-4.5 w-4.5" strokeWidth={2.25} />
                 </button>
@@ -483,7 +483,7 @@ export default function InventoryPage() {
 
               <form onSubmit={handleAddItem} className="mt-5 space-y-4">
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Item name
                   </label>
                   <input
@@ -500,7 +500,7 @@ export default function InventoryPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       SKU
                     </label>
                     <input
@@ -515,7 +515,7 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Category
                     </label>
                     <select
@@ -536,7 +536,7 @@ export default function InventoryPage() {
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Stock
                     </label>
                     <input
@@ -551,7 +551,7 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Unit
                     </label>
                     <input
@@ -565,7 +565,7 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Reorder at
                     </label>
                     <input
@@ -585,7 +585,7 @@ export default function InventoryPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Price per unit (Rs.)
                   </label>
                   <input
@@ -660,7 +660,7 @@ function StatCard({
             strokeWidth={2}
           />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>

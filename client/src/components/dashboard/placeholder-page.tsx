@@ -22,7 +22,7 @@ export default function PlaceholderPage({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Breadcrumb" className="text-sm text-muted dark:text-dark-muted">
+      <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground dark:text-dark-muted">
         <span>{workspaceName}</span>
         <span className="mx-1.5">/</span>
         <span className="text-charcoal dark:text-dark-text">{section}</span>
@@ -35,20 +35,20 @@ export default function PlaceholderPage({
           </h1>
           <Badge variant="warning">Coming in Phase {phase}</Badge>
         </div>
-        <p className="max-w-xl text-sm text-muted dark:text-dark-muted">
+        <p className="max-w-xl text-sm text-muted-foreground dark:text-dark-muted">
           {description}
         </p>
       </div>
 
       <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-pale-blue-grey/40 py-16 text-center dark:border-dark-border dark:bg-dark-surface/40">
         <ConstructionIcon
-          className="h-8 w-8 text-muted dark:text-dark-muted"
+          className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
           strokeWidth={1.75}
         />
         <p className="text-sm font-medium text-charcoal dark:text-dark-text">
           {`${section} isn't built yet`}
         </p>
-        <p className="max-w-xs text-xs text-muted dark:text-dark-muted">
+        <p className="max-w-xs text-xs text-muted-foreground dark:text-dark-muted">
           This page is scaffolded so navigation never breaks. The real
           feature ships in Phase {phase}.
         </p>

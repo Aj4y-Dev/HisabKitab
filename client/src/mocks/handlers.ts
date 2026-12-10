@@ -9,8 +9,6 @@ import { getAllowancesMock } from "@/api/generated/allowances/allowances.msw";
 import { getAuditLogsMock } from "@/api/generated/audit-logs/audit-logs.msw";
 import { getBillsMock } from "@/api/generated/bills/bills.msw";
 import { getBudgetsMock } from "@/api/generated/budgets/budgets.msw";
-import { getCategoriesMock } from "@/api/generated/categories/categories.msw";
-import { getCustomersMock } from "@/api/generated/customers/customers.msw";
 import { getExpensesMock } from "@/api/generated/expenses/expenses.msw";
 import { getFamilyExpensesMock } from "@/api/generated/family-expenses/family-expenses.msw";
 import { getFamilyIncomeMock } from "@/api/generated/family-income/family-income.msw";
@@ -18,18 +16,16 @@ import { getFamilyMembersMock } from "@/api/generated/family-members/family-memb
 import { getGoalContributionsMock } from "@/api/generated/goal-contributions/goal-contributions.msw";
 import { getHealthMock } from "@/api/generated/health/health.msw";
 import { getInvoiceItemsMock } from "@/api/generated/invoice-items/invoice-items.msw";
-import { getInvoicesMock } from "@/api/generated/invoices/invoices.msw";
-import { getKhataEntriesMock } from "@/api/generated/khata-entries/khata-entries.msw";
 import { getLoansMock } from "@/api/generated/loans/loans.msw";
 import { getPermissionsMock } from "@/api/generated/permissions/permissions.msw";
-import { getProductsMock } from "@/api/generated/products/products.msw";
 import { getPurchaseItemsMock } from "@/api/generated/purchase-items/purchase-items.msw";
-import { getPurchasesMock } from "@/api/generated/purchases/purchases.msw";
 import { getSavingsGoalsMock } from "@/api/generated/savings-goals/savings-goals.msw";
 import { getStaffMock } from "@/api/generated/staff/staff.msw";
-import { getStockTransactionsMock } from "@/api/generated/stock-transactions/stock-transactions.msw";
 import { getSubscriptionMock } from "@/api/generated/subscription/subscription.msw";
-import { getSuppliersMock } from "@/api/generated/suppliers/suppliers.msw";
+import { businessHandlers } from "./handlers-business";
+import { customersAndKhataHandlers } from "./handlers-customers";
+import { invoicesAndItemsHandlers } from "./handlers-invoices";
+import { WORKSPACES_KEY, loadJSON, debouncedSave } from "./mock-db";
 import {
   BUSINESS_TYPES,
   SHOP_NAMES,
@@ -50,7 +46,7 @@ import {
   workspaceSuspendedError,
 } from "./scenario-responses";
 import { MOCK_AUTH_USER } from "./mock-session";
-import type { Plan } from "@/api/manual-types";
+import type { Plan, PermissionCatalog, EffectivePermissions, FeatureKey } from "@/api/manual-types";
 
 let seq = 1;
 const nextId = (prefix: string) => `${prefix}-${seq++}`;
@@ -329,6 +325,150 @@ function plansHandlers(): RequestHandler[] {
   ];
 }
 
+/**
+ * GET /permissions/catalog + GET /me/permissions (docs/backend-gaps.md
+ * gap #3) — doesn't exist on the tenant API yet. The "staff-view" scenario
+ * drives a reduced EffectivePermissions (no reports access in particular)
+ * so permission-gated UI can actually be exercised; every other scenario
+ * gets the full/"owner" set.
+ */
+const PERMISSION_CATALOG: PermissionCatalog = {
+  resources: [
+    {
+      key: "products",
+      label: "Products",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+        { key: "delete", label: "Delete" },
+      ],
+    },
+    {
+      key: "categories",
+      label: "Categories",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+        { key: "delete", label: "Delete" },
+      ],
+    },
+    {
+      key: "stock",
+      label: "Stock",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Record movement" },
+      ],
+    },
+    {
+      key: "invoices",
+      label: "Invoices",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+        { key: "delete", label: "Delete" },
+        { key: "edit_price", label: "Override line price at sale" },
+        { key: "cancel", label: "Cancel invoice" },
+      ],
+    },
+    {
+      key: "khata",
+      label: "Khata",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "adjust", label: "Record refund / adjustment" },
+      ],
+    },
+    {
+      key: "purchases",
+      label: "Purchases",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+      ],
+    },
+    {
+      key: "customers",
+      label: "Customers",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+      ],
+    },
+    {
+      key: "suppliers",
+      label: "Suppliers",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+      ],
+    },
+    {
+      key: "expenses",
+      label: "Expenses",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+      ],
+    },
+    {
+      key: "reports",
+      label: "Reports",
+      actions: [{ key: "view", label: "View" }],
+    },
+    {
+      key: "staff",
+      label: "Staff",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "create", label: "Create" },
+        { key: "edit", label: "Edit" },
+        { key: "delete", label: "Delete" },
+      ],
+    },
+  ],
+};
+
+const STAFF_VIEW_PERMISSIONS: EffectivePermissions = {
+  products: ["view"],
+  categories: ["view"],
+  stock: ["view", "create"],
+  invoices: ["view", "create"],
+  khata: ["view"],
+  purchases: [],
+  customers: ["view", "create"],
+  suppliers: [],
+  expenses: ["view", "create"],
+  reports: [],
+  staff: [],
+};
+
+function permissionsHandlers(): RequestHandler[] {
+  return [
+    http.get("*/permissions/catalog", async () => {
+      await applySlowScenario();
+      return HttpResponse.json(PERMISSION_CATALOG);
+    }),
+    http.get("*/me/permissions", async () => {
+      await applySlowScenario();
+      if (getScenario() === "staff-view") {
+        return HttpResponse.json(STAFF_VIEW_PERMISSIONS);
+      }
+      const full: EffectivePermissions = Object.fromEntries(
+        PERMISSION_CATALOG.resources.map((r) => [r.key, r.actions.map((a) => a.key)]),
+      );
+      return HttpResponse.json(full);
+    }),
+  ];
+}
+
 function nepaliBusiness(overrides: Partial<Business> = {}): Business {
   return {
     id: nextId("biz"),
@@ -412,14 +552,36 @@ interface MockSubscriptionMe {
   startsAt: string;
   expiresAt: string;
   usage: Record<string, { used: number; limit: number | null }>;
+  features: Record<FeatureKey, boolean>;
 }
 
-// Workspaces created through the onboarding flow during this browser
-// session — lets "create a workspace" -> "see it in the switcher" ->
-// "open it" actually hang together, instead of each generated mock
-// handler inventing unrelated fake data independently.
-const createdBusinesses: Business[] = [];
-const createdFamilies: Family[] = [];
+/**
+ * Copied exactly from server/scripts/seed-plans.ts's FEATURES table
+ * (docs/backend-gaps.md gap #17) — keep these two in sync by hand if the
+ * real seed ever changes, there's no shared source to import across repos.
+ */
+const FEATURES_BY_PLAN: Record<"free" | "basic" | "pro" | "enterprise", Record<FeatureKey, boolean>> = {
+  free: { family_module_enabled: true, reports_enabled: false, export_enabled: false },
+  basic: { family_module_enabled: true, reports_enabled: true, export_enabled: false },
+  pro: { family_module_enabled: true, reports_enabled: true, export_enabled: true },
+  enterprise: { family_module_enabled: true, reports_enabled: true, export_enabled: true },
+};
+
+// Workspaces created through the onboarding flow — persisted (see
+// mock-db.ts) so "create a workspace" -> "see it in the switcher" ->
+// "open it" -> reload the tab still finds it, instead of only hanging
+// together within one in-memory browser session.
+interface PersistedWorkspaces {
+  businesses: Business[];
+  families: Family[];
+}
+const persistedWorkspaces = loadJSON<PersistedWorkspaces>(WORKSPACES_KEY);
+const createdBusinesses: Business[] = persistedWorkspaces?.businesses ?? [];
+const createdFamilies: Family[] = persistedWorkspaces?.families ?? [];
+const scheduleWorkspacesSave = debouncedSave(WORKSPACES_KEY, () => ({
+  businesses: createdBusinesses,
+  families: createdFamilies,
+}));
 
 function workspaceSwitcherHandlers(): RequestHandler[] {
   return [
@@ -449,6 +611,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const body = (await request.json()) as { name: string };
       const business = nepaliBusiness({ name: body.name });
       createdBusinesses.push(business);
+      scheduleWorkspacesSave();
       return HttpResponse.json(business, { status: 201 });
     }),
     http.get("*/businesses/:id", async ({ params }) => {
@@ -500,6 +663,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const body = (await request.json()) as { name: string };
       const family = nepaliFamily({ name: body.name });
       createdFamilies.push(family);
+      scheduleWorkspacesSave();
       return HttpResponse.json(family, { status: 201 });
     }),
     http.get("*/families/:id", async ({ params }) => {
@@ -595,11 +759,11 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const now = Date.now();
       const trialEnding = scenario === "trial-ending";
       const planLimit = scenario === "plan-limit";
+      const planType: "free" | "pro" = planLimit || trialEnding ? "free" : "pro";
 
       const body: MockSubscriptionMe = {
-        plan: planLimit
-          ? { id: "plan-free", type: "free", name: "Free" }
-          : trialEnding
+        plan:
+          planType === "free"
             ? { id: "plan-free", type: "free", name: "Free" }
             : { id: "plan-pro", type: "pro", name: "Pro" },
         status: trialEnding ? "trial" : "active",
@@ -619,6 +783,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
               product: { used: 148, limit: null },
               staff: { used: 3, limit: null },
             },
+        features: FEATURES_BY_PLAN[planType],
       };
       return HttpResponse.json(body);
     }),
@@ -650,6 +815,14 @@ export const handlers: RequestHandler[] = [
   ...globalSuspensionGate(),
   ...authHandlers(),
   ...plansHandlers(),
+  ...permissionsHandlers(),
+  // Stateful overrides for products/categories/stock/dashboard/customers/
+  // khata/invoices — must come before the leftover generated spreads below
+  // so they win the match (MSW uses the first registered handler for a
+  // given route).
+  ...businessHandlers(),
+  ...customersAndKhataHandlers(),
+  ...invoicesAndItemsHandlers(),
   ...getAuthMock(),
   ...getBusinessesMock(),
   ...getFamiliesMock(),
@@ -657,8 +830,6 @@ export const handlers: RequestHandler[] = [
   ...getAuditLogsMock(),
   ...getBillsMock(),
   ...getBudgetsMock(),
-  ...getCategoriesMock(),
-  ...getCustomersMock(),
   ...getExpensesMock(),
   ...getFamilyExpensesMock(),
   ...getFamilyIncomeMock(),
@@ -666,16 +837,10 @@ export const handlers: RequestHandler[] = [
   ...getGoalContributionsMock(),
   ...getHealthMock(),
   ...getInvoiceItemsMock(),
-  ...getInvoicesMock(),
-  ...getKhataEntriesMock(),
   ...getLoansMock(),
   ...getPermissionsMock(),
-  ...getProductsMock(),
   ...getPurchaseItemsMock(),
-  ...getPurchasesMock(),
   ...getSavingsGoalsMock(),
   ...getStaffMock(),
-  ...getStockTransactionsMock(),
   ...getSubscriptionMock(),
-  ...getSuppliersMock(),
 ];

@@ -1,0 +1,98 @@
+/**
+ * Stateful, per-business in-memory "database" backing products, categories,
+ * stock, customers, suppliers, purchases, and invoices for the mock API —
+ * replaces the default orval-generated mocks for these domains (those just
+ * return fresh random faker data per request, which can't support search,
+ * filtering, sorting, or persisted mutations). biz-1 (the demo business
+ * every route-check test and manual QA session lands in) gets the full
+ * realistic dataset; every other business id (including ones freshly
+ * created via onboarding during this session) starts empty.
+ */
+import type { Product } from "@/api/generated/models/product";
+import type { Category } from "@/api/generated/models/category";
+import type { Customer } from "@/api/generated/models/customer";
+import type { Supplier } from "@/api/generated/models/supplier";
+import type { Purchase } from "@/api/generated/models/purchase";
+import type { KhataEntry } from "@/api/generated/models/khataEntry";
+import {
+  buildCategories,
+  buildProducts,
+  buildStockTransactions,
+  buildCustomers,
+  buildSuppliers,
+  buildPurchases,
+  buildInvoices,
+  buildKhataEntries,
+  applyCustomerAggregates,
+  type FlatStockTransaction,
+  type SeedInvoice,
+} from "./fixtures/business-seed";
+import { DATASETS_KEY, loadJSON, debouncedSave } from "./mock-db";
+
+export interface BusinessDataset {
+  products: Product[];
+  categories: Category[];
+  stockTransactions: FlatStockTransaction[];
+  customers: Customer[];
+  suppliers: Supplier[];
+  purchases: Purchase[];
+  invoices: SeedInvoice[];
+  khataEntries: KhataEntry[];
+}
+
+const SEEDED_BUSINESS_ID = "biz-1";
+
+const persisted = loadJSON<Record<string, BusinessDataset>>(DATASETS_KEY);
+const datasets = new Map<string, BusinessDataset>(persisted ? Object.entries(persisted) : []);
+const scheduleSave = debouncedSave(DATASETS_KEY, () => Object.fromEntries(datasets));
+
+function buildSeededDataset(): BusinessDataset {
+  const categories = buildCategories();
+  const products = buildProducts();
+  // Customers/suppliers come right after products, before anything with a
+  // random item count (stock transactions, purchases, invoices) — keeps
+  // their ids deterministic (seq picks up exactly where buildProducts left
+  // off) regardless of how many stock movements happen to get rolled, which
+  // route-check.spec.ts relies on for a stable "cust-N" to navigate to.
+  const customers = buildCustomers();
+  const suppliers = buildSuppliers();
+  const stockTransactions = buildStockTransactions(products);
+  const purchases = buildPurchases(suppliers, products);
+  const invoices = buildInvoices(products, customers);
+  const khataEntries = buildKhataEntries(invoices);
+  applyCustomerAggregates(customers, invoices, khataEntries);
+  return { products, categories, stockTransactions, customers, suppliers, purchases, invoices, khataEntries };
+}
+
+function buildEmptyDataset(): BusinessDataset {
+  return {
+    products: [],
+    categories: [],
+    stockTransactions: [],
+    customers: [],
+    suppliers: [],
+    purchases: [],
+    invoices: [],
+    khataEntries: [],
+  };
+}
+
+/**
+ * Lazily creates (once) and returns the dataset for a given business id.
+ * Every call (read or write) schedules a debounced persist — simpler and
+ * more robust than hunting down every mutating handler to call save()
+ * itself, since a handler mutates the object this returns in place.
+ */
+export function getDataset(businessId: string): BusinessDataset {
+  if (!datasets.has(businessId)) {
+    datasets.set(
+      businessId,
+      businessId === SEEDED_BUSINESS_ID ? buildSeededDataset() : buildEmptyDataset(),
+    );
+  }
+  scheduleSave();
+  return datasets.get(businessId)!;
+}
+
+let seq = 1;
+export const nextMockId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${seq++}`;

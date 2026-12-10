@@ -55,10 +55,10 @@ export default function GlobalSearch() {
         className="hidden sm:flex items-center gap-2 bg-pale-blue-grey dark:bg-dark-surface-2 rounded-lg px-3 py-2.5 w-72 border border-transparent hover:border-steel-blue/40 transition-colors text-left"
       >
         <Search size={16} className="text-steel-blue dark:text-sky-accent" />
-        <span className="flex-1 text-sm text-muted dark:text-dark-muted">
+        <span className="flex-1 text-sm text-muted-foreground dark:text-dark-muted">
           Search...
         </span>
-        <kbd className="rounded border border-border bg-white px-1.5 py-0.5 text-[10px] font-medium text-muted dark:border-dark-border dark:bg-dark-surface dark:text-dark-muted">
+        <kbd className="rounded border border-border bg-white px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:border-dark-border dark:bg-dark-surface dark:text-dark-muted">
           ⌘K
         </kbd>
       </button>

@@ -352,7 +352,7 @@ export default function KhataPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Khata
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Your digital ledger book for customer credit.
           </p>
         </div>
@@ -396,7 +396,7 @@ export default function KhataPage() {
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
           <input
@@ -421,7 +421,7 @@ export default function KhataPage() {
             <option value="settled">Settled</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -452,7 +452,7 @@ export default function KhataPage() {
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-muted dark:text-dark-muted transition-transform ${
+                      className={`h-4 w-4 shrink-0 text-muted-foreground dark:text-dark-muted transition-transform ${
                         isExpanded ? "rotate-180" : ""
                       }`}
                       strokeWidth={2.25}
@@ -461,14 +461,14 @@ export default function KhataPage() {
                       <p className="truncate text-sm font-medium text-charcoal dark:text-dark-text">
                         {customer.name}
                       </p>
-                      <p className="text-xs text-muted dark:text-dark-muted">
+                      <p className="text-xs text-muted-foreground dark:text-dark-muted">
                         {customer.phone}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-4">
-                    <span className="hidden text-xs text-muted dark:text-dark-muted sm:inline">
+                    <span className="hidden text-xs text-muted-foreground dark:text-dark-muted sm:inline">
                       {lastActivity ? formatDate(lastActivity) : "—"}
                     </span>
 
@@ -506,7 +506,7 @@ export default function KhataPage() {
                     >
                       <div className="space-y-2 px-4 py-3 pl-11">
                         {sortedEntries.length === 0 && (
-                          <p className="text-xs text-muted dark:text-dark-muted">
+                          <p className="text-xs text-muted-foreground dark:text-dark-muted">
                             No entries yet.
                           </p>
                         )}
@@ -528,12 +528,12 @@ export default function KhataPage() {
                                   />
                                   {meta.label}
                                 </span>
-                                <span className="truncate text-xs text-muted dark:text-dark-muted">
+                                <span className="truncate text-xs text-muted-foreground dark:text-dark-muted">
                                   {entry.note}
                                 </span>
                               </div>
                               <div className="flex shrink-0 items-center gap-3">
-                                <span className="text-xs text-muted dark:text-dark-muted">
+                                <span className="text-xs text-muted-foreground dark:text-dark-muted">
                                   {formatDate(entry.date)}
                                 </span>
                                 <span
@@ -551,7 +551,7 @@ export default function KhataPage() {
                                   onClick={() =>
                                     handleDeleteEntry(customer.id, entry.id)
                                   }
-                                  className="rounded-md p-1 text-muted dark:text-dark-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400 cursor-pointer"
+                                  className="rounded-md p-1 text-muted-foreground dark:text-dark-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400 cursor-pointer"
                                 >
                                   <Trash2
                                     className="h-3.5 w-3.5"
@@ -574,13 +574,13 @@ export default function KhataPage() {
         {rows.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2 py-14 text-center">
             <BookOpen
-              className="h-8 w-8 text-muted dark:text-dark-muted"
+              className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
               strokeWidth={1.5}
             />
             <p className="text-sm font-medium text-charcoal dark:text-dark-text">
               No customers found
             </p>
-            <p className="text-xs text-muted dark:text-dark-muted">
+            <p className="text-xs text-muted-foreground dark:text-dark-muted">
               Try a different search or filter.
             </p>
           </div>
@@ -612,7 +612,7 @@ export default function KhataPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="rounded-md p-1 text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
+                  className="rounded-md p-1 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
                 >
                   <X className="h-4.5 w-4.5" strokeWidth={2.25} />
                 </button>
@@ -620,7 +620,7 @@ export default function KhataPage() {
 
               <form onSubmit={handleAddEntry} className="mt-5 space-y-4">
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Customer
                   </label>
                   <select
@@ -645,7 +645,7 @@ export default function KhataPage() {
                 {entryForm.customerId === "new" && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                      <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                         Name
                       </label>
                       <input
@@ -663,7 +663,7 @@ export default function KhataPage() {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                      <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                         Phone
                       </label>
                       <input
@@ -683,7 +683,7 @@ export default function KhataPage() {
                 )}
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Entry type
                   </label>
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -695,7 +695,7 @@ export default function KhataPage() {
                       className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors cursor-pointer ${
                         entryForm.type === "debit"
                           ? "border-marigold bg-marigold-light text-marigold-dark dark:bg-marigold/20 dark:text-marigold"
-                          : "border-border dark:border-dark-border text-muted dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
+                          : "border-border dark:border-dark-border text-muted-foreground dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
                       }`}
                     >
                       <ArrowUpCircle className="h-4 w-4" strokeWidth={2.25} />
@@ -709,7 +709,7 @@ export default function KhataPage() {
                       className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors cursor-pointer ${
                         entryForm.type === "credit"
                           ? "border-steel-blue bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent dark:border-sky-accent"
-                          : "border-border dark:border-dark-border text-muted dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
+                          : "border-border dark:border-dark-border text-muted-foreground dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
                       }`}
                     >
                       <ArrowDownCircle className="h-4 w-4" strokeWidth={2.25} />
@@ -719,7 +719,7 @@ export default function KhataPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Amount (Rs.)
                   </label>
                   <input
@@ -736,7 +736,7 @@ export default function KhataPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Note (optional)
                   </label>
                   <input
@@ -804,7 +804,7 @@ function StatCard({
             strokeWidth={2}
           />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>

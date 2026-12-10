@@ -24,7 +24,7 @@ export default function ErrorState({
       <p className="text-sm font-medium text-charcoal dark:text-dark-text">
         {title}
       </p>
-      <p className="max-w-xs text-xs text-muted dark:text-dark-muted">
+      <p className="max-w-xs text-xs text-muted-foreground dark:text-dark-muted">
         {description}
       </p>
       {onRetry && (

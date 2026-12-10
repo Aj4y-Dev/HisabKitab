@@ -179,7 +179,7 @@ const CATEGORY_META: Record<ExpenseCategory, CategoryMeta> = {
   miscellaneous: {
     label: "Miscellaneous",
     icon: MoreHorizontal,
-    text: "text-muted dark:text-dark-muted",
+    text: "text-muted-foreground dark:text-dark-muted",
     bg: "bg-pale-blue-grey dark:bg-dark-surface-2",
     hex: "#94a3b8",
   },
@@ -628,7 +628,7 @@ export default function ExpensesPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Expenses
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Record and track every business expense in one place.
           </p>
         </div>
@@ -702,7 +702,7 @@ export default function ExpensesPage() {
                       />
                       {meta.label}
                     </span>
-                    <span className="shrink-0 text-muted dark:text-dark-muted">
+                    <span className="shrink-0 text-muted-foreground dark:text-dark-muted">
                       {d.pct.toFixed(0)}%
                     </span>
                   </div>
@@ -733,7 +733,7 @@ export default function ExpensesPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
               strokeWidth={2.25}
             />
             <input
@@ -744,7 +744,7 @@ export default function ExpensesPage() {
                 setPage(1);
               }}
               placeholder="Search title, vendor, notes..."
-              className="w-full rounded-lg border border-border dark:border-dark-border bg-white dark:bg-dark-surface py-2.5 pl-9 pr-3 text-sm text-charcoal dark:text-dark-text outline-none transition-colors placeholder:text-muted dark:placeholder:text-dark-muted focus:border-steel-blue dark:focus:border-sky-accent"
+              className="w-full rounded-lg border border-border dark:border-dark-border bg-white dark:bg-dark-surface py-2.5 pl-9 pr-3 text-sm text-charcoal dark:text-dark-text outline-none transition-colors placeholder:text-muted-foreground dark:placeholder:text-dark-muted focus:border-steel-blue dark:focus:border-sky-accent"
             />
           </div>
 
@@ -754,7 +754,7 @@ export default function ExpensesPage() {
             onChange={(e) => updateFilters({ from: e.target.value })}
             className="rounded-lg border border-border dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2.5 text-sm text-charcoal dark:text-dark-text outline-none transition-colors focus:border-steel-blue dark:focus:border-sky-accent"
           />
-          <span className="text-xs text-muted dark:text-dark-muted">to</span>
+          <span className="text-xs text-muted-foreground dark:text-dark-muted">to</span>
           <input
             type="date"
             value={filters.to}
@@ -829,7 +829,7 @@ export default function ExpensesPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/40 dark:bg-dark-surface-2/40 text-left text-muted dark:text-dark-muted">
+              <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/40 dark:bg-dark-surface-2/40 text-left text-muted-foreground dark:text-dark-muted">
                 <th className="px-5 py-3 font-medium">Title</th>
                 <th className="px-5 py-3 font-medium">Category</th>
                 <th className="px-5 py-3 font-medium">Amount</th>
@@ -845,7 +845,7 @@ export default function ExpensesPage() {
                 <tr>
                   <td
                     colSpan={8}
-                    className="px-5 py-12 text-center text-sm text-muted dark:text-dark-muted"
+                    className="px-5 py-12 text-center text-sm text-muted-foreground dark:text-dark-muted"
                   >
                     No expenses match your filters.
                   </td>
@@ -880,7 +880,7 @@ export default function ExpensesPage() {
                           </span>
                         </div>
                         {expense.vendor && (
-                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted dark:text-dark-muted">
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground dark:text-dark-muted">
                             <Building2 className="h-3 w-3" strokeWidth={2} />
                             {expense.vendor}
                           </p>
@@ -897,33 +897,33 @@ export default function ExpensesPage() {
                       <td className="px-5 py-3.5 font-medium text-charcoal dark:text-dark-text">
                         {formatNPR(expense.amount)}
                       </td>
-                      <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
+                      <td className="px-5 py-3.5 text-muted-foreground dark:text-dark-muted">
                         <span className="flex items-center gap-1.5">
                           <PayIcon className="h-3.5 w-3.5" strokeWidth={2} />
                           {payMeta.label}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
+                      <td className="px-5 py-3.5 text-muted-foreground dark:text-dark-muted">
                         {expense.paidBy}
                       </td>
-                      <td className="px-5 py-3.5 text-muted dark:text-dark-muted">
+                      <td className="px-5 py-3.5 text-muted-foreground dark:text-dark-muted">
                         {formatDateLabel(expense.date)}
                       </td>
-                      <td className="max-w-[160px] px-5 py-3.5 truncate text-muted dark:text-dark-muted">
+                      <td className="max-w-[160px] px-5 py-3.5 truncate text-muted-foreground dark:text-dark-muted">
                         {expense.notes || "—"}
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => openView(expense)}
-                            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
                             aria-label="View expense"
                           >
                             <Eye className="h-3.5 w-3.5" strokeWidth={2.25} />
                           </button>
                           <button
                             onClick={() => openEdit(expense)}
-                            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
                             aria-label="Edit expense"
                           >
                             <Pencil
@@ -933,7 +933,7 @@ export default function ExpensesPage() {
                           </button>
                           <button
                             onClick={() => deleteExpense(expense.id)}
-                            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:text-dark-muted dark:hover:bg-red-500/15 dark:hover:text-red-400"
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600 dark:text-dark-muted dark:hover:bg-red-500/15 dark:hover:text-red-400"
                             aria-label="Delete expense"
                           >
                             <Trash2
@@ -952,7 +952,7 @@ export default function ExpensesPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border dark:border-dark-border px-5 py-3.5">
-          <p className="text-xs text-muted dark:text-dark-muted">
+          <p className="text-xs text-muted-foreground dark:text-dark-muted">
             Showing{" "}
             {paginated.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}
             {"–"}
@@ -968,7 +968,7 @@ export default function ExpensesPage() {
               <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.25} />
               Prev
             </button>
-            <span className="px-2 text-xs font-medium text-muted dark:text-dark-muted">
+            <span className="px-2 text-xs font-medium text-muted-foreground dark:text-dark-muted">
               Page {currentPage} of {totalPages}
             </span>
             <button
@@ -997,7 +997,7 @@ export default function ExpensesPage() {
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-muted transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-pale-blue-grey dark:text-dark-muted dark:hover:bg-dark-surface-2"
               >
                 <X className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -1156,7 +1156,7 @@ export default function ExpensesPage() {
 
               {!isViewMode && (
                 <Field label="Receipt upload (optional)">
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed border-border dark:border-dark-border px-3.5 py-3 text-sm text-muted transition-colors hover:border-steel-blue hover:text-charcoal dark:text-dark-muted dark:hover:border-sky-accent dark:hover:text-dark-text">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed border-border dark:border-dark-border px-3.5 py-3 text-sm text-muted-foreground transition-colors hover:border-steel-blue hover:text-charcoal dark:text-dark-muted dark:hover:border-sky-accent dark:hover:text-dark-text">
                     <Upload className="h-4 w-4 shrink-0" strokeWidth={2.25} />
                     {form.receiptFileName
                       ? form.receiptFileName
@@ -1243,7 +1243,7 @@ function StatCard({
         >
           <Icon className="h-4.5 w-4.5" strokeWidth={2} />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>
@@ -1251,7 +1251,7 @@ function StatCard({
         {value}
       </p>
       {subValue && (
-        <p className="mt-0.5 text-xs text-muted dark:text-dark-muted">
+        <p className="mt-0.5 text-xs text-muted-foreground dark:text-dark-muted">
           {subValue}
         </p>
       )}
@@ -1276,7 +1276,7 @@ function DonutChart({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-[140px] w-[140px] shrink-0 items-center justify-center rounded-full border border-dashed border-border text-xs text-muted dark:border-dark-border dark:text-dark-muted">
+      <div className="flex h-[140px] w-[140px] shrink-0 items-center justify-center rounded-full border border-dashed border-border text-xs text-muted-foreground dark:border-dark-border dark:text-dark-muted">
         No data
       </div>
     );
@@ -1393,7 +1393,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="text-xs font-medium text-muted dark:text-dark-muted">
+      <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
         {label}
       </label>
       <div className="mt-1">{children}</div>
