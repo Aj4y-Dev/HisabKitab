@@ -6,7 +6,14 @@ import {
   JoinColumn,
   CreateDateColumn,
   OneToMany,
+  ValueTransformer,
 } from 'typeorm';
+
+const decimalTransformer: ValueTransformer = {
+  to: (value?: number | null) => value,
+  from: (value?: string | null) =>
+    value === null || value === undefined ? value : parseFloat(value),
+};
 import { User } from 'src/auth/entities/auth.entity';
 import { Staff } from 'src/staff/entities/staff.entity';
 import { Customer } from 'src/customer/entities/customer.entity';
@@ -67,6 +74,23 @@ export class Business {
 
   @Column({ name: 'fiscal_year', type: 'varchar', nullable: true })
   fiscalYear!: string;
+
+  // backend-gaps.md #7 — applied by InvoiceService.generateInvoiceNumber()
+  // in place of the hardcoded 'INV-' prefix when set.
+  @Column({ name: 'invoice_number_prefix', type: 'varchar', nullable: true })
+  invoiceNumberPrefix!: string | null;
+
+  // backend-gaps.md #7 — the fallback taxRate ProductService.create()
+  // uses for a new product that doesn't specify its own.
+  @Column({
+    name: 'default_tax_rate',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  defaultTaxRate!: number | null;
 
   @Column({ type: 'text', nullable: true })
   address!: string;

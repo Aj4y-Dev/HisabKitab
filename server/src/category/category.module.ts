@@ -4,9 +4,14 @@ import { CategoryController } from './category.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Category } from './entities/category.entity';
 import { AccessControlModule } from 'src/common/access-control/access-control.module';
+import { PermissionsModule } from 'src/permissions/permissions.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Category]), AccessControlModule],
+  imports: [
+    TypeOrmModule.forFeature([Category]),
+    AccessControlModule,
+    PermissionsModule,
+  ],
   controllers: [CategoryController],
   providers: [CategoryService],
   exports: [CategoryService],

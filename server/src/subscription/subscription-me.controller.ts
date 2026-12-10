@@ -9,6 +9,7 @@ import { SubscriptionService } from './subscription.service';
 import { EntitlementService } from 'src/entitlements/entitlement.service';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { AuthUser } from 'src/auth/types/auth-user.type';
+import { SubscriptionMeResponseDto } from './dto/subscription-me-response.dto';
 
 // Deliberately a separate controller (mounted at `subscription`, singular
 // — not `subscriptions`) rather than another route on
@@ -26,13 +27,19 @@ export class SubscriptionMeController {
 
   @ApiOperation({
     summary:
-      "Current user's plan, status, expiry, and usage vs. limits for every entitled resource",
+      "Current user's plan, status, expiry, usage vs. limits for every " +
+      "entitled resource, and which on/off features (FeatureKey) the " +
+      "effective plan includes",
   })
+  @ApiResponse({ status: 200, type: SubscriptionMeResponseDto })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Get('me')
-  async me(@CurrentUser() user: AuthUser) {
+  async me(@CurrentUser() user: AuthUser): Promise<SubscriptionMeResponseDto> {
     const subscription = await this.subscriptionService.findByAccount(user.id);
-    const usage = await this.entitlementService.getUsageSummary(user.id);
+    const [usage, features] = await Promise.all([
+      this.entitlementService.getUsageSummary(user.id),
+      this.entitlementService.getFeatures(user.id),
+    ]);
 
     return {
       plan: {
@@ -45,6 +52,7 @@ export class SubscriptionMeController {
       startsAt: subscription.startsAt,
       expiresAt: subscription.expiresAt,
       usage,
+      features,
     };
   }
 }

@@ -11,9 +11,15 @@ declare global {
     interface User extends AuthUser {}
 
     interface Request {
-      // Set by BusinessAccessGuard once the caller's relationship to
-      // :businessId is confirmed — 'OWNER' or the staff member's role.
+      // Set by BusinessAccessGuard/StaffAccessGuard once the caller's
+      // relationship to the business is confirmed — 'OWNER' or the staff
+      // member's role.
       businessRole?: string;
+
+      // Set alongside businessRole — null for the OWNER, the Staff row id
+      // for a staff member. PermissionGuard uses this to look up granted
+      // Permission rows (see src/permissions).
+      staffId?: string | null;
 
       // Set by FamilyAccessGuard/GoalAccessGuard once the caller's
       // relationship to :familyId (or the goal's family) is confirmed —

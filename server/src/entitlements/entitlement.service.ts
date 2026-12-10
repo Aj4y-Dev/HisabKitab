@@ -237,6 +237,24 @@ export class EntitlementService {
     return summaries;
   }
 
+  /**
+   * Every FeatureKey -> whether the account's EFFECTIVE plan has it,
+   * for GET /subscription/me (backend-gaps.md #17) — lets the UI show/
+   * hide a feature proactively instead of only discovering a lock by
+   * trying the action and catching the resulting 403 FEATURE_NOT_IN_PLAN.
+   */
+  async getFeatures(accountId: string): Promise<Record<FeatureKey, boolean>> {
+    const { planId } = await this.getEffectivePlan(accountId);
+    const rows = await this.featureRepo.find({ where: { planId } });
+    const enabledByFeature = new Map(rows.map((row) => [row.feature, row.enabled]));
+
+    const features = {} as Record<FeatureKey, boolean>;
+    for (const key of Object.values(FeatureKey)) {
+      features[key] = enabledByFeature.get(key) ?? false;
+    }
+    return features;
+  }
+
   /** Whether the account's EFFECTIVE (post-expiry-fallback) plan is expired. */
   async isPlanExpired(accountId: string): Promise<boolean> {
     const subscription = await this.subscriptionRepo.findOne({

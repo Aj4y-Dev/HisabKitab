@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Product } from './entities/product.entity';
+import { Business } from 'src/businesses/entities/business.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
@@ -19,6 +20,8 @@ export class ProductService {
   constructor(
     @InjectRepository(Product)
     private readonly productRepo: Repository<Product>,
+    @InjectRepository(Business)
+    private readonly businessRepo: Repository<Business>,
   ) {}
 
   async create(businessId: string, dto: CreateProductDto): Promise<Product> {
@@ -31,7 +34,21 @@ export class ProductService {
       }
     }
 
-    const product = this.productRepo.create({ ...dto, businessId });
+    // backend-gaps.md #7: a product that doesn't specify its own taxRate
+    // falls back to the business's configured default, not straight to 0.
+    let taxRate = dto.taxRate;
+    if (taxRate === undefined) {
+      const business = await this.businessRepo.findOne({
+        where: { id: businessId },
+      });
+      taxRate = business?.defaultTaxRate ?? undefined;
+    }
+
+    const product = this.productRepo.create({
+      ...dto,
+      taxRate,
+      businessId,
+    });
     return this.productRepo.save(product);
   }
 
@@ -82,6 +99,7 @@ export class ProductService {
     const { page, limit } = query;
     qb.skip((page - 1) * limit).take(limit);
     const [data, total] = await qb.getManyAndCount();
+    await this.attachHasHistory(data);
     return paginate(data, total, page, limit);
   }
 
@@ -94,6 +112,7 @@ export class ProductService {
       throw new NotFoundException('Product not found');
     }
 
+    await this.attachHasHistory([product]);
     return product;
   }
 
@@ -106,6 +125,7 @@ export class ProductService {
       throw new NotFoundException('Product not found');
     }
 
+    await this.attachHasHistory([product]);
     return product;
   }
 
@@ -130,8 +150,49 @@ export class ProductService {
   }
 
   async remove(id: string, businessId: string): Promise<void> {
-    const product = await this.findOne(id, businessId);
+    const product = await this.productRepo.findOne({
+      where: { id, businessId },
+    });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const idsWithHistory = await this.idsWithHistory([id]);
+    if (idsWithHistory.has(id)) {
+      throw new ConflictException(
+        'Product has existing stock, invoice, or purchase history — deactivate it instead of deleting',
+      );
+    }
+
     await this.productRepo.remove(product);
+  }
+
+  /** Product ids (of the given candidates) referenced by any stock
+   * transaction, invoice item, or purchase item — a single round trip
+   * regardless of how many candidates are checked. */
+  private async idsWithHistory(productIds: string[]): Promise<Set<string>> {
+    if (productIds.length === 0) {
+      return new Set();
+    }
+    const rows: { product_id: string }[] = await this.productRepo.manager.query(
+      `SELECT product_id FROM stock_transactions WHERE product_id = ANY($1)
+       UNION
+       SELECT product_id FROM invoice_items WHERE product_id = ANY($1)
+       UNION
+       SELECT product_id FROM purchase_items WHERE product_id = ANY($1)`,
+      [productIds],
+    );
+    return new Set(rows.map((r) => r.product_id));
+  }
+
+  private async attachHasHistory(products: Product[]): Promise<Product[]> {
+    const idsWithHistory = await this.idsWithHistory(
+      products.map((p) => p.id),
+    );
+    for (const product of products) {
+      product.hasHistory = idsWithHistory.has(product.id);
+    }
+    return products;
   }
 
   // recordStockIn/recordStockOut were removed from here (and from

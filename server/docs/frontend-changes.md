@@ -2,6 +2,59 @@
 
 Running list of every backend API change the frontend needs to know about, from the audit-remediation work onward. Updated at the end of every phase — newest phase at the top.
 
+## Phase 9 (backend-gaps.md remediation — POS core, permissions, catalog/invite/ledger gaps)
+
+Closes most of `client/docs/backend-gaps.md` (#1–#7, #13, #16, #17, #19–#22; see that file for the per-gap DONE markers and any contract differences). Nothing here is a breaking change to what already existed — every item below is new surface area, except the invoice/khata changes which add fields/behavior to existing responses.
+
+**Invoices (#19, #20, #21, #22)**
+- `POST /businesses/:businessId/invoices` already had `items`/server-computed pricing/stock-deduction/khata-write-in-one-transaction — the gap doc was stale on this. What's new: every `Invoice` now has `amountPaid` (number) and a non-persisted `due` (`total - amountPaid`) on every response. Non-credit invoices (CASH/BANK_TRANSFER/CARD/ESEWA/KHALTI) are created already `PAID` with `amountPaid = total`; `CREDIT` invoices are created `ISSUED` with `amountPaid = 0`.
+- `POST .../khata/payment`'s `referenceId`, when it resolves to an invoice id on the same business, now also applies the payment to that invoice (`amountPaid` += amount, status recomputed `ISSUED`/`PARTIALLY_PAID` → `PARTIALLY_PAID` or `PAID`), atomically with the khata entry. `400` if the invoice is `CANCELLED`/`DRAFT`/already `PAID`, or the amount exceeds what's due.
+- Invoice cancellation side effects (stock restock + khata reversal) were already implemented exactly as the gap's proposed contract — now documented in Swagger, nothing changed behaviorally.
+- Not implemented (out of scope for this pass): `unitPrice` override, `status: DRAFT` on create, `cashReceivedNow`.
+
+**Dashboard aggregate (#13)**
+- New: `GET /businesses/:businessId/dashboard?from=&to=&trendDays=`. Matches the gap's contract shape (`range`, `sales`, `cashVsCredit`, `receivables`, `payables`, `salesTrend`, `needsAttention`, `recentInvoices`, `topProducts`) exactly, including the "trend is always `trendDays` long regardless of from/to" and "receivables/payables are current snapshots" rules. `trendDays` only accepts `7` or `30`. `400` if `from` is after `to`. Gated by `reports:view` (see Permissions below) — a non-owner staff member without that permission gets `403`, which is the server-side backing for gap #3's "hide revenue KPIs for a non-owner" UI behavior.
+
+**Permission enforcement + catalog (#3)**
+- `GET /permissions/catalog` (public, no auth) — matches the gap's contract exactly: `{ resources: [{ key, label, actions: [{key,label}] }] }`. Resources covered: `products`, `categories`, `customers`, `suppliers`, `invoices`, `purchases`, `stock`, `khata`, `staff`, `reports`.
+- `GET /me/permissions?businessId=<id>` — matches the gap's contract: `Record<resourceKey, actionKey[]>`. The business OWNER always gets every resource:action in the catalog; a staff member gets exactly their granted `Permission` rows.
+- **Enforcement is real now** (previously the `Permission` data model existed but no guard ever checked it): every mutation and list/detail read across products/categories/customers/suppliers/invoices/purchases/stock-transactions/khata-entries/staff is gated by the matching `resource:action`. A staff member with no granted permissions can do *nothing* on these routes but gets a normal `403`, not a confusing partial failure. The OWNER is never blocked. Managing `Permission` rows themselves (`staff/:staffId/permissions/*`) is OWNER-only — a staff member can't grant themselves access.
+- Practical effect for the UI: the mock's "staff-view scenario returns a reduced set (no `reports.view`)" is now real server behavior, not something to simulate.
+
+**Product delete history check (#16)**
+- `DELETE /businesses/:businessId/products/:id` now returns `409` (not a raw DB error or silent delete) if the product has any stock transaction, invoice item, or purchase item referencing it. Message: "deactivate it instead."
+- Every product response (list and detail) now includes `hasHistory: boolean`, computed the same way — show "Delete" only when `false`, same as the mock did.
+
+**Subscription features (#17)**
+- `GET /subscription/me` now includes `features: { family_module_enabled, reports_enabled, export_enabled }` (booleans) for the account's effective plan, alongside the existing `plan`/`status`/`usage`.
+
+**Plans catalog (#1)**
+- New: `GET /plans` (public, no auth). Active plans only, cheapest-first. Shape matches the gap's contract: `{ id, name, slug, priceMonthly, priceYearly, entitlements: { maxBusinesses, maxStaffPerBusiness, maxProductsPerBusiness, maxInvoicesPerMonth }, features: string[] }` — `-1` for unlimited. `slug` is the real `PlanType` value (`free`/`basic`/`pro`/`enterprise`), not a marketing name. `isPopular` is always absent (no such column exists yet).
+
+**Staff invite flow (#2)**
+- New: `POST /businesses/:businessId/staff/invite` — body `{ email?, phone?, role }` (one required). Creates an `INVITED` staff record and, if `email` was given, sends an accept-link email. Returns `{ id, status: 'pending', invitedAt }`. Phone-only invites are recorded but not actually delivered anywhere — no SMS provider exists in this codebase yet.
+- New: `GET /invite/:token` (public) — `{ businessName, role, inviterName, expiresAt }`. Same generic `400 "Invalid or expired invite link"` for a bad, expired, or already-used token.
+- New: `POST /invite/:token/accept` (requires an authenticated tenant session — log in/register first through the existing flows, then call this) — links the caller's account to the invite's staff record and returns the now-`ACTIVE` membership. `409` if that staff record is already linked to an account.
+- New: `POST /businesses/:businessId/staff/:id/invite/resend` — regenerates the token and re-sends. `400` once already accepted, or if there's no email on file.
+- Staff list "revoke" action needs no new endpoint — the existing `DELETE /businesses/:businessId/staff/:id` already removes a pending invite.
+
+**Supplier ledger (#4)**
+- New: `GET /businesses/:businessId/suppliers/:supplierId/ledger` — paginated, same shape as the customer khata ledger: `{ id, date, type: 'purchase'|'payment'|'adjustment', reference, debit, credit, runningBalance }`. Note: the gap's draft only listed `purchase`/`payment` before `adjustment` (manual corrections) existed on this ledger too. `reference` is always a fallback string (the linked purchase id, truncated, or `"Adjustment"`) — there's no human-readable purchase number anywhere in the schema yet (`Purchase` has no `purchaseNumber` field, unlike `Invoice.invoiceNumber`).
+
+**Flat stock transactions (#5)**
+- New: `GET /businesses/:businessId/stock-transactions` — paginated, filterable by `productId`, `type`, `performedBy`, `from`, `to`. Shape matches the gap's contract (`productName`, signed `quantity`, `prevStock`, `newStock`, etc.) with one difference: `reference` is always `null` (no structured invoice/purchase reference id exists on this table, only a free-text `reason` that may embed one as text, e.g. `"Invoice INV-000012"`); `performedBy` can be `null` in practice (SALE/RETURN transactions, written from the invoice flow, never set it).
+
+**Family member without an account (#6)**
+- `POST /families/:familyId/members`'s `account_id` is now optional. Omitting it creates a "tracked only" member (`account_id: null`) — no claim/invite flow to attach an account later exists yet; that's a future gap.
+
+**Business settings fields (#7)**
+- `Business` (create/update/read) now has `invoiceNumberPrefix` (string, e.g. `"KTM-2026-"`) and `defaultTaxRate` (number, 0–100). `invoiceNumberPrefix` replaces the hardcoded `INV-` prefix for that business's invoice numbers once set. `defaultTaxRate` is used as the fallback `taxRate` for a new product that doesn't specify its own (not applied invoice-by-invoice — tax is still always computed per-line from each product's own `taxRate`). `vatNumber`/`panNumber` already existed before this pass; the gap doc was stale about that too.
+
+**Customer last activity (#20, second half)**
+- Every `Customer` response (list and detail) now includes `lastActivityAt: string | null` — the most recent of that customer's invoices or khata entries, computed by query, not stored.
+
+**Not done in this pass** (left for a follow-up): #10/#11 (Swagger response-type/nullable-field polish), #14/#15/#18/#23 (no backend change requested per the gap doc itself), "response DTOs to remove circular schemas" (broader refactor, not started).
+
 ## Phase 8 (admin management)
 
 Admin-only, under `/api/admin/v1`. Everything here except `accept-invite` requires a SUPER_ADMIN bearer token — no other seeded role holds any `admins:*` permission.

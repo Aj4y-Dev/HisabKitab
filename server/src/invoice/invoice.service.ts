@@ -1,8 +1,10 @@
 import {
+  Inject,
   Injectable,
   NotFoundException,
   BadRequestException,
   ConflictException,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -13,6 +15,7 @@ import {
 } from './entities/invoice.entity';
 import { InvoiceItem } from 'src/invoice-item/entities/invoice-item.entity';
 import { Product, ProductStatus } from 'src/product/entities/product.entity';
+import { Business } from 'src/businesses/entities/business.entity';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoiceQueryDto } from './dto/invoice-query.dto';
 import { KhataService } from 'src/khata-entry/khata-entry.service';
@@ -43,6 +46,7 @@ export class InvoiceService {
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(Invoice)
     private readonly invoiceRepo: Repository<Invoice>,
+    @Inject(forwardRef(() => KhataService))
     private readonly khataService: KhataService,
     private readonly stockTransactionService: StockTransactionService,
   ) {}
@@ -116,6 +120,10 @@ export class InvoiceService {
         throw new BadRequestException('Discount cannot exceed subtotal + tax');
       }
 
+      // Credit invoices are unpaid until a khata payment comes in; every
+      // other payment method is settled at the point of sale.
+      const isCredit = dto.paymentMethod === PaymentMethod.CREDIT;
+
       const invoice = manager.create(Invoice, {
         businessId,
         customerId: dto.customerId ?? null,
@@ -125,7 +133,8 @@ export class InvoiceService {
         discount,
         total,
         paymentMethod: dto.paymentMethod,
-        status: InvoiceStatus.ISSUED,
+        status: isCredit ? InvoiceStatus.ISSUED : InvoiceStatus.PAID,
+        amountPaid: isCredit ? 0 : total,
         notes: dto.notes,
         createdBy,
       });
@@ -169,10 +178,11 @@ export class InvoiceService {
         );
       }
 
-      return manager.findOneOrFail(Invoice, {
+      const created = await manager.findOneOrFail(Invoice, {
         where: { id: savedInvoice.id },
         relations: { items: true },
       });
+      return this.withDue(created);
     });
   }
 
@@ -246,7 +256,7 @@ export class InvoiceService {
       .take(limit);
 
     const [data, total] = await qb.getManyAndCount();
-    return paginate(data, total, page, limit);
+    return paginate(data.map((i) => this.withDue(i)), total, page, limit);
   }
 
   async findOne(id: string, businessId: string): Promise<Invoice> {
@@ -259,6 +269,63 @@ export class InvoiceService {
       throw new NotFoundException('Invoice not found');
     }
 
+    return this.withDue(invoice);
+  }
+
+  /**
+   * Applies a payment (e.g. from a khata payment with an invoice
+   * `referenceId`, see KhataService) to this invoice's amountPaid, and
+   * recomputes status: ISSUED/PARTIALLY_PAID -> PARTIALLY_PAID or PAID.
+   * Must run inside the caller's transaction so the invoice update and the
+   * khata ledger entry it came from commit atomically.
+   */
+  async applyPayment(
+    invoiceId: string,
+    businessId: string,
+    amount: number,
+    manager: EntityManager,
+  ): Promise<Invoice> {
+    const invoice = await manager.findOne(Invoice, {
+      where: { id: invoiceId, businessId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!invoice) {
+      throw new NotFoundException('Invoice not found');
+    }
+
+    if (invoice.status === InvoiceStatus.CANCELLED) {
+      throw new BadRequestException(
+        'Cannot record a payment against a cancelled invoice',
+      );
+    }
+    if (invoice.status === InvoiceStatus.DRAFT) {
+      throw new BadRequestException(
+        'Cannot record a payment against a draft invoice',
+      );
+    }
+    if (invoice.status === InvoiceStatus.PAID) {
+      throw new BadRequestException('Invoice is already paid in full');
+    }
+
+    const due = Number(invoice.total) - Number(invoice.amountPaid);
+    if (amount > due) {
+      throw new BadRequestException(
+        `Payment of ${amount} exceeds amount due (${due})`,
+      );
+    }
+
+    invoice.amountPaid = Number(invoice.amountPaid) + amount;
+    invoice.status =
+      invoice.amountPaid >= Number(invoice.total)
+        ? InvoiceStatus.PAID
+        : InvoiceStatus.PARTIALLY_PAID;
+
+    return manager.save(Invoice, invoice);
+  }
+
+  private withDue(invoice: Invoice): Invoice {
+    invoice.due = Number(invoice.total) - Number(invoice.amountPaid);
     return invoice;
   }
 
@@ -340,7 +407,7 @@ export class InvoiceService {
       invoice.status = status;
       const saved = await manager.save(Invoice, invoice);
       saved.items = items;
-      return saved;
+      return this.withDue(saved);
     });
   }
 
@@ -348,8 +415,12 @@ export class InvoiceService {
     businessId: string,
     manager: EntityManager,
   ): Promise<string> {
+    const business = await manager.findOne(Business, {
+      where: { id: businessId },
+    });
+    const prefix = business?.invoiceNumberPrefix || 'INV-';
     const count = await manager.count(Invoice, { where: { businessId } });
-    return `INV-${String(count + 1).padStart(6, '0')}`;
+    return `${prefix}${String(count + 1).padStart(6, '0')}`;
   }
 
   // Postgres unique_violation is SQLSTATE 23505. TypeORM wraps the driver

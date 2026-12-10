@@ -17,6 +17,8 @@ import { BusinessAccessGuard } from 'src/common/access-control/business-access.g
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
 import { StockTransaction } from './entities/stock-transaction.entity';
+import { PermissionGuard } from 'src/permissions/permission.guard';
+import { RequiresPermission } from 'src/permissions/requires-permission.decorator';
 
 @ApiTags('Stock Transactions')
 @ApiBearerAuth()
@@ -31,6 +33,8 @@ import { StockTransaction } from './entities/stock-transaction.entity';
 export class StockTransactionController {
   constructor(private readonly stockTxnService: StockTransactionService) {}
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('stock', 'view')
   @ApiPaginatedResponse(StockTransaction)
   @Get()
   findAll(
@@ -41,6 +45,8 @@ export class StockTransactionController {
     return this.stockTxnService.findAllForProduct(productId, businessId, query);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('stock', 'create')
   @ApiResponse({ status: 400, description: 'Quantity must be positive' })
   @Post('stock-in')
   recordStockIn(
@@ -58,6 +64,8 @@ export class StockTransactionController {
     );
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('stock', 'create')
   @ApiResponse({
     status: 400,
     description: 'Quantity must be positive, or insufficient stock',
@@ -78,6 +86,8 @@ export class StockTransactionController {
     );
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('stock', 'create')
   @ApiResponse({ status: 400, description: 'Quantity cannot be zero' })
   @Post('adjustment')
   recordAdjustment(

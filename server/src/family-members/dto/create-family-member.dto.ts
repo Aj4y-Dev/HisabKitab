@@ -13,8 +13,13 @@ export class CreateFamilyMemberDto {
   // never trusted from the client body. Previously this let a client
   // attach a member record to an arbitrary family by just naming a
   // different family_id in the request.
+
+  // Optional (backend-gaps.md #6) — omit it to create a "tracked only"
+  // member with no login, e.g. a child or dependent budgeted for but not
+  // invited to claim an account (yet, or ever).
+  @IsOptional()
   @IsUUID()
-  account_id!: string;
+  account_id?: string;
 
   @IsString()
   name!: string;

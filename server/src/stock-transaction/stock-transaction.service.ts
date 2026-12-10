@@ -11,6 +11,8 @@ import {
 } from './entities/stock-transaction.entity';
 import { Product } from 'src/product/entities/product.entity';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
+import { StockTransactionQueryDto } from './dto/stock-transaction-query.dto';
+import { FlatStockTransactionDto } from './dto/flat-stock-transaction.dto';
 import {
   PaginatedResult,
   paginate,
@@ -57,6 +59,57 @@ export class StockTransactionService {
       .take(limit);
 
     const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
+  }
+
+  /** GET /businesses/:businessId/stock-transactions (backend-gaps.md #5). */
+  async findAllForBusiness(
+    businessId: string,
+    query: StockTransactionQueryDto,
+  ): Promise<PaginatedResult<FlatStockTransactionDto>> {
+    const { page, limit, from, to, productId, type, performedBy } = query;
+    const qb = this.stockTxnRepo
+      .createQueryBuilder('txn')
+      .leftJoinAndSelect('txn.product', 'product')
+      .where('txn.business_id = :businessId', { businessId });
+
+    if (productId) {
+      qb.andWhere('txn.product_id = :productId', { productId });
+    }
+    if (type) {
+      qb.andWhere('txn.type = :type', { type });
+    }
+    if (performedBy) {
+      qb.andWhere('txn.performed_by = :performedBy', { performedBy });
+    }
+    if (from) {
+      qb.andWhere('txn.created_at >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('txn.created_at <= :to', { to });
+    }
+
+    qb.orderBy('txn.created_at', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+
+    const data: FlatStockTransactionDto[] = rows.map((txn) => ({
+      id: txn.id,
+      businessId: txn.businessId,
+      productId: txn.productId,
+      productName: txn.product?.name ?? '',
+      type: txn.type,
+      quantity: txn.newStock - txn.prevStock,
+      prevStock: txn.prevStock,
+      newStock: txn.newStock,
+      reason: txn.reason,
+      reference: null,
+      performedBy: txn.performedBy,
+      createdAt: txn.createdAt.toISOString(),
+    }));
+
     return paginate(data, total, page, limit);
   }
 
