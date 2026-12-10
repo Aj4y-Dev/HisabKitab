@@ -3,6 +3,9 @@ import {
   IsOptional,
   IsEmail,
   IsUrl,
+  IsNumber,
+  Min,
+  Max,
   MaxLength,
 } from 'class-validator';
 
@@ -66,4 +69,15 @@ export class CreateBusinessDto {
   @IsOptional()
   @IsUrl()
   website?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  invoiceNumberPrefix?: string;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  defaultTaxRate?: number;
 }

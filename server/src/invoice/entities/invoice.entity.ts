@@ -108,6 +108,20 @@ export class Invoice {
   })
   status!: InvoiceStatus;
 
+  @Column({
+    name: 'amount_paid',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  amountPaid!: number;
+
+  // Not persisted — total minus amountPaid, attached by InvoiceService on
+  // every read so clients don't have to reconstruct it themselves.
+  due?: number;
+
   @Column({ type: 'text', nullable: true })
   notes!: string;
 

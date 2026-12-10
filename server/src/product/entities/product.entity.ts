@@ -130,4 +130,10 @@ export class Product {
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
+
+  // Not persisted — whether any stock transaction, invoice item, or
+  // purchase item references this product. Attached by ProductService on
+  // every read so the UI can show "Delete" only when it's actually safe
+  // (see ProductService.remove(), which enforces the same check as a 409).
+  hasHistory?: boolean;
 }

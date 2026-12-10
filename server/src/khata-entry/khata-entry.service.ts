@@ -2,11 +2,15 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
 import { KhataEntry, KhataEntryType } from './entities/khata-entry.entity';
 import { Customer } from 'src/customer/entities/customer.entity';
+import { Invoice } from 'src/invoice/entities/invoice.entity';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 import {
   PaginatedResult,
@@ -29,6 +33,8 @@ export class KhataService {
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(KhataEntry)
     private readonly khataRepo: Repository<KhataEntry>,
+    @Inject(forwardRef(() => InvoiceService))
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   async findAllForCustomer(
@@ -86,7 +92,57 @@ export class KhataService {
     notes?: string,
     manager?: EntityManager,
   ) {
-    return this.recordEntry(
+    if (manager) {
+      return this.executePaymentWithInvoiceLink(
+        customerId,
+        businessId,
+        amount,
+        referenceId,
+        notes,
+        manager,
+      );
+    }
+    return this.dataSource.transaction((txManager) =>
+      this.executePaymentWithInvoiceLink(
+        customerId,
+        businessId,
+        amount,
+        referenceId,
+        notes,
+        txManager,
+      ),
+    );
+  }
+
+  /**
+   * `referenceId`, when present, doubles as an invoice id (see
+   * backend-gaps.md #21) — if it resolves to one for this business, the
+   * payment is also applied to that invoice's amountPaid/status, in the
+   * same transaction as the khata entry below so they commit atomically.
+   */
+  private async executePaymentWithInvoiceLink(
+    customerId: string,
+    businessId: string,
+    amount: number,
+    referenceId: string | undefined,
+    notes: string | undefined,
+    manager: EntityManager,
+  ): Promise<KhataEntry> {
+    if (referenceId) {
+      const invoiceExists = await manager.exists(Invoice, {
+        where: { id: referenceId, businessId },
+      });
+      if (invoiceExists) {
+        await this.invoiceService.applyPayment(
+          referenceId,
+          businessId,
+          amount,
+          manager,
+        );
+      }
+    }
+
+    return this.executeEntry(
       {
         customerId,
         businessId,

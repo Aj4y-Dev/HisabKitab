@@ -7,6 +7,8 @@ import { RequireBusinessRole } from 'src/common/access-control/business-roles.de
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { PermissionGuard } from 'src/permissions/permission.guard';
+import { RequiresPermission } from 'src/permissions/requires-permission.decorator';
 
 @ApiTags('Purchase Items')
 @ApiBearerAuth()
@@ -21,6 +23,8 @@ import { FeatureKey } from 'src/plans/enums';
 export class PurchaseItemController {
   constructor(private readonly purchaseItemService: PurchaseItemService) {}
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('purchases', 'view')
   @Get('purchases/:purchaseId/items')
   findAllForPurchase(
     @Param('purchaseId') purchaseId: string,
@@ -36,9 +40,10 @@ export class PurchaseItemController {
     status: 403,
     description: 'Requires the OWNER or ADMIN business role',
   })
-  @UseGuards(BusinessRoleGuard, FeatureGuard)
+  @UseGuards(BusinessRoleGuard, FeatureGuard, PermissionGuard)
   @RequireBusinessRole('OWNER', 'ADMIN')
   @RequiresFeature(FeatureKey.REPORTS)
+  @RequiresPermission('reports', 'view')
   @Get('reports/product-costs')
   getProductCostSummary(@Param('businessId') businessId: string) {
     return this.purchaseItemService.getProductCostSummary(businessId);

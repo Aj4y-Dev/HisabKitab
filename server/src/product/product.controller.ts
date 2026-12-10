@@ -22,6 +22,8 @@ import { ResourceType } from 'src/plans/enums';
 import { ProductQueryDto } from './dto/product-query.dto';
 import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
 import { Product } from './entities/product.entity';
+import { PermissionGuard } from 'src/permissions/permission.guard';
+import { RequiresPermission } from 'src/permissions/requires-permission.decorator';
 
 @ApiTags('Products')
 @ApiBearerAuth()
@@ -36,8 +38,9 @@ import { Product } from './entities/product.entity';
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
-  @UseGuards(EntitlementGuard)
+  @UseGuards(EntitlementGuard, PermissionGuard)
   @RequiresEntitlement(ResourceType.PRODUCT)
+  @RequiresPermission('products', 'create')
   @ApiResponse({
     status: 409,
     description: 'SKU already exists for this business',
@@ -50,6 +53,8 @@ export class ProductController {
     return this.productService.create(businessId, dto);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('products', 'view')
   @ApiPaginatedResponse(Product)
   @Get()
   findAll(
@@ -62,11 +67,15 @@ export class ProductController {
     return this.productService.findAll(businessId, query);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('products', 'view')
   @Get(':id')
   findOne(@Param('id') id: string, @Param('businessId') businessId: string) {
     return this.productService.findOne(id, businessId);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('products', 'edit')
   @ApiResponse({
     status: 409,
     description: 'SKU already exists for this business',
@@ -80,6 +89,14 @@ export class ProductController {
     return this.productService.update(id, businessId, dto);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('products', 'delete')
+  @ApiResponse({
+    status: 409,
+    description:
+      'Product has existing stock, invoice, or purchase history — ' +
+      'deactivate it instead (set status INACTIVE via PATCH) rather than deleting',
+  })
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string, @Param('businessId') businessId: string) {

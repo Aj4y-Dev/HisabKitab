@@ -42,10 +42,12 @@ export class BusinessAccessGuard implements CanActivate {
       throw new ForbiddenException('Not authenticated');
     }
 
-    request.businessRole = await this.businessAccessService.assertAccess(
+    const { role, staffId } = await this.businessAccessService.assertAccess(
       businessId,
       user.id,
     );
+    request.businessRole = role;
+    request.staffId = staffId;
     return true;
   }
 }

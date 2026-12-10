@@ -17,6 +17,8 @@ import { PurchaseQueryDto } from './dto/purchase-query.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
 import { Purchase } from './entities/purchase.entity';
+import { PermissionGuard } from 'src/permissions/permission.guard';
+import { RequiresPermission } from 'src/permissions/requires-permission.decorator';
 
 @ApiTags('Purchases')
 @ApiBearerAuth()
@@ -31,6 +33,8 @@ import { Purchase } from './entities/purchase.entity';
 export class PurchaseController {
   constructor(private readonly purchaseService: PurchaseService) {}
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('purchases', 'create')
   @ApiResponse({
     status: 400,
     description:
@@ -44,6 +48,8 @@ export class PurchaseController {
     return this.purchaseService.create(businessId, dto);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('purchases', 'view')
   @ApiPaginatedResponse(Purchase)
   @Get()
   findAll(
@@ -53,11 +59,15 @@ export class PurchaseController {
     return this.purchaseService.findAll(businessId, query);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('purchases', 'view')
   @Get(':id')
   findOne(@Param('id') id: string, @Param('businessId') businessId: string) {
     return this.purchaseService.findOne(id, businessId);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('purchases', 'edit')
   @ApiResponse({ status: 400, description: 'Invalid status transition' })
   @Patch(':id/status')
   updateStatus(
@@ -68,6 +78,8 @@ export class PurchaseController {
     return this.purchaseService.updateStatus(id, businessId, dto.status);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('purchases', 'edit')
   @ApiResponse({
     status: 400,
     description: 'Already fully paid, or payment exceeds the remaining balance',

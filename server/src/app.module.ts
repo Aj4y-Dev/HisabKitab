@@ -33,6 +33,7 @@ import { BudgetModule } from './budget/budget.module';
 import { BillModule } from './bill/bill.module';
 import { LoanModule } from './loan/loan.module';
 import { AuditLogModule } from './audit-logs/audit-logs.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import jwtConfig from './config/jwt.config';
 import adminJwtConfig from './config/admin-jwt.config';
 import paymentGatewaysConfig from './config/payment-gateways.config';
@@ -145,6 +146,7 @@ import { AdminSystemModule } from './admin-system/admin-system.module';
     BillModule,
     LoanModule,
     AuditLogModule,
+    DashboardModule,
     AdminRbacModule,
     AdminAuditModule,
     AdminAuthModule,

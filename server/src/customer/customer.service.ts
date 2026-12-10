@@ -21,10 +21,11 @@ export class CustomerService {
   }
 
   async findAll(businessId: string): Promise<Customer[]> {
-    return this.customerRepo.find({
+    const customers = await this.customerRepo.find({
       where: { businessId },
       order: { createdAt: 'DESC' },
     });
+    return this.attachLastActivity(customers);
   }
 
   async findOne(id: string, businessId: string): Promise<Customer> {
@@ -36,7 +37,46 @@ export class CustomerService {
       throw new NotFoundException('Customer not found');
     }
 
-    return customer;
+    const [withActivity] = await this.attachLastActivity([customer]);
+    return withActivity;
+  }
+
+  /**
+   * backend-gaps.md #20: lastActivityAt, computed as the most recent of
+   * each customer's invoices/khata entries — one round trip regardless of
+   * how many customers are passed in.
+   */
+  private async attachLastActivity(
+    customers: Customer[],
+  ): Promise<Customer[]> {
+    if (customers.length === 0) {
+      return customers;
+    }
+
+    const ids = customers.map((c) => c.id);
+    const rows: { customer_id: string; last_activity: Date }[] =
+      await this.customerRepo.manager.query(
+        `SELECT customer_id, MAX(created_at) AS last_activity FROM (
+           SELECT customer_id, created_at FROM invoices WHERE customer_id = ANY($1)
+           UNION ALL
+           SELECT customer_id, created_at FROM khata_entries WHERE customer_id = ANY($1)
+         ) activity
+         GROUP BY customer_id`,
+        [ids],
+      );
+
+    const lastActivityByCustomer = new Map(
+      rows.map((r) => [r.customer_id, r.last_activity]),
+    );
+
+    for (const customer of customers) {
+      const lastActivity = lastActivityByCustomer.get(customer.id);
+      customer.lastActivityAt = lastActivity
+        ? new Date(lastActivity).toISOString()
+        : null;
+    }
+
+    return customers;
   }
 
   async update(

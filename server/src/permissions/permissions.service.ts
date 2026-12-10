@@ -4,12 +4,15 @@ import { Repository } from 'typeorm';
 import { Permission } from './entities/permission.entity';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
+import { BusinessAccessService } from 'src/common/access-control/business-access.service';
+import { fullAccessMap } from './permission-catalog';
 
 @Injectable()
 export class PermissionService {
   constructor(
     @InjectRepository(Permission)
     private readonly permissionRepo: Repository<Permission>,
+    private readonly businessAccessService: BusinessAccessService,
   ) {}
 
   async create(dto: CreatePermissionDto): Promise<Permission> {
@@ -79,5 +82,35 @@ export class PermissionService {
       where: { staffId, resource, action },
     });
     return permission?.granted ?? false;
+  }
+
+  /**
+   * GET /me/permissions?businessId= (backend-gaps.md #3): the caller's own
+   * effective permissions for that business. The OWNER gets every
+   * resource:action in the catalog; a staff member gets exactly their
+   * granted Permission rows, grouped by resource.
+   */
+  async getEffectivePermissions(
+    businessId: string,
+    userId: string,
+  ): Promise<Record<string, string[]>> {
+    const { role, staffId } = await this.businessAccessService.assertAccess(
+      businessId,
+      userId,
+    );
+
+    if (role === 'OWNER' || !staffId) {
+      return fullAccessMap();
+    }
+
+    const rows = await this.permissionRepo.find({
+      where: { staffId, granted: true },
+    });
+
+    const map: Record<string, string[]> = {};
+    for (const row of rows) {
+      (map[row.resource] ??= []).push(row.action);
+    }
+    return map;
   }
 }

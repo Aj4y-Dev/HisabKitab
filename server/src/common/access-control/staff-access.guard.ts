@@ -18,9 +18,9 @@ import { BusinessAccessService } from './business-access.service';
  * directly. This resolves :staffId to the business it belongs to first,
  * then runs the same ownership check via BusinessAccessService.
  *
- * On success, stashes `request.businessRole` the same way
- * BusinessAccessGuard does, so @RequireBusinessRole(...) works unchanged
- * on routes guarded by either.
+ * On success, stashes `request.businessRole`/`request.staffId` the same
+ * way BusinessAccessGuard does, so @RequireBusinessRole(...)/
+ * @RequiresPermission(...) work unchanged on routes guarded by either.
  */
 @Injectable()
 export class StaffAccessGuard implements CanActivate {
@@ -49,10 +49,14 @@ export class StaffAccessGuard implements CanActivate {
       throw new NotFoundException('Staff member not found');
     }
 
-    request.businessRole = await this.businessAccessService.assertAccess(
-      staff.businessId,
-      user.id,
-    );
+    // Note: this is the CALLER's own staffId (if they're staff themselves,
+    // e.g. an ADMIN managing another staff member's permissions) — not
+    // necessarily the :staffId route param, which names the staff member
+    // being acted ON.
+    const { role, staffId: callerStaffId } =
+      await this.businessAccessService.assertAccess(staff.businessId, user.id);
+    request.businessRole = role;
+    request.staffId = callerStaffId;
     return true;
   }
 }

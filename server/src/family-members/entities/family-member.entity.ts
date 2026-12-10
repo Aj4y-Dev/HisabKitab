@@ -22,8 +22,11 @@ export class FamilyMember {
   @Column({ type: 'uuid' })
   family_id!: string;
 
-  @Column({ type: 'uuid' })
-  account_id!: string;
+  // Nullable (backend-gaps.md #6): a "tracked only" member — a child or
+  // dependent budgeted for but without their own login — has no account
+  // until/unless they're later invited to claim one.
+  @Column({ type: 'uuid', nullable: true })
+  account_id!: string | null;
 
   @Column({ type: 'varchar' })
   name!: string;

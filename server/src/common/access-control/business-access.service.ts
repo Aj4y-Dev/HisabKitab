@@ -29,12 +29,16 @@ export class BusinessAccessService {
   ) {}
 
   /**
-   * Returns 'OWNER' or the staff member's role string if the user has
-   * access to the business; throws NotFoundException if the business
-   * doesn't exist, or ForbiddenException if the user has no relationship
-   * to it.
+   * Returns the caller's role ('OWNER' or the staff member's role string)
+   * plus their staffId (null for the OWNER) if the user has access to the
+   * business; throws NotFoundException if the business doesn't exist, or
+   * ForbiddenException if the user has no relationship to it. staffId is
+   * what PermissionGuard uses to look up granted Permission rows.
    */
-  async assertAccess(businessId: string, userId: string): Promise<string> {
+  async assertAccess(
+    businessId: string,
+    userId: string,
+  ): Promise<{ role: string; staffId: string | null }> {
     const business = await this.businessRepo.findOne({
       where: { id: businessId },
     });
@@ -55,7 +59,7 @@ export class BusinessAccessService {
     }
 
     if (business.accountId === userId) {
-      return 'OWNER';
+      return { role: 'OWNER', staffId: null };
     }
 
     const staff = await this.staffRepo.findOne({
@@ -70,6 +74,6 @@ export class BusinessAccessService {
       throw new ForbiddenException('You do not have access to this business');
     }
 
-    return staff.role ?? 'STAFF';
+    return { role: staff.role ?? 'STAFF', staffId: staff.id };
   }
 }

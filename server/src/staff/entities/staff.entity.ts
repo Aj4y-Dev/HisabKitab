@@ -6,7 +6,9 @@ import {
   OneToMany,
   JoinColumn,
   CreateDateColumn,
+  Index,
 } from 'typeorm';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { Business } from 'src/businesses/entities/business.entity';
 import { User } from 'src/auth/entities/auth.entity';
 import { Permission } from 'src/permissions/entities/permission.entity';
@@ -61,6 +63,28 @@ export class Staff {
 
   @OneToMany(() => Permission, (permission) => permission.staff)
   permissions!: Permission[];
+
+  // Single-use, hashed at rest — same convention as PlatformAdmin's invite
+  // token (admin-auth/entities/platform-admin.entity.ts). Set by
+  // StaffService.invite/resendInvite, cleared the moment accept succeeds.
+  @ApiHideProperty()
+  @Index({ unique: true })
+  @Column({
+    name: 'invite_token_hash',
+    type: 'varchar',
+    nullable: true,
+    select: false,
+  })
+  inviteTokenHash!: string | null;
+
+  @ApiHideProperty()
+  @Column({
+    name: 'invite_token_expires',
+    type: 'timestamptz',
+    nullable: true,
+    select: false,
+  })
+  inviteTokenExpires!: Date | null;
 
   @CreateDateColumn({ name: 'joined_at', type: 'timestamptz' })
   joinedAt!: Date;

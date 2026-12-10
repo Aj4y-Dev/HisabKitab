@@ -99,4 +99,9 @@ export class Customer {
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
+
+  // Not persisted — the most recent of this customer's invoices/khata
+  // entries, computed by CustomerService on every read (backend-gaps.md
+  // #20). Deliberately not denormalized into a stored column.
+  lastActivityAt?: string | null;
 }

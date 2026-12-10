@@ -5,6 +5,8 @@ import { BusinessAccessGuard } from 'src/common/access-control/business-access.g
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { PermissionGuard } from 'src/permissions/permission.guard';
+import { RequiresPermission } from 'src/permissions/requires-permission.decorator';
 
 @ApiTags('Invoice Items')
 @ApiBearerAuth()
@@ -19,6 +21,8 @@ import { FeatureKey } from 'src/plans/enums';
 export class InvoiceItemController {
   constructor(private readonly invoiceItemService: InvoiceItemService) {}
 
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('invoices', 'view')
   @Get('invoices/:invoiceId/items')
   findAllForInvoice(
     @Param('invoiceId') invoiceId: string,
@@ -27,8 +31,9 @@ export class InvoiceItemController {
     return this.invoiceItemService.findAllForInvoice(invoiceId, businessId);
   }
 
-  @UseGuards(FeatureGuard)
+  @UseGuards(FeatureGuard, PermissionGuard)
   @RequiresFeature(FeatureKey.REPORTS)
+  @RequiresPermission('reports', 'view')
   @ApiResponse({ status: 400, description: 'Invalid from/to date' })
   @Get('reports/product-sales')
   getProductSalesSummary(

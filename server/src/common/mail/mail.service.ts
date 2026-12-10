@@ -181,6 +181,58 @@ export class MailService {
     }
   }
 
+  async sendStaffInvite(
+    email: string,
+    acceptUrl: string,
+    businessName: string,
+    role: string,
+  ) {
+    try {
+      const info = await this.transporter.sendMail({
+        from: process.env.MAIL_FROM,
+        to: email,
+        subject: `You've been invited to join ${businessName} on HisabKitab`,
+        html: `
+        <h2>Staff invitation</h2>
+
+        <p>
+          You've been invited to join <strong>${businessName}</strong> on
+          HisabKitab as <strong>${role}</strong>.
+        </p>
+
+        <p>
+          Click the button below to log in or register, then accept the
+          invitation:
+        </p>
+
+        <a
+          href="${acceptUrl}"
+          style="
+            display:inline-block;
+            padding:12px 24px;
+            background:#2563eb;
+            color:#ffffff;
+            text-decoration:none;
+            border-radius:6px;
+          "
+        >
+          Accept Invite
+        </a>
+
+        <p>This link expires in <strong>7 days</strong>.</p>
+
+        <p>If you weren't expecting this invitation, you can safely ignore this email.</p>
+      `,
+      });
+
+      console.log('Staff invite email sent');
+      console.log(info.messageId);
+    } catch (error) {
+      console.error('Failed to send staff invite email');
+      console.error(error);
+    }
+  }
+
   // Deliberately never includes WHY the account was deleted or any
   // admin note — see AdminAccountsService.softDelete and the Phase 7
   // purge job's own comment on this.

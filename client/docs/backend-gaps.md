@@ -7,7 +7,12 @@ builds and when `NEXT_PUBLIC_API_MOCKING` is off). Each entry is the target
 contract the real backend should match so swapping the mock for the real
 endpoint is a no-op for the UI.
 
-## 1. Public plans listing
+## 1. Public plans listing — DONE (2026-12-10)
+
+`GET /plans` is live, matching the contract below exactly except: `slug`
+is the real `PlanType` value (`free`/`basic`/`pro`/`enterprise`), not a
+marketing name, and `isPopular` is always absent (no such column exists
+yet). See `server/docs/frontend-changes.md` Phase 9.
 
 `GET /plans` (public, no auth) — used on the pricing page and upgrade dialogs.
 
@@ -32,7 +37,16 @@ type Plan = {
 Currently `GET /subscription/me` exists and is used for plan status, but
 there is no endpoint to list the available plans themselves.
 
-## 2. Staff invite flow
+## 2. Staff invite flow — DONE (2026-12-10)
+
+All three routes are live exactly as specified below. One addition not in
+the original draft: `POST /businesses/:businessId/staff/:id/invite/resend`
+regenerates and re-sends the token (`400` once already accepted, or with
+no email on file). Revoke needs no new endpoint — the existing
+`DELETE /businesses/:businessId/staff/:id` already removes a pending
+invite. Phone-only invites are recorded but not actually delivered
+anywhere — no SMS provider exists in this codebase. See
+`server/docs/frontend-changes.md` Phase 9.
 
 - `POST /businesses/:businessId/staff/invite` — body `{ email?: string; phone?: string; role: string }` (one of email/phone required). Returns `{ id, status: "pending", invitedAt }`.
 - `GET /invite/:token` (public) — resolves an invite token to `{ businessName, role, inviterName, expiresAt }` so the accept page can render context before the user logs in or registers.
@@ -42,7 +56,19 @@ UI: `/invite/[token]` page offers "Log in" or "Register" (reusing existing
 auth flows), then calls accept. Staff list page shows pending invites with a
 resend/revoke action.
 
-## 3. Permission catalog + effective permissions
+## 3. Permission catalog + effective permissions — DONE (2026-12-10)
+
+Both routes are live matching the contract below exactly. Enforcement is
+now real, not just a data model: `GET /permissions/catalog`'s resources
+(`products`, `categories`, `customers`, `suppliers`, `invoices`,
+`purchases`, `stock`, `khata`, `staff`, `reports`) are each actually
+checked by a `PermissionGuard` on every mutation and list/detail read
+under `businesses/:businessId/...`. A staff member with no granted
+permissions can do nothing on these routes (gets a normal `403`); the
+OWNER is never blocked. Managing `Permission` rows is OWNER-only. See
+`server/docs/frontend-changes.md` Phase 9.
+
+
 
 - `GET /permissions/catalog` (public or authed) — returns the full set of resources and actions the UI can gate on:
   ```ts
@@ -68,7 +94,14 @@ in the catalog; the `staff-view` scenario returns a reduced set (notably no
 revenue KPIs/top products for a non-owner, for instance — can actually be
 exercised end to end against something other than the always-owner default.
 
-## 4. Supplier ledger
+## 4. Supplier ledger — DONE (2026-12-10)
+
+Live, matching the contract below with two differences: `type` can also
+be `"adjustment"` (manual corrections on this ledger, not in the
+original draft), and `reference` is always a fallback string (the linked
+purchase id, truncated, or `"Adjustment"`) since `Purchase` has no
+human-readable purchase number field, unlike `Invoice.invoiceNumber`. See
+`server/docs/frontend-changes.md` Phase 9.
 
 `GET /businesses/:businessId/suppliers/:supplierId/ledger` — paginated, same
 shape as the existing customer khata ledger:
@@ -87,7 +120,14 @@ type SupplierLedgerEntry = {
 // response: { data: SupplierLedgerEntry[], meta: { total, page, limit } }
 ```
 
-## 5. Flat stock-transactions endpoint
+## 5. Flat stock-transactions endpoint — DONE (2026-12-10)
+
+Live, matching the contract below with two differences: `reference` is
+always `null` (no structured invoice/purchase reference id exists on
+this table, only a free-text `reason` that may embed one as text, e.g.
+`"Invoice INV-000012"`); `performedBy` can be `null` in practice
+(SALE/RETURN transactions, written from the invoice flow, never set it).
+See `server/docs/frontend-changes.md` Phase 9.
 
 `GET /businesses/:businessId/stock-transactions` — paginated, filterable by
 product, type, date range, and who performed it:
@@ -120,7 +160,13 @@ separate purchase/invoice data — it waits for this single endpoint. Mocked
 in full in `src/mocks/handlers-business.ts` (stateful, not faker-random —
 mutations from stock-in/stock-out/adjustment actually append to this log).
 
-## 6. Family member `accountId` should be optional
+## 6. Family member `accountId` should be optional — DONE (2026-12-10)
+
+`account_id` is now nullable on `FamilyMember` and optional on
+`POST /families/:familyId/members`. No claim/invite flow to attach an
+account to an existing "tracked only" member exists yet — that's a
+future gap, not covered here. See `server/docs/frontend-changes.md`
+Phase 9.
 
 `FamilyMember` currently requires an `accountId` (a real user account) to
 create a member. Family workspaces need to support members who don't have
@@ -129,7 +175,15 @@ for budgeting. Request shape should allow `accountId` to be omitted, with
 the member existing as a "tracked only" record until/unless they're invited
 to claim an account later.
 
-## 7. Business settings: VAT/tax + invoice prefix fields
+## 7. Business settings: VAT/tax + invoice prefix fields — DONE (2026-12-10)
+
+`vatNumber`/`panNumber` already existed before this pass (this gap's
+description was stale). New: `invoiceNumberPrefix` (replaces the
+hardcoded `INV-` for that business's invoice numbers once set) and
+`defaultTaxRate` — used as the fallback `taxRate` for a new product that
+doesn't specify its own, not applied invoice-by-invoice (tax is still
+always computed per-line from each product's own `taxRate`). See
+`server/docs/frontend-changes.md` Phase 9.
 
 `Business` has no fields for:
 - `vatNumber` / `panNumber` tax identifiers beyond what's already exposed
@@ -196,7 +250,13 @@ paginated envelope. The UI was built against this real shape. No backend
 change needed — noting it here so it isn't "fixed" into pagination later
 without a matching UI change.
 
-## 13. Business overview dashboard aggregate
+## 13. Business overview dashboard aggregate — DONE (2026-12-10)
+
+Live, matching the contract below exactly, including the "trend is
+always `trendDays` long regardless of from/to" and "receivables/payables
+are current snapshots" rules. Gated by `reports:view` (gap #3) — this is
+the real server-side backing for "hide revenue KPIs for a non-owner".
+See `server/docs/frontend-changes.md` Phase 9.
 
 `GET /businesses/:businessId/dashboard?from=&to=&trendDays=` — the Phase 4
 business overview page intentionally does **not** compose its KPIs client-side
@@ -266,7 +326,13 @@ taking `{ productIds: string[] }` and returning a draft purchase (or one per
 inferred supplier, if products span suppliers) for the user to review and
 confirm.
 
-## 16. Product delete doesn't check for history
+## 16. Product delete doesn't check for history — DONE (2026-12-10)
+
+`DELETE .../products/:id` now returns `409` ("deactivate it instead") if
+the product has any stock transaction, invoice item, or purchase item
+referencing it, before `remove()` ever runs. Every product response
+(list and detail) now also includes `hasHistory: boolean`, computed the
+same way. See `server/docs/frontend-changes.md` Phase 9.
 
 `ProductService.remove()` (server/src/product/product.service.ts) calls
 `productRepo.remove(product)` unconditionally — no check for existing stock
@@ -281,7 +347,12 @@ when it's actually safe). The real server should add the same check — likely
 a single `EXISTS` query across stock_transactions/invoice_items/purchase_items
 — and return a 409 with a message, before `remove()` ever runs.
 
-## 17. Feature flags not exposed on GET /subscription/me
+## 17. Feature flags not exposed on GET /subscription/me — DONE (2026-12-10)
+
+`GET /subscription/me` now includes `features: { family_module_enabled, reports_enabled, export_enabled }`
+alongside the existing `plan`/`status`/`usage`, via a new
+`EntitlementService.getFeatures()`. See
+`server/docs/frontend-changes.md` Phase 9.
 
 The server has the full entitlement model for this (`Plan` → `PlanFeature`
 rows, keyed by `FeatureKey` — `family_module_enabled` / `reports_enabled` /
@@ -311,7 +382,16 @@ endpoint once movement history is large enough that "fetch everything,
 then filter" stops being reasonable — gap #14's target contract still
 applies for that.
 
-## 19. CreateInvoiceDto has no line items at all
+## 19. CreateInvoiceDto has no line items at all — DONE (already real; stale gap)
+
+Turned out this was already fully built when this pass started —
+`CreateInvoiceDto` already had `items: {productId, quantity, discount?}[]`,
+and invoice creation already computed pricing/tax/totals server-side,
+deducted stock, wrote a khata credit-sale entry for `CREDIT` invoices,
+and did it all in one transaction, exactly matching the "required
+contract" the client team asked this pass to confirm. Not built (and not
+requested beyond this pass): `unitPrice` override, `status: DRAFT` on
+create, `cashReceivedNow`. See `server/docs/frontend-changes.md` Phase 9.
 
 `CreateInvoiceDto` (`customerId?`, `invoiceDiscount?`, `paymentMethod`,
 `notes?`) doesn't include anything resembling cart line items, and there's
@@ -326,7 +406,14 @@ discount? }[], cashReceivedNow? }` — `items` and `status` and
 `CreateInvoiceDto` needs an `items` array added before a POS can be built
 against the actual API.
 
-## 20. Invoice has no amountPaid/due, and Customer has no lastActivity
+## 20. Invoice has no amountPaid/due, and Customer has no lastActivity — DONE (2026-12-10)
+
+Both halves are live. `Invoice` now has a real `amountPaid` column plus
+a non-persisted `due` (`total - amountPaid`) attached on every response;
+status is recomputed automatically when a linked khata payment arrives
+(see gap #21). `Customer` now has `lastActivityAt`, computed by query
+(most recent invoice or khata entry) on every response, not stored. See
+`server/docs/frontend-changes.md` Phase 9.
 
 Two small additions the mock makes that the real response shapes don't
 have:
@@ -345,7 +432,14 @@ have:
   implementation would most naturally compute this with a query, not store
   it denormalized.
 
-## 21. Recording a payment against a specific invoice has no documented link
+## 21. Recording a payment against a specific invoice has no documented link — DONE (2026-12-10)
+
+This is now the real, documented backend behavior (previously only true
+in the mock): `referenceId`, when it resolves to an invoice id on the
+same business, applies the payment to that invoice's `amountPaid`/status
+atomically with the khata entry. `400` if the invoice is
+`CANCELLED`/`DRAFT`/already `PAID`, or the amount exceeds what's due.
+See `server/docs/frontend-changes.md` Phase 9.
 
 `POST .../khata/payment` (`RecordEntryDto`: `amount`, `referenceId?`,
 `notes?`) has an optional `referenceId`, which strongly suggests payments
@@ -359,7 +453,14 @@ that invoice's `amountPaid` and recomputes its status (`ISSUED` ->
 real backend behaves (or documenting it if it doesn't exist yet), since the
 invoice detail page's "Record payment" button relies on it.
 
-## 22. Invoice cancellation side effects aren't documented anywhere
+## 22. Invoice cancellation side effects aren't documented anywhere — DONE (already real; now documented)
+
+This was already fully implemented when this pass started — cancelling
+restocks every line and reverses the unpaid khata balance, exactly
+matching the gap's proposed contract, all in one transaction. It's now
+documented in Swagger (`@ApiOperation` on `PATCH .../invoices/:id/status`)
+instead of being an undocumented behavior you'd only discover by reading
+the service code. See `server/docs/frontend-changes.md` Phase 9.
 
 Nothing in the Swagger spec says what cancelling an invoice should do to
 stock or to a customer's khata balance. The mock's cancel transition

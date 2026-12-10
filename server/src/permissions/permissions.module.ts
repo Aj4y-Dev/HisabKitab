@@ -1,14 +1,26 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { PermissionService } from './permissions.service';
 import { PermissionController } from './permissions.controller';
+import { PermissionCatalogController } from './permission-catalog.controller';
+import { MePermissionsController } from './me-permissions.controller';
+import { PermissionGuard } from './permission.guard';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Permission } from './entities/permission.entity';
 import { AccessControlModule } from 'src/common/access-control/access-control.module';
 
+// @Global() so PermissionGuard (referenced by class in @UseGuards(...)
+// across many feature controllers — products, invoices, customers, etc.)
+// resolves without every one of those modules importing this one, same
+// convention as AccessControlModule for BusinessAccessGuard.
+@Global()
 @Module({
   imports: [TypeOrmModule.forFeature([Permission]), AccessControlModule],
-  controllers: [PermissionController],
-  providers: [PermissionService],
-  exports: [PermissionService],
+  controllers: [
+    PermissionController,
+    PermissionCatalogController,
+    MePermissionsController,
+  ],
+  providers: [PermissionService, PermissionGuard],
+  exports: [PermissionService, PermissionGuard],
 })
 export class PermissionsModule {}

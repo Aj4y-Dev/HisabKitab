@@ -12,6 +12,7 @@ import {
 } from './entities/supplier-transaction.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
+import { SupplierLedgerEntryDto } from './dto/supplier-ledger-entry.dto';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 import {
   PaginatedResult,
@@ -35,6 +36,8 @@ export class SupplierService {
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(Supplier)
     private readonly supplierRepo: Repository<Supplier>,
+    @InjectRepository(SupplierTransaction)
+    private readonly supplierTxnRepo: Repository<SupplierTransaction>,
   ) {}
 
   async create(businessId: string, dto: CreateSupplierDto): Promise<Supplier> {
@@ -91,6 +94,56 @@ export class SupplierService {
   async remove(id: string, businessId: string): Promise<void> {
     const supplier = await this.findOne(id, businessId);
     await this.supplierRepo.remove(supplier);
+  }
+
+  async findLedger(
+    supplierId: string,
+    businessId: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<SupplierLedgerEntryDto>> {
+    await this.findOne(supplierId, businessId); // 404 if missing/wrong business
+
+    const { page, limit, from, to } = query;
+    const qb = this.supplierTxnRepo
+      .createQueryBuilder('txn')
+      .where('txn.supplier_id = :supplierId', { supplierId })
+      .andWhere('txn.business_id = :businessId', { businessId });
+
+    if (from) {
+      qb.andWhere('txn.created_at >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('txn.created_at <= :to', { to });
+    }
+
+    qb.orderBy('txn.created_at', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+
+    const entries: SupplierLedgerEntryDto[] = rows.map((txn) => {
+      const amount = Number(txn.amount);
+      const isDebit =
+        txn.type === SupplierTransactionType.PURCHASE ||
+        (txn.type === SupplierTransactionType.ADJUSTMENT && amount > 0);
+
+      return {
+        id: txn.id,
+        date: txn.createdAt.toISOString(),
+        type: txn.type.toLowerCase() as 'purchase' | 'payment' | 'adjustment',
+        reference:
+          txn.reason ??
+          (txn.purchaseId
+            ? `Purchase ${txn.purchaseId.slice(0, 8)}`
+            : 'Adjustment'),
+        debit: isDebit ? Math.abs(amount) : 0,
+        credit: isDebit ? 0 : Math.abs(amount),
+        runningBalance: Number(txn.balanceAfter),
+      };
+    });
+
+    return paginate(entries, total, page, limit);
   }
 
   /**
@@ -236,7 +289,12 @@ export class SupplierService {
       businessId,
       supplierId: id,
       type,
-      amount: Math.abs(amount),
+      // PURCHASE/PAYMENT amounts are always positive (the type says the
+      // direction); an ADJUSTMENT's sign is the only thing that says
+      // which way it moved the balance, so it's kept as-is here — same
+      // convention as KhataEntry.amount for CREDIT_SALE/PAYMENT vs
+      // ADJUSTMENT.
+      amount: isSignedAmount ? amount : Math.abs(amount),
       balanceAfter: newBalance,
       purchaseId: purchaseId ?? null,
       reason: reason ?? null,
