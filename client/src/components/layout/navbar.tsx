@@ -145,7 +145,7 @@ export default function Navbar() {
                 );
               })}
 
-              <p className="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">
+              <p className="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Resources
               </p>
               {resourceLinks.map((item) => (

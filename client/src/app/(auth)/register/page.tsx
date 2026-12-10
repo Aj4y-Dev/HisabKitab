@@ -175,15 +175,12 @@ function RegisterPageInner() {
   }
 
   // ---- Step 1: Register ----
+  // Client-side format/required checks disabled for now so the mock flow
+  // can be clicked through with placeholder input — the mock backend
+  // accepts whatever's submitted regardless.
   function validateRegister() {
-    const next: Partial<RegisterForm> = {};
-    if (!registerForm.fullName.trim()) next.fullName = "Enter your full name.";
-    if (!registerForm.email.trim()) next.email = "Enter your email address.";
-    else if (!/^\S+@\S+\.\S+$/.test(registerForm.email))
-      next.email = "Enter a valid email address.";
-    if (!registerForm.phone.trim()) next.phone = "Enter a phone number.";
-    setRegisterErrors(next);
-    return Object.keys(next).length === 0;
+    setRegisterErrors({});
+    return true;
   }
 
   async function handleRegisterSubmit(e: FormEvent) {
@@ -221,10 +218,7 @@ function RegisterPageInner() {
   async function handleOtpSubmit(e: FormEvent) {
     e.preventDefault();
     setOtpError(null);
-    if (!/^\d{6}$/.test(otp)) {
-      setOtpError("Enter the 6-digit code.");
-      return;
-    }
+    // Format check disabled for mock testing — the mock accepts any code.
     if (!registrationToken) {
       setOtpError("Something went wrong — please restart registration.");
       return;
@@ -288,15 +282,10 @@ function RegisterPageInner() {
   }
 
   // ---- Step 4: Set password ----
+  // Strength/confirm-match checks disabled for mock testing.
   function validatePassword() {
-    const next: Partial<PasswordForm> = {};
-    if (!passwordForm.password) next.password = "Create a password.";
-    else if (passwordForm.password.length < 8)
-      next.password = "Use at least 8 characters.";
-    if (passwordForm.confirmPassword !== passwordForm.password)
-      next.confirmPassword = "Passwords don't match.";
-    setPasswordErrors(next);
-    return Object.keys(next).length === 0;
+    setPasswordErrors({});
+    return true;
   }
 
   async function handlePasswordSubmit(e: FormEvent) {

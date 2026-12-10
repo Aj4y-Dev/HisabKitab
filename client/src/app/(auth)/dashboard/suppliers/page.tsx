@@ -1000,7 +1000,7 @@ export default function SuppliersPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Suppliers
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Manage suppliers, track purchases, and stay on top of what you owe.
           </p>
         </div>
@@ -1048,7 +1048,7 @@ export default function SuppliersPage() {
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
           <input
@@ -1077,7 +1077,7 @@ export default function SuppliersPage() {
             <option value="inactive">Inactive</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -1097,7 +1097,7 @@ export default function SuppliersPage() {
             <option value="due">Due</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -1117,7 +1117,7 @@ export default function SuppliersPage() {
             <option value="month">Last 30 days</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -1129,28 +1129,28 @@ export default function SuppliersPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border dark:border-dark-border bg-pale-blue-grey/50 dark:bg-dark-surface-2/50">
-                <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+                <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                   Supplier
                 </th>
-                <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+                <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                   Contact
                 </th>
-                <th className="hidden px-4 py-3 font-medium text-muted dark:text-dark-muted lg:table-cell">
+                <th className="hidden px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted lg:table-cell">
                   Address
                 </th>
-                <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+                <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                   Total purchases
                 </th>
-                <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+                <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                   Outstanding
                 </th>
-                <th className="hidden px-4 py-3 font-medium text-muted dark:text-dark-muted md:table-cell">
+                <th className="hidden px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted md:table-cell">
                   Last purchase
                 </th>
-                <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+                <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                   Payment
                 </th>
-                <th className="px-4 py-3 font-medium text-muted dark:text-dark-muted">
+                <th className="px-4 py-3 font-medium text-muted-foreground dark:text-dark-muted">
                   Status
                 </th>
                 <th className="px-4 py-3" />
@@ -1178,13 +1178,13 @@ export default function SuppliersPage() {
                           {s.name}
                         </button>
                         {s.email && (
-                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted dark:text-dark-muted">
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground dark:text-dark-muted">
                             <Mail className="h-3 w-3" strokeWidth={2} />
                             {s.email}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-muted dark:text-dark-muted">
+                      <td className="px-4 py-3 text-muted-foreground dark:text-dark-muted">
                         <p className="text-charcoal dark:text-dark-text">
                           {s.contactPerson}
                         </p>
@@ -1193,7 +1193,7 @@ export default function SuppliersPage() {
                           {s.phone}
                         </p>
                       </td>
-                      <td className="hidden px-4 py-3 text-muted dark:text-dark-muted lg:table-cell">
+                      <td className="hidden px-4 py-3 text-muted-foreground dark:text-dark-muted lg:table-cell">
                         {s.address}
                       </td>
                       <td className="px-4 py-3 font-medium text-charcoal dark:text-dark-text">
@@ -1202,7 +1202,7 @@ export default function SuppliersPage() {
                       <td className="px-4 py-3 font-medium text-charcoal dark:text-dark-text">
                         {formatNPR(summary.outstanding)}
                       </td>
-                      <td className="hidden px-4 py-3 text-muted dark:text-dark-muted md:table-cell">
+                      <td className="hidden px-4 py-3 text-muted-foreground dark:text-dark-muted md:table-cell">
                         {summary.lastPurchaseDate
                           ? formatDate(summary.lastPurchaseDate)
                           : "—"}
@@ -1225,7 +1225,7 @@ export default function SuppliersPage() {
                           className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
                             s.status === "active"
                               ? "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent"
-                              : "bg-pale-blue-grey/60 text-muted dark:bg-dark-surface-2/60 dark:text-dark-muted"
+                              : "bg-pale-blue-grey/60 text-muted-foreground dark:bg-dark-surface-2/60 dark:text-dark-muted"
                           }`}
                         >
                           {s.status === "active" ? "Active" : "Inactive"}
@@ -1237,7 +1237,7 @@ export default function SuppliersPage() {
                             type="button"
                             onClick={() => openProfile(s, "overview")}
                             title="View"
-                            className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
+                            className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
                           >
                             <Eye className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -1245,7 +1245,7 @@ export default function SuppliersPage() {
                             type="button"
                             onClick={() => openProfile(s, "ledger")}
                             title="View ledger"
-                            className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
+                            className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
                           >
                             <BookOpen className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -1253,7 +1253,7 @@ export default function SuppliersPage() {
                             type="button"
                             onClick={() => openEdit(s)}
                             title="Edit"
-                            className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
+                            className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey hover:text-steel-blue dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent cursor-pointer"
                           >
                             <Pencil className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -1261,7 +1261,7 @@ export default function SuppliersPage() {
                             type="button"
                             onClick={() => handleDelete(s.id)}
                             title="Delete"
-                            className="rounded-md p-1.5 text-muted dark:text-dark-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400 cursor-pointer"
+                            className="rounded-md p-1.5 text-muted-foreground dark:text-dark-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -1278,13 +1278,13 @@ export default function SuppliersPage() {
         {filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2 py-14 text-center bg-white dark:bg-dark-surface">
             <Building2
-              className="h-8 w-8 text-muted dark:text-dark-muted"
+              className="h-8 w-8 text-muted-foreground dark:text-dark-muted"
               strokeWidth={1.5}
             />
             <p className="text-sm font-medium text-charcoal dark:text-dark-text">
               No suppliers found
             </p>
-            <p className="text-xs text-muted dark:text-dark-muted">
+            <p className="text-xs text-muted-foreground dark:text-dark-muted">
               Try a different search or filter.
             </p>
           </div>
@@ -1292,7 +1292,7 @@ export default function SuppliersPage() {
 
         {filtered.length > 0 && (
           <div className="flex items-center justify-between border-t border-border dark:border-dark-border bg-white dark:bg-dark-surface px-4 py-3">
-            <p className="text-xs text-muted dark:text-dark-muted">
+            <p className="text-xs text-muted-foreground dark:text-dark-muted">
               Showing {(pageSafe - 1) * PAGE_SIZE + 1}–
               {Math.min(pageSafe * PAGE_SIZE, filtered.length)} of{" "}
               {filtered.length}
@@ -1302,7 +1302,7 @@ export default function SuppliersPage() {
                 type="button"
                 disabled={pageSafe <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-md border border-border dark:border-dark-border text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-md border border-border dark:border-dark-border text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -1313,7 +1313,7 @@ export default function SuppliersPage() {
                 type="button"
                 disabled={pageSafe >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-md border border-border dark:border-dark-border text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-md border border-border dark:border-dark-border text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -1342,7 +1342,7 @@ export default function SuppliersPage() {
                   title={formatNPR(m.amount)}
                 />
               </div>
-              <span className="text-xs font-medium text-muted dark:text-dark-muted">
+              <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                 {m.month}
               </span>
             </div>
@@ -1365,7 +1365,7 @@ export default function SuppliersPage() {
                   <span className="truncate font-medium text-charcoal dark:text-dark-text">
                     {i + 1}. {t.supplier.name}
                   </span>
-                  <span className="shrink-0 pl-2 text-muted dark:text-dark-muted">
+                  <span className="shrink-0 pl-2 text-muted-foreground dark:text-dark-muted">
                     {formatNPR(t.total)}
                   </span>
                 </div>
@@ -1394,7 +1394,7 @@ export default function SuppliersPage() {
           </div>
           <div className="mt-5 space-y-4">
             {topByOutstanding.length === 0 && (
-              <p className="text-xs text-muted dark:text-dark-muted">
+              <p className="text-xs text-muted-foreground dark:text-dark-muted">
                 Nothing outstanding right now.
               </p>
             )}
@@ -1447,7 +1447,7 @@ export default function SuppliersPage() {
                     <span className="truncate font-medium text-charcoal dark:text-dark-text">
                       {i + 1}. {s.name}
                     </span>
-                    <span className="shrink-0 pl-2 text-muted dark:text-dark-muted">
+                    <span className="shrink-0 pl-2 text-muted-foreground dark:text-dark-muted">
                       {s.reliability}%
                     </span>
                   </div>
@@ -1463,7 +1463,7 @@ export default function SuppliersPage() {
               );
             })}
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-muted dark:text-dark-muted">
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground dark:text-dark-muted">
             Reliability reflects how consistently payments are made on time
             against each supplier&apos;s agreed payment terms.
           </p>
@@ -1495,7 +1495,7 @@ export default function SuppliersPage() {
                 <button
                   type="button"
                   onClick={closePanel}
-                  className="rounded-md p-1 text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
+                  className="rounded-md p-1 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
                 >
                   <X className="h-4.5 w-4.5" strokeWidth={2.25} />
                 </button>
@@ -1506,7 +1506,7 @@ export default function SuppliersPage() {
                 className="flex-1 space-y-4 overflow-y-auto px-6 py-5"
               >
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Supplier name
                   </label>
                   <input
@@ -1523,7 +1523,7 @@ export default function SuppliersPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Contact person
                     </label>
                     <input
@@ -1541,7 +1541,7 @@ export default function SuppliersPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Phone number
                     </label>
                     <input
@@ -1558,7 +1558,7 @@ export default function SuppliersPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Email (optional)
                   </label>
                   <input
@@ -1573,7 +1573,7 @@ export default function SuppliersPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Address
                   </label>
                   <input
@@ -1589,7 +1589,7 @@ export default function SuppliersPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       PAN / VAT (optional)
                     </label>
                     <input
@@ -1603,7 +1603,7 @@ export default function SuppliersPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                    <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                       Payment terms
                     </label>
                     <select
@@ -1623,7 +1623,7 @@ export default function SuppliersPage() {
                 </div>
 
                 <div className="rounded-lg border border-border dark:border-dark-border p-3">
-                  <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted dark:text-dark-muted">
+                  <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground dark:text-dark-muted">
                     <Banknote className="h-3.5 w-3.5" strokeWidth={2.25} />
                     Bank details (optional)
                   </p>
@@ -1667,7 +1667,7 @@ export default function SuppliersPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Notes (optional)
                   </label>
                   <textarea
@@ -1682,7 +1682,7 @@ export default function SuppliersPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-muted dark:text-dark-muted">
+                  <label className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                     Status
                   </label>
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -1694,7 +1694,7 @@ export default function SuppliersPage() {
                       className={`rounded-lg border py-2 text-sm font-medium transition-colors cursor-pointer ${
                         form.status === "active"
                           ? "border-steel-blue bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent dark:border-sky-accent"
-                          : "border-border dark:border-dark-border text-muted dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
+                          : "border-border dark:border-dark-border text-muted-foreground dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
                       }`}
                     >
                       Active
@@ -1707,7 +1707,7 @@ export default function SuppliersPage() {
                       className={`rounded-lg border py-2 text-sm font-medium transition-colors cursor-pointer ${
                         form.status === "inactive"
                           ? "border-charcoal bg-pale-blue-grey/70 text-charcoal dark:bg-dark-surface-2 dark:text-dark-text dark:border-dark-muted"
-                          : "border-border dark:border-dark-border text-muted dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
+                          : "border-border dark:border-dark-border text-muted-foreground dark:text-dark-muted hover:border-steel-blue dark:hover:border-sky-accent"
                       }`}
                     >
                       Inactive
@@ -1850,14 +1850,14 @@ function SupplierProfileDrawer({
               <h2 className="truncate text-lg font-semibold text-charcoal dark:text-dark-text">
                 {supplier.name}
               </h2>
-              <p className="mt-0.5 text-sm text-muted dark:text-dark-muted">
+              <p className="mt-0.5 text-sm text-muted-foreground dark:text-dark-muted">
                 {supplier.contactPerson} &middot; {supplier.paymentTerms}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="shrink-0 rounded-md p-1 text-muted dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
+              className="shrink-0 rounded-md p-1 text-muted-foreground dark:text-dark-muted hover:bg-pale-blue-grey dark:hover:bg-dark-surface-2 cursor-pointer"
             >
               <X className="h-4.5 w-4.5" strokeWidth={2.25} />
             </button>
@@ -1876,7 +1876,7 @@ function SupplierProfileDrawer({
               className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
                 supplier.status === "active"
                   ? "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent"
-                  : "bg-pale-blue-grey/60 text-muted dark:bg-dark-surface-2/60 dark:text-dark-muted"
+                  : "bg-pale-blue-grey/60 text-muted-foreground dark:bg-dark-surface-2/60 dark:text-dark-muted"
               }`}
             >
               {supplier.status === "active" ? "Active" : "Inactive"}
@@ -1986,7 +1986,7 @@ function SupplierProfileDrawer({
               className={`border-b-2 px-3 py-3 text-sm font-medium transition-colors cursor-pointer ${
                 tab === t.id
                   ? "border-steel-blue text-steel-blue dark:border-sky-accent dark:text-sky-accent"
-                  : "border-transparent text-muted dark:text-dark-muted hover:text-charcoal dark:hover:text-dark-text"
+                  : "border-transparent text-muted-foreground dark:text-dark-muted hover:text-charcoal dark:hover:text-dark-text"
               }`}
             >
               {t.label}
@@ -2040,14 +2040,14 @@ function SupplierProfileDrawer({
 
               {supplier.bankDetails && (
                 <div className="rounded-lg border border-border dark:border-dark-border p-3">
-                  <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted dark:text-dark-muted">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground dark:text-dark-muted">
                     <Banknote className="h-3.5 w-3.5" strokeWidth={2.25} />
                     Bank details
                   </p>
                   <p className="text-sm text-charcoal dark:text-dark-text">
                     {supplier.bankDetails.bankName}
                   </p>
-                  <p className="text-xs text-muted dark:text-dark-muted">
+                  <p className="text-xs text-muted-foreground dark:text-dark-muted">
                     {supplier.bankDetails.accountName} &middot;{" "}
                     {supplier.bankDetails.accountNumber}
                   </p>
@@ -2056,7 +2056,7 @@ function SupplierProfileDrawer({
 
               {supplier.notes && (
                 <div className="rounded-lg bg-pale-blue-grey/40 dark:bg-dark-surface-2/40 p-3">
-                  <p className="mb-1 text-xs font-semibold text-muted dark:text-dark-muted">
+                  <p className="mb-1 text-xs font-semibold text-muted-foreground dark:text-dark-muted">
                     Notes
                   </p>
                   <p className="text-sm text-charcoal dark:text-dark-text">
@@ -2087,7 +2087,7 @@ function SupplierProfileDrawer({
           {tab === "ledger" && (
             <div className="space-y-2.5">
               {ledger.length === 0 && (
-                <p className="text-sm text-muted dark:text-dark-muted">
+                <p className="text-sm text-muted-foreground dark:text-dark-muted">
                   No transactions yet.
                 </p>
               )}
@@ -2120,7 +2120,7 @@ function SupplierProfileDrawer({
                       <p className="truncate text-sm font-medium text-charcoal dark:text-dark-text">
                         {entry.label}
                       </p>
-                      <p className="truncate text-xs text-muted dark:text-dark-muted">
+                      <p className="truncate text-xs text-muted-foreground dark:text-dark-muted">
                         {entry.description}
                       </p>
                     </div>
@@ -2136,7 +2136,7 @@ function SupplierProfileDrawer({
                       {entry.amount < 0 ? "−" : ""}
                       {formatNPR(Math.abs(entry.amount))}
                     </p>
-                    <p className="text-xs text-muted dark:text-dark-muted">
+                    <p className="text-xs text-muted-foreground dark:text-dark-muted">
                       {formatDate(entry.date)}
                     </p>
                   </div>
@@ -2148,7 +2148,7 @@ function SupplierProfileDrawer({
           {tab === "products" && (
             <div>
               {supplier.suppliedProducts.length === 0 ? (
-                <p className="text-sm text-muted dark:text-dark-muted">
+                <p className="text-sm text-muted-foreground dark:text-dark-muted">
                   No products recorded for this supplier yet.
                 </p>
               ) : (
@@ -2186,7 +2186,7 @@ function SupplierProfileDrawer({
                       <p className="text-sm text-charcoal dark:text-dark-text">
                         {a.description}
                       </p>
-                      <p className="text-xs text-muted dark:text-dark-muted">
+                      <p className="text-xs text-muted-foreground dark:text-dark-muted">
                         {formatDate(a.date)}
                       </p>
                     </div>
@@ -2234,7 +2234,7 @@ function StatCard({
             strokeWidth={2}
           />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>
@@ -2256,7 +2256,7 @@ function MiniStat({
 }) {
   return (
     <div className="rounded-lg border border-border dark:border-dark-border p-3">
-      <p className="text-xs text-muted dark:text-dark-muted">{label}</p>
+      <p className="text-xs text-muted-foreground dark:text-dark-muted">{label}</p>
       <p
         className={`mt-1 text-base font-semibold ${
           accent
@@ -2280,7 +2280,7 @@ function InfoRow({
   return (
     <div className="flex items-center gap-2.5 text-charcoal dark:text-dark-text">
       <Icon
-        className="h-4 w-4 shrink-0 text-muted dark:text-dark-muted"
+        className="h-4 w-4 shrink-0 text-muted-foreground dark:text-dark-muted"
         strokeWidth={2}
       />
       <span className="truncate">{label}</span>

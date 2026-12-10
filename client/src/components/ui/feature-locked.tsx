@@ -21,7 +21,7 @@ export function FeatureLockedContent({ feature, planExpired }: FeatureLockedProp
       <p className="text-sm font-semibold text-charcoal dark:text-dark-text">
         {planExpired ? "Your plan has expired" : "This feature isn't in your plan"}
       </p>
-      <p className="max-w-xs text-xs text-muted dark:text-dark-muted">
+      <p className="max-w-xs text-xs text-muted-foreground dark:text-dark-muted">
         {planExpired
           ? "Renew or upgrade your plan to unlock this again."
           : `"${feature}" is available on a higher plan.`}

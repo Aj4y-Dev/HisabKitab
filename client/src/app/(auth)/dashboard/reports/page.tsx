@@ -99,7 +99,7 @@ export default function ReportsPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">
             Reports
           </h1>
-          <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
             Profit, cash flow, and best-selling items at a glance.
           </p>
         </div>
@@ -115,7 +115,7 @@ export default function ReportsPage() {
             <option value="12m">Last 12 months</option>
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted dark:text-dark-muted"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-dark-muted"
             strokeWidth={2.25}
           />
         </div>
@@ -153,7 +153,7 @@ export default function ReportsPage() {
           <h2 className="text-sm font-semibold text-charcoal dark:text-dark-text">
             Sales vs Purchases
           </h2>
-          <div className="flex items-center gap-4 text-xs text-muted dark:text-dark-muted">
+          <div className="flex items-center gap-4 text-xs text-muted-foreground dark:text-dark-muted">
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-steel-blue dark:bg-sky-accent" />
               Sales
@@ -187,7 +187,7 @@ export default function ReportsPage() {
                   title={formatNPR(d.purchases)}
                 />
               </div>
-              <span className="text-xs font-medium text-muted dark:text-dark-muted">
+              <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
                 {d.month}
               </span>
             </div>
@@ -212,7 +212,7 @@ export default function ReportsPage() {
                   <span className="font-medium text-charcoal dark:text-dark-text">
                     {i + 1}. {item.name}
                   </span>
-                  <span className="text-muted dark:text-dark-muted">
+                  <span className="text-muted-foreground dark:text-dark-muted">
                     {item.unitsSold} units &middot;{" "}
                     <span className="font-medium text-charcoal dark:text-dark-text">
                       {formatNPR(item.revenue)}
@@ -262,7 +262,7 @@ export default function ReportsPage() {
             />
           </div>
 
-          <p className="mt-5 text-xs leading-relaxed text-muted dark:text-dark-muted">
+          <p className="mt-5 text-xs leading-relaxed text-muted-foreground dark:text-dark-muted">
             Based on recorded sales and purchase entries for the selected
             period. Khata dues and supplier dues are not yet settled in cash and
             are excluded from this figure.
@@ -305,7 +305,7 @@ function StatCard({
             strokeWidth={2}
           />
         </div>
-        <span className="text-xs font-medium text-muted dark:text-dark-muted">
+        <span className="text-xs font-medium text-muted-foreground dark:text-dark-muted">
           {label}
         </span>
       </div>
@@ -374,7 +374,7 @@ function CashFlowRow({
           className={`text-sm ${
             emphasis
               ? "font-semibold text-charcoal dark:text-dark-text"
-              : "text-muted dark:text-dark-muted"
+              : "text-muted-foreground dark:text-dark-muted"
           }`}
         >
           {label}

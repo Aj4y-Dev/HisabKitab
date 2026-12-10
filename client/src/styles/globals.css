@@ -85,74 +85,6 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-body {
-  background-color: var(--color-white);
-  color: var(--color-charcoal);
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
-}
-
-.sidebar,
-.navbar {
-  background-color: var(--color-navy);
-  color: var(--color-white);
-}
-
-.btn-primary {
-  background-color: var(--color-steel-blue);
-  color: var(--color-white);
-  border: none;
-  transition: background-color 0.2s ease;
-}
-
-.btn-primary:hover {
-  background-color: var(--color-sky-accent);
-}
-
-.btn-cta,
-.btn-alert {
-  background-color: var(--color-marigold);
-  color: var(--color-charcoal);
-  border: none;
-  transition: background-color 0.2s ease;
-}
-
-.btn-cta:hover {
-  background-color: var(--color-marigold-dark);
-}
-
-.card,
-.section-bg {
-  background-color: var(--color-pale-blue-grey);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-}
-
-.badge-due {
-  background-color: var(--color-marigold);
-  color: var(--color-charcoal);
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.text-muted {
-  color: var(--color-muted-text);
-}
-
-html {
-  scroll-behavior: smooth;
-  scrollbar-gutter: stable;
-}
-
-html.dark body {
-  background-color: var(--color-dark-bg);
-  color: var(--color-dark-text);
-}
-
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
@@ -309,19 +241,69 @@ html.dark body {
   }
   body {
     @apply bg-background text-foreground;
+    font-family:
+      system-ui,
+      -apple-system,
+      sans-serif;
   }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
   }
-  /* Base-layer default link color so any Tailwind color/text utility
-     (e.g. text-white on a Link styled as a solid button) can still win —
-     an unlayered `a { color }` rule would otherwise always beat utilities
-     regardless of specificity or source order. */
+  /* Everything below used to live unlayered, which (same bug as the `a`
+     rule above) let it always beat Tailwind utilities regardless of
+     specificity or source order — e.g. `text-muted` always won over a
+     sibling `dark:text-dark-muted`, since --color-muted-text never swaps
+     under .dark, silently breaking that pairing's dark-mode color
+     everywhere it's used. Layering it here lets utilities override these
+     as expected. */
   a {
     color: var(--color-steel-blue);
   }
   a:hover {
     color: var(--color-sky-accent);
+  }
+  .text-muted {
+    color: var(--color-muted-text);
+  }
+  .sidebar,
+  .navbar {
+    background-color: var(--color-navy);
+    color: var(--color-white);
+  }
+  .btn-primary {
+    background-color: var(--color-steel-blue);
+    color: var(--color-white);
+    border: none;
+    transition: background-color 0.2s ease;
+  }
+  .btn-primary:hover {
+    background-color: var(--color-sky-accent);
+  }
+  .btn-cta,
+  .btn-alert {
+    background-color: var(--color-marigold);
+    color: var(--color-charcoal);
+    border: none;
+    transition: background-color 0.2s ease;
+  }
+  .btn-cta:hover {
+    background-color: var(--color-marigold-dark);
+  }
+  .card,
+  .section-bg {
+    background-color: var(--color-pale-blue-grey);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+  }
+  .badge-due {
+    background-color: var(--color-marigold);
+    color: var(--color-charcoal);
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 }
 

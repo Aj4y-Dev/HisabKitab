@@ -31,6 +31,17 @@ const BUSINESS_ROUTES: RouteCase[] = [
   { href: "/dashboard/settings/business", label: "Business Settings" },
 ];
 
+// Phase 4: deep links reached by clicking within a page (table rows, "New
+// product", etc.), not sidebar items themselves — checked for loading
+// cleanly, but intentionally excluded from the sidebar-links assertion below.
+const BUSINESS_SUBPAGE_ROUTES: RouteCase[] = [
+  { href: "/dashboard/b/biz-1/products/new", label: "New product" },
+  { href: "/dashboard/b/biz-1/products/prod-1", label: "Product detail" },
+  { href: "/dashboard/b/biz-1/products/prod-1/edit", label: "Edit product" },
+  { href: "/dashboard/b/biz-1/stock/low-stock", label: "Low & out of stock" },
+  { href: "/dashboard/b/biz-1/invoices/new", label: "New sale" },
+];
+
 const FAMILY_ROUTES: RouteCase[] = [
   { href: "/dashboard/f/fam-1", label: "Overview" },
   { href: "/dashboard/f/fam-1/members", label: "Members" },
@@ -59,7 +70,7 @@ const NOT_FOUND_ROUTES: RouteCase[] = [
   { href: "/dashboard/f/does-not-exist", label: "Workspace not found" },
 ];
 
-const ALL_ROUTES = [...BUSINESS_ROUTES, ...FAMILY_ROUTES, ...ACCOUNT_ROUTES];
+const ALL_ROUTES = [...BUSINESS_ROUTES, ...BUSINESS_SUBPAGE_ROUTES, ...FAMILY_ROUTES, ...ACCOUNT_ROUTES];
 
 // Phase 2: auth, onboarding, pricing — all public except
 // /onboarding/create-workspace (behind AuthGuard, same auto-login-via-mock-
@@ -83,14 +94,17 @@ const VIEWPORTS = [
   { name: "375", width: 375, height: 812 },
 ];
 
-const SCREENSHOT_DIR = path.join(process.cwd(), "screenshots", "phase1");
-const PHASE2_SCREENSHOT_DIR = path.join(process.cwd(), "screenshots", "phase2");
+// One rolling directory for the latest run — each run wipes and
+// regenerates it, rather than accumulating a phase1/phase2/phase3/...
+// directory per round of route additions.
+const SCREENSHOT_DIR = path.join(process.cwd(), "screenshots", "latest");
 
 // A page's heading legitimately differs from its link label when the
 // link lands on a redirect (Settings -> its default sub-page), or when the
 // label needs to distinguish cases (same href shape, different query) that
 // the page itself doesn't title differently in the link text sense.
 const HEADING_OVERRIDES: Record<string, string> = {
+  "Product detail": "Basmati Rice",
   Settings: "Profile",
   Login: "Welcome back",
   Register: "Create your account",
@@ -180,10 +194,8 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(() => {
   fs.rmSync(SCREENSHOT_DIR, { recursive: true, force: true });
-  fs.rmSync(PHASE2_SCREENSHOT_DIR, { recursive: true, force: true });
   for (const vp of VIEWPORTS) {
     fs.mkdirSync(path.join(SCREENSHOT_DIR, vp.name), { recursive: true });
-    fs.mkdirSync(path.join(PHASE2_SCREENSHOT_DIR, vp.name), { recursive: true });
   }
 });
 
@@ -240,6 +252,63 @@ test("user menu exposes Settings and Billing", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: "Billing" })).toBeVisible();
 });
 
+// Phase 5 — invoice ids aren't deterministic (they're seeded after the
+// randomly-sized stock-transaction history), so these look one up live via
+// the mock API from inside the page (MSW only intercepts browser-origin
+// requests) rather than hardcoding one like cust-72 above.
+test.describe("Phase 5 invoice/print routes (dynamic invoice id)", () => {
+  test("invoice detail and both print views load cleanly", async ({ page }) => {
+    await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
+    const invoice = await page.evaluate(async () => {
+      const res = await fetch("/businesses/biz-1/invoices?limit=1&status=PAID");
+      const body = await res.json();
+      return body.data[0] as { id: string; invoiceNumber: string } | undefined;
+    });
+    expect(invoice, "no PAID invoice found to test against").toBeTruthy();
+    const invoiceId = invoice!.id;
+
+    // The page's own h1 is the invoice number itself, not a static label.
+    await assertRouteLoads(page, `/dashboard/b/biz-1/invoices/${invoiceId}`, "Invoice detail", invoice!.invoiceNumber);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "invoice_detail.png"), fullPage: true });
+
+    // Print views have no sidebar/h1 app-chrome assumptions — just check a
+    // clean 2xx load with no console/page errors.
+    for (const [variant, dir] of [["a4", "print_invoice_a4"], ["receipt", "print_invoice_receipt"]] as const) {
+      const consoleErrors: string[] = [];
+      page.on("console", (msg) => msg.type() === "error" && consoleErrors.push(msg.text()));
+      const res = await page.goto(`/print/invoices/biz-1/${invoiceId}/${variant}`, { waitUntil: "networkidle" });
+      expect(res?.status(), `${variant} print view HTTP status`).toBeLessThan(400);
+      await expect(page.getByText(/application error/i)).toHaveCount(0);
+      expect(consoleErrors, `${variant} print view console errors`).toEqual([]);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", `${dir}.png`), fullPage: true });
+    }
+  });
+
+  test("customer statement print view loads cleanly", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => msg.type() === "error" && consoleErrors.push(msg.text()));
+    const res = await page.goto("/print/customers/biz-1/cust-72/statement", { waitUntil: "networkidle" });
+    expect(res?.status()).toBeLessThan(400);
+    await expect(page.getByText(/application error/i)).toHaveCount(0);
+    expect(consoleErrors).toEqual([]);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "print_customer_statement.png"), fullPage: true });
+  });
+
+  // cust-72 is deterministic (see business-dataset.ts's ordering comment),
+  // but its *name* is randomized per reseed — the page's own h1 is that
+  // name, not a static label, so this is looked up live rather than
+  // hardcoded in BUSINESS_SUBPAGE_ROUTES above.
+  test("customer detail page loads cleanly", async ({ page }) => {
+    await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
+    const customer = await page.evaluate(async () => {
+      const res = await fetch("/businesses/biz-1/customers/cust-72");
+      return (await res.json()) as { name: string };
+    });
+    await assertRouteLoads(page, "/dashboard/b/biz-1/customers/cust-72", "Customer detail", customer.name);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "customer_detail.png"), fullPage: true });
+  });
+});
+
 for (const vp of VIEWPORTS) {
   test.describe(`@${vp.name}px`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
@@ -275,7 +344,7 @@ for (const vp of VIEWPORTS) {
       test(`${route.label} (${route.href}) loads cleanly`, async ({ page }) => {
         await assertRouteLoads(page, route.href, route.label);
         await page.screenshot({
-          path: path.join(PHASE2_SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
+          path: path.join(SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
           fullPage: true,
         });
       });

@@ -81,7 +81,7 @@ function Section({
           {title}
         </h2>
         {description && (
-          <p className="mt-0.5 text-sm text-muted dark:text-dark-muted">
+          <p className="mt-0.5 text-sm text-muted-foreground dark:text-dark-muted">
             {description}
           </p>
         )}
@@ -306,7 +306,7 @@ export default function DevComponentsPage() {
         <h1 className="text-2xl font-bold text-charcoal dark:text-dark-text">
           Component &amp; state review
         </h1>
-        <p className="mt-1 text-sm text-muted dark:text-dark-muted">
+        <p className="mt-1 text-sm text-muted-foreground dark:text-dark-muted">
           Phase 3 shared component library — every component and state in one
           place for visual review. Not linked from any nav.
         </p>

@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -71,4 +72,29 @@ export function useGuardedNav() {
     throw new Error("useGuardedNav must be used inside GuardedNavProvider");
   }
   return ctx;
+}
+
+/**
+ * Registers a form's dirty state with the guard so GuardedLink (sidebar
+ * nav, etc.) prompts before navigating away, and also blocks a hard
+ * tab-close/refresh via `beforeunload` — pass `form.formState.isDirty`
+ * from react-hook-form, or any other boolean. Clears itself on unmount so
+ * a saved/discarded form doesn't keep blocking navigation.
+ */
+export function useUnsavedChangesGuard(isDirty: boolean) {
+  const { setDirty } = useGuardedNav();
+
+  useEffect(() => {
+    setDirty(isDirty);
+    return () => setDirty(false);
+  }, [isDirty, setDirty]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
 }

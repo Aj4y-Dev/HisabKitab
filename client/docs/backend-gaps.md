@@ -60,8 +60,13 @@ resend/revoke action.
   ```
 
 UI hides or disables actions the user lacks permission for (nav items,
-buttons, routes) rather than showing them and failing server-side. Until
-this exists, staff users are mocked with a fixed "owner" permission set.
+buttons, routes) rather than showing them and failing server-side. Both
+routes are now mocked (`src/mocks/handlers.ts`, `permissionsHandlers()`):
+the default scenario returns full/"owner" access to every resource+action
+in the catalog; the `staff-view` scenario returns a reduced set (notably no
+`reports.view`) so permission-gated UI — the business dashboard hiding
+revenue KPIs/top products for a non-owner, for instance — can actually be
+exercised end to end against something other than the always-owner default.
 
 ## 4. Supplier ledger
 
@@ -85,24 +90,35 @@ type SupplierLedgerEntry = {
 ## 5. Flat stock-transactions endpoint
 
 `GET /businesses/:businessId/stock-transactions` — paginated, filterable by
-product, type, and date range:
+product, type, date range, and who performed it:
 
 ```ts
 type StockTransaction = {
   id: string;
+  businessId: string;
   productId: string;
   productName: string;
-  type: "purchase" | "sale" | "adjustment" | "return";
-  quantity: number;    // signed: negative = stock out
-  reference: string;   // invoice/purchase number if applicable
+  // Corrected in Phase 4 to match the real StockTransactionType enum
+  // (src/api/generated/models/stockTransactionType.ts) — the original
+  // draft below guessed lowercase values before that model was generated:
+  //   type: "purchase" | "sale" | "adjustment" | "return";
+  type: "STOCK_IN" | "STOCK_OUT" | "SALE" | "RETURN" | "ADJUSTMENT";
+  quantity: number;     // signed: negative = stock decreased
+  prevStock: number;
+  newStock: number;
+  reason: string;
+  reference: string | null; // invoice/purchase number if applicable
+  performedBy: string;
   createdAt: string;
 };
-// GET params: page, limit, productId?, type?, dateFrom?, dateTo?
+// GET params: page, limit, productId?, type?, performedBy?, from?, to?
 // response: { data: StockTransaction[], meta: { total, page, limit } }
 ```
 
 Per the approved plan, the UI does **not** compose this client-side from
-separate purchase/invoice data — it waits for this single endpoint.
+separate purchase/invoice data — it waits for this single endpoint. Mocked
+in full in `src/mocks/handlers-business.ts` (stateful, not faker-random —
+mutations from stock-in/stock-out/adjustment actually append to this log).
 
 ## 6. Family member `accountId` should be optional
 
@@ -179,3 +195,191 @@ For the record (contradicts an earlier assumption): `GET
 paginated envelope. The UI was built against this real shape. No backend
 change needed — noting it here so it isn't "fixed" into pagination later
 without a matching UI change.
+
+## 13. Business overview dashboard aggregate
+
+`GET /businesses/:businessId/dashboard?from=&to=&trendDays=` — the Phase 4
+business overview page intentionally does **not** compose its KPIs client-side
+from separate invoice/product/customer/supplier/purchase calls (same
+"single endpoint, not client composition" rule as gap #5's stock log) — it
+waits for one aggregate response:
+
+```ts
+type DashboardSummary = {
+  range: { from: string; to: string };
+  sales: { total: number; previousTotal: number; changePercent: number };
+  cashVsCredit: { cash: number; credit: number };
+  receivables: { total: number };
+  payables: { total: number };
+  // Always `trendDays` long (default 30) regardless of `from`/`to` — the
+  // chart's own 7/30-day toggle slices this client-side rather than
+  // re-requesting; `previousTotal` per day is the same weekday `trendDays`
+  // earlier, for the comparison line.
+  salesTrend: { date: string; total: number; previousTotal: number }[];
+  needsAttention: {
+    lowStockCount: number;
+    outOfStockCount: number;
+    overdueCustomerCreditCount: number;
+    unpaidSupplierPurchasesCount: number;
+    draftInvoicesCount: number;
+  };
+  recentInvoices: {
+    id: string; invoiceNumber: string; customerName: string;
+    total: number; status: string; createdAt: string;
+  }[]; // newest 5, regardless of from/to
+  topProducts: { productId: string; name: string; unitsSold: number; revenue: number }[]; // top 5 by revenue, within from/to
+};
+// GET params: from? (ISO, default start of today), to? (ISO, default now),
+// trendDays? (7 | 30, default 30)
+```
+
+`sales`/`cashVsCredit`/`topProducts` are scoped to `[from, to]`; `previousTotal`
+compares against the immediately preceding period of equal length.
+`receivables`/`payables` are current snapshots (not period-scoped — an
+outstanding balance doesn't belong to a date range). Mocked in
+`src/mocks/handlers-business.ts`, computed from the same seeded dataset
+backing products/invoices/customers/suppliers/purchases.
+
+## 14. Stock movements CSV export (superseded by #17/#18)
+
+`GET /businesses/:businessId/stock-transactions/export` doesn't exist on the
+real backend. The original mock stubbed this endpoint to always 403; as of
+the Phase 4 follow-up fixes, the Export button no longer calls a server
+endpoint at all (see #18 — it builds the CSV client-side) and gates itself
+proactively on `features.export_enabled` from `/subscription/me` (see #17)
+instead of discovering the lock reactively via a 403. The target contract
+below is still what a real server endpoint should look like once movement
+volume justifies moving the work server-side:
+`GET /businesses/:businessId/stock-transactions/export` (same filter params as
+the list endpoint in gap #5), gated by the real `export_enabled` entitlement,
+streaming a CSV (`date,product,sku,type,quantity,prevStock,newStock,reason,performedBy`)
+rather than JSON.
+
+## 15. Bulk "create purchase" from low/out-of-stock selection
+
+The low/out-of-stock page lets staff multi-select products and click "Create
+purchase (N)" — there's no endpoint to turn that selection into a draft
+purchase order (prefilled supplier/quantities) today, so the dialog is a
+placeholder pointing at the existing Purchases page instead. A real version
+would want something like `POST /businesses/:businessId/purchases/draft-from-products`
+taking `{ productIds: string[] }` and returning a draft purchase (or one per
+inferred supplier, if products span suppliers) for the user to review and
+confirm.
+
+## 16. Product delete doesn't check for history
+
+`ProductService.remove()` (server/src/product/product.service.ts) calls
+`productRepo.remove(product)` unconditionally — no check for existing stock
+transactions, invoice lines, or purchase lines against the product. Depending
+on the FK constraints on those tables this either throws an unfriendly raw DB
+error (RESTRICT) or silently orphans/cascades related rows (CASCADE) — neither
+is the clean `409 "has history, deactivate instead"` the Products UI now
+expects. The mock enforces this (`productHasHistory()` in
+`src/mocks/handlers-business.ts`, checked in both the DELETE handler and a
+`hasHistory` flag returned on every product so the UI can show "Delete" only
+when it's actually safe). The real server should add the same check — likely
+a single `EXISTS` query across stock_transactions/invoice_items/purchase_items
+— and return a 409 with a message, before `remove()` ever runs.
+
+## 17. Feature flags not exposed on GET /subscription/me
+
+The server has the full entitlement model for this (`Plan` → `PlanFeature`
+rows, keyed by `FeatureKey` — `family_module_enabled` / `reports_enabled` /
+`export_enabled`, see `server/scripts/seed-plans.ts`), and
+`EntitlementService`/`EntitlementGuard` already use it to gate requests
+server-side. But `GET /subscription/me` (`SubscriptionMeController.me()`)
+doesn't include any of it in its response — a page can currently only
+discover a locked feature by trying the action and catching the resulting
+`403 FEATURE_NOT_IN_PLAN`. The mock now adds a `features: Record<FeatureKey, boolean>`
+field to `SubscriptionMe` (client/src/api/manual-types.ts), copied exactly
+from `seed-plans.ts`'s `FEATURES` table, so the Stock page can show/hide its
+Export button proactively instead of only reactively. The real endpoint
+should add the equivalent — `this.entitlementService.getFeatures(...)` (or
+similar) merged into the response alongside `usage`.
+
+## 18. Stock movements CSV export is built client-side
+
+Per gap #14, there's no server export endpoint at all. Rather than keep
+pretending one exists behind a stub mock, the Export button on
+`/dashboard/b/[businessId]/stock` now builds the CSV directly from the
+already-fetched, already-filtered transaction rows (client-side
+`Blob`/`URL.createObjectURL` download) when the current plan's
+`export_enabled` is true, and opens the feature-locked dialog directly
+(no network round-trip) when it isn't. This is fine for the page sizes this
+mock deals with; a real implementation should still move to a server
+endpoint once movement history is large enough that "fetch everything,
+then filter" stops being reasonable — gap #14's target contract still
+applies for that.
+
+## 19. CreateInvoiceDto has no line items at all
+
+`CreateInvoiceDto` (`customerId?`, `invoiceDiscount?`, `paymentMethod`,
+`notes?`) doesn't include anything resembling cart line items, and there's
+no separate "add item to invoice" POST endpoint — `invoice-items` only
+exposes a GET (list items for an invoice) and a reports endpoint. As written,
+the real API has no documented way to create a multi-line invoice at all,
+which the POS absolutely needs. The mock's `POST /businesses/:businessId/invoices`
+accepts a superset body: `{ customerId?, paymentMethod, invoiceDiscount?,
+notes?, status?: "DRAFT"|"ISSUED", items: { productId, quantity, unitPrice?,
+discount? }[], cashReceivedNow? }` — `items` and `status` and
+`cashReceivedNow` are the three fields with no real equivalent. The real
+`CreateInvoiceDto` needs an `items` array added before a POS can be built
+against the actual API.
+
+## 20. Invoice has no amountPaid/due, and Customer has no lastActivity
+
+Two small additions the mock makes that the real response shapes don't
+have:
+- `Invoice` has `status` (including `PARTIALLY_PAID`/`PAID`) but no numeric
+  `amountPaid` — there's no way to know *how much* of a partially-paid
+  invoice has been collected, which the invoices list/detail pages need for
+  their "paid"/"due" columns. The mock adds `amountPaid: number` to every
+  invoice response (`SeedInvoice` in `src/mocks/fixtures/business-seed.ts`)
+  and keeps it in sync with the khata ledger itself (see gap #21). The real
+  `Invoice` entity should expose this directly rather than making the client
+  reconstruct it from khata entries.
+- `Customer` has no "last activity" field, needed for the customers list's
+  "no activity in 30+ days" filter and "last activity" column. The mock adds
+  `lastActivityAt: string | null` to every customer response, computed as
+  the most recent of that customer's invoices/khata entries. A real
+  implementation would most naturally compute this with a query, not store
+  it denormalized.
+
+## 21. Recording a payment against a specific invoice has no documented link
+
+`POST .../khata/payment` (`RecordEntryDto`: `amount`, `referenceId?`,
+`notes?`) has an optional `referenceId`, which strongly suggests payments
+*can* be tied to a specific invoice — but nothing in the Swagger surface
+says what happens to that invoice's status when they are. The mock treats
+`referenceId` as an invoice id when present: it adds the payment amount to
+that invoice's `amountPaid` and recomputes its status (`ISSUED` ->
+`PARTIALLY_PAID` -> `PAID`) — see `recalculateInvoicePaymentState()` in
+`src/mocks/handlers-invoices.ts`, called from the khata payment handler in
+`src/mocks/handlers-customers.ts`. Worth confirming this is actually how the
+real backend behaves (or documenting it if it doesn't exist yet), since the
+invoice detail page's "Record payment" button relies on it.
+
+## 22. Invoice cancellation side effects aren't documented anywhere
+
+Nothing in the Swagger spec says what cancelling an invoice should do to
+stock or to a customer's khata balance. The mock's cancel transition
+(`PATCH .../invoices/:id/status` with `status: "CANCELLED"`, in
+`handlers-invoices.ts`) restocks every line (writing a `RETURN` stock
+transaction per line) and, for a credit sale, writes a khata `ADJUSTMENT`
+that reverses whatever portion of the invoice total is still unpaid. This is
+a reasonable behavior but a product decision, not something read off any
+existing spec — worth confirming with whoever owns the real invoice
+lifecycle before relying on it.
+
+## 23. IRD-compliant invoicing (future, not built)
+
+Noting for later, not building now: Nepal's IRD (Inland Revenue Department)
+has specific requirements for legally compliant tax invoices that this phase
+doesn't attempt — fiscal-year-scoped invoice numbering (numbering that resets
+each Nepali fiscal year, often with the FY encoded in the number itself,
+rather than one global incrementing sequence), and CBMS (Central Billing
+Monitoring System) real-time sync for VAT-registered businesses. The current
+invoice numbering (`INV-00001`, global sequence) and the print templates
+(gap-free but not IRD-submitted) are fine for internal use and for this
+prototype, but a real compliance pass should revisit both before this is
+used for actual tax filing.

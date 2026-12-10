@@ -79,7 +79,7 @@ function InventoryPreview() {
                 <AlertTriangle size={12} /> Low stock
               </span>
             ) : (
-              <span className="text-xs text-muted">
+              <span className="text-xs text-muted-foreground">
                 {product.level}% in stock
               </span>
             )}
@@ -114,7 +114,7 @@ function BillingPreview() {
 
   return (
     <div className="relative rounded-xl border border-border bg-white p-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         Invoice #0142
       </p>
 
@@ -128,7 +128,7 @@ function BillingPreview() {
             className="flex items-center justify-between text-sm"
           >
             <span className="text-charcoal">
-              {line.name} <span className="text-muted">× {line.qty}</span>
+              {line.name} <span className="text-muted-foreground">× {line.qty}</span>
             </span>
             <span className="font-medium text-navy tabular-nums">
               Rs {(line.qty * line.price).toLocaleString("en-IN")}
@@ -259,7 +259,7 @@ function FamilyPreview() {
                 </span>
                 {!m.visibleToAll && (
                   <span title="Only visible to this member and the head">
-                    <EyeOff size={13} className="text-muted" />
+                    <EyeOff size={13} className="text-muted-foreground" />
                   </span>
                 )}
               </div>
@@ -272,7 +272,7 @@ function FamilyPreview() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1, duration: 0.4 }}
-        className="mt-3 text-center text-xs text-muted"
+        className="mt-3 text-center text-xs text-muted-foreground"
       >
         Members only see their own the head sees everything
       </motion.p>
@@ -286,7 +286,7 @@ function ReportsPreview() {
   return (
     <div className="rounded-xl border border-border bg-white p-5">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Weekly Sales
         </p>
         <span className="text-xs font-medium text-marigold-dark">
@@ -438,7 +438,7 @@ export default function Features() {
                       >
                         {feature.title}
                       </p>
-                      <p className="mt-1 text-sm leading-relaxed text-muted">
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                         {feature.description}
                       </p>
                     </div>

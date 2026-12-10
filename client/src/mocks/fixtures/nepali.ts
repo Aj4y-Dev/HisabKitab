@@ -24,6 +24,29 @@ export const NEPALI_FULL_NAMES = [
   "Santosh Basnet",
 ];
 
+const FIRST_NAMES = [
+  "Ramesh", "Sita", "Bijay", "Anita", "Suresh", "Kabita", "Prakash", "Nirmala",
+  "Dipesh", "Sabina", "Bikash", "Sunita", "Rajendra", "Pooja", "Santosh",
+  "Krishna", "Gopal", "Hari", "Bishnu", "Narayan", "Deepak", "Sandeep", "Kiran",
+  "Nabin", "Sagar", "Manoj", "Anil", "Mina", "Radha", "Laxmi", "Gita", "Shanti",
+  "Binita", "Sarmila", "Kalpana", "Rekha", "Puja", "Durga", "Ashok", "Ganesh",
+];
+
+const LAST_NAMES = [
+  "Shrestha", "Gurung", "Tamang", "Thapa", "Maharjan", "Rai", "Karki",
+  "Adhikari", "Lama", "Khadka", "Poudel", "Bhattarai", "Magar", "Basnet",
+  "Acharya", "Shah", "Khatri", "Bista", "Chhetri", "Limbu",
+];
+
+/** `count` unique "First Last" names, drawn from a first × last name grid large enough to avoid collisions. */
+export function generateUniqueNames(count: number): string[] {
+  const names = new Set<string>();
+  while (names.size < count) {
+    names.add(`${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`);
+  }
+  return [...names];
+}
+
 export const SHOP_NAMES = [
   "Shrestha Kirana Pasal",
   "Everest General Store",

@@ -28,6 +28,14 @@ export interface UnreadCount {
   count: number;
 }
 
+/**
+ * Mirrors server/src/plans/enums/index.ts's FeatureKey exactly (string
+ * values included) — an on/off gate per plan, distinct from the numeric
+ * resource limits in `usage`.
+ */
+export type FeatureKey = "family_module_enabled" | "reports_enabled" | "export_enabled";
+
+/** docs/backend-gaps.md gap #17 — the real endpoint doesn't return this yet. */
 export interface SubscriptionMe {
   plan: { id: string; type: string; name: string };
   status: "active" | "trial" | "expired" | "cancelled";
@@ -35,6 +43,7 @@ export interface SubscriptionMe {
   startsAt: string;
   expiresAt: string;
   usage: Record<string, { used: number; limit: number | null }>;
+  features: Record<FeatureKey, boolean>;
 }
 
 export interface AuthSession {

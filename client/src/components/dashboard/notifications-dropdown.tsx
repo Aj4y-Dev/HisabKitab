@@ -79,7 +79,7 @@ export default function NotificationsDropdown() {
         </div>
         <DropdownMenuSeparator />
         {notifications.length === 0 ? (
-          <p className="px-2 py-6 text-center text-sm text-muted dark:text-dark-muted">
+          <p className="px-2 py-6 text-center text-sm text-muted-foreground dark:text-dark-muted">
             You&apos;re all caught up.
           </p>
         ) : (
@@ -100,8 +100,8 @@ export default function NotificationsDropdown() {
                   )}
                   <span className="text-sm font-medium">{n.title}</span>
                 </div>
-                <p className="text-xs text-muted dark:text-dark-muted">{n.body}</p>
-                <p className="text-[11px] text-muted dark:text-dark-muted">
+                <p className="text-xs text-muted-foreground dark:text-dark-muted">{n.body}</p>
+                <p className="text-[11px] text-muted-foreground dark:text-dark-muted">
                   {timeAgo(n.createdAt)}
                 </p>
               </DropdownMenuItem>
