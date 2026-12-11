@@ -117,3 +117,130 @@ export interface PermissionCatalog {
 
 /** GET /me/permissions?businessId= (backend-gaps.md gap #3). */
 export type EffectivePermissions = Record<string, string[]>;
+
+/**
+ * Business + three mock-only additions beyond the generated `Business`
+ * model — backend-gaps.md gap #7 (`invoiceNumberPrefix`, `defaultTaxRate`,
+ * both confirmed real but not yet in the generated client) plus
+ * `vatRegistered` (a genuinely new, undocumented addition — the generated
+ * `Business` has `vatNumber` but no boolean toggle for whether the
+ * business is actually VAT-registered, which the print-invoice "Tax
+ * Invoice" vs "Invoice" heading and the Settings page's toggle both need).
+ */
+export interface BusinessSettingsExtra {
+  invoiceNumberPrefix: string;
+  defaultTaxRate: number;
+  vatRegistered: boolean;
+  invoiceFooterNote: string;
+  showBsDateOnInvoices: boolean;
+}
+
+/**
+ * GET /businesses/:businessId/suppliers/:supplierId/ledger —
+ * backend-gaps.md gap #4. Real shape confirmed except `type` also
+ * includes "adjustment" and `reference` is always a fallback string.
+ */
+export interface SupplierLedgerEntry {
+  id: string;
+  date: string;
+  type: "purchase" | "payment" | "adjustment";
+  reference: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+}
+
+export interface PaginatedSupplierLedger {
+  data: SupplierLedgerEntry[];
+  meta: { page: number; limit: number; total: number };
+}
+
+/**
+ * GET /businesses/:businessId/audit-logs — the route exists
+ * (AuditLogControllerFindForBusinessParams) but has no declared Swagger
+ * response type (backend-gaps.md gap #10 pattern), so this shape is a
+ * reasonable target built for the Phase 6 audit-log page, not confirmed
+ * against real responses.
+ */
+export interface AuditLogEntry {
+  id: string;
+  businessId: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  actionLabel: string;
+  entityType: string;
+  entityId: string | null;
+  ip: string;
+  device: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface PaginatedAuditLog {
+  data: AuditLogEntry[];
+  meta: { page: number; limit: number; total: number };
+}
+
+/**
+ * Staff invite flow — backend-gaps.md gap #2. All three routes are real;
+ * types here aren't in the generated client because orval's spec snapshot
+ * predates them.
+ */
+export interface StaffInviteResponse {
+  id: string;
+  status: "pending";
+  invitedAt: string;
+}
+
+/**
+ * GET /businesses/:businessId/reports?from=&to= — no real endpoint exists
+ * yet for this (new gap, see docs/backend-gaps.md). One aggregate per the
+ * same "single endpoint, not client composition" rule as the dashboard
+ * (gap #13) and stock log (gap #5), so every report tab agrees with the
+ * dashboard/invoices/purchases/expenses for the same range by construction
+ * (computed from the same dataset, not recomputed independently).
+ */
+export interface ReportsSummary {
+  range: { from: string; to: string };
+  sales: {
+    daily: { date: string; cash: number; credit: number; total: number }[];
+    weekly: { weekStart: string; cash: number; credit: number; total: number }[];
+    monthly: { month: string; cash: number; credit: number; total: number }[];
+  };
+  products: {
+    productId: string;
+    name: string;
+    unitsSold: number;
+    revenue: number;
+  }[];
+  profitEstimate: {
+    revenue: number;
+    costOfGoods: number;
+    expenses: number;
+    estimatedProfit: number;
+  };
+  costs: {
+    productId: string;
+    name: string;
+    averageCost: number;
+    currentSellingPrice: number;
+    marginPercent: number;
+  }[];
+  expensesByCategory: { category: string; total: number }[];
+  receivablesAging: {
+    customerId: string;
+    customerName: string;
+    outstanding: number;
+    bucket0to30: number;
+    bucket31to60: number;
+    bucket61to90: number;
+    bucket90Plus: number;
+  }[];
+  payablesBySupplier: {
+    supplierId: string;
+    supplierName: string;
+    outstanding: number;
+  }[];
+}

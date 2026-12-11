@@ -40,6 +40,11 @@ const BUSINESS_SUBPAGE_ROUTES: RouteCase[] = [
   { href: "/dashboard/b/biz-1/products/prod-1/edit", label: "Edit product" },
   { href: "/dashboard/b/biz-1/stock/low-stock", label: "Low & out of stock" },
   { href: "/dashboard/b/biz-1/invoices/new", label: "New sale" },
+  // supp-114 is deterministic — same reasoning as cust-72 (see
+  // business-dataset.ts's build-order comment): suppliers are built right
+  // after products+customers, before anything with a random item count.
+  { href: "/dashboard/b/biz-1/suppliers/supp-114", label: "Supplier detail" },
+  { href: "/dashboard/b/biz-1/purchases/new", label: "New purchase" },
 ];
 
 const FAMILY_ROUTES: RouteCase[] = [
@@ -105,6 +110,7 @@ const SCREENSHOT_DIR = path.join(process.cwd(), "screenshots", "latest");
 // the page itself doesn't title differently in the link text sense.
 const HEADING_OVERRIDES: Record<string, string> = {
   "Product detail": "Basmati Rice",
+  "Supplier detail": "Himalayan Distributors",
   Settings: "Profile",
   Login: "Welcome back",
   Register: "Create your account",
@@ -306,6 +312,48 @@ test.describe("Phase 5 invoice/print routes (dynamic invoice id)", () => {
     });
     await assertRouteLoads(page, "/dashboard/b/biz-1/customers/cust-72", "Customer detail", customer.name);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "customer_detail.png"), fullPage: true });
+  });
+});
+
+// Phase 6 — purchase ids aren't deterministic (same reasoning as invoices
+// above); the supplier-statement and reports print views have no h1 app-chrome
+// assumptions, same as the invoice print views above.
+test.describe("Phase 6 purchase/print routes (dynamic purchase id)", () => {
+  test("purchase detail loads cleanly", async ({ page }) => {
+    await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
+    const purchase = await page.evaluate(async () => {
+      const res = await fetch("/businesses/biz-1/purchases?limit=1&status=RECEIVED");
+      const body = await res.json();
+      return body.data[0] as { id: string; purchaseNumber: string } | undefined;
+    });
+    expect(purchase, "no RECEIVED purchase found to test against").toBeTruthy();
+    await assertRouteLoads(page, `/dashboard/b/biz-1/purchases/${purchase!.id}`, "Purchase detail", purchase!.purchaseNumber);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "purchase_detail.png"), fullPage: true });
+  });
+
+  test("supplier statement print view loads cleanly", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => msg.type() === "error" && consoleErrors.push(msg.text()));
+    const res = await page.goto("/print/suppliers/biz-1/supp-114/statement", { waitUntil: "networkidle" });
+    expect(res?.status()).toBeLessThan(400);
+    await expect(page.getByText(/application error/i)).toHaveCount(0);
+    expect(consoleErrors).toEqual([]);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "print_supplier_statement.png"), fullPage: true });
+  });
+
+  test("report print views load cleanly", async ({ page }) => {
+    for (const [tab, dir] of [
+      ["sales", "print_report_sales"],
+      ["payables", "print_report_payables"],
+    ] as const) {
+      const consoleErrors: string[] = [];
+      page.on("console", (msg) => msg.type() === "error" && consoleErrors.push(msg.text()));
+      const res = await page.goto(`/print/reports/biz-1/${tab}`, { waitUntil: "networkidle" });
+      expect(res?.status(), `${tab} print view HTTP status`).toBeLessThan(400);
+      await expect(page.getByText(/application error/i)).toHaveCount(0);
+      expect(consoleErrors, `${tab} print view console errors`).toEqual([]);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", `${dir}.png`), fullPage: true });
+    }
   });
 });
 

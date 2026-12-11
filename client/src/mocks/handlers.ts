@@ -25,6 +25,12 @@ import { getSubscriptionMock } from "@/api/generated/subscription/subscription.m
 import { businessHandlers } from "./handlers-business";
 import { customersAndKhataHandlers } from "./handlers-customers";
 import { invoicesAndItemsHandlers } from "./handlers-invoices";
+import { suppliersHandlers } from "./handlers-suppliers";
+import { purchasesHandlers } from "./handlers-purchases";
+import { expensesHandlers } from "./handlers-expenses";
+import { staffHandlers } from "./handlers-staff";
+import { auditLogHandlers } from "./handlers-audit-log";
+import { reportsHandlers } from "./handlers-reports";
 import { WORKSPACES_KEY, loadJSON, debouncedSave } from "./mock-db";
 import {
   BUSINESS_TYPES,
@@ -46,7 +52,7 @@ import {
   workspaceSuspendedError,
 } from "./scenario-responses";
 import { MOCK_AUTH_USER } from "./mock-session";
-import type { Plan, PermissionCatalog, EffectivePermissions, FeatureKey } from "@/api/manual-types";
+import type { Plan, PermissionCatalog, EffectivePermissions, FeatureKey, BusinessSettingsExtra } from "@/api/manual-types";
 
 let seq = 1;
 const nextId = (prefix: string) => `${prefix}-${seq++}`;
@@ -407,6 +413,7 @@ const PERMISSION_CATALOG: PermissionCatalog = {
         { key: "view", label: "View" },
         { key: "create", label: "Create" },
         { key: "edit", label: "Edit" },
+        { key: "adjust", label: "Record manual adjustment" },
       ],
     },
     {
@@ -433,6 +440,14 @@ const PERMISSION_CATALOG: PermissionCatalog = {
         { key: "delete", label: "Delete" },
       ],
     },
+    {
+      key: "settings",
+      label: "Settings",
+      actions: [
+        { key: "view", label: "View" },
+        { key: "edit", label: "Edit" },
+      ],
+    },
   ],
 };
 
@@ -448,6 +463,7 @@ const STAFF_VIEW_PERMISSIONS: EffectivePermissions = {
   expenses: ["view", "create"],
   reports: [],
   staff: [],
+  settings: [],
 };
 
 function permissionsHandlers(): RequestHandler[] {
@@ -574,13 +590,35 @@ const FEATURES_BY_PLAN: Record<"free" | "basic" | "pro" | "enterprise", Record<F
 interface PersistedWorkspaces {
   businesses: Business[];
   families: Family[];
+  biz1Business?: (Business & BusinessSettingsExtra) | null;
 }
 const persistedWorkspaces = loadJSON<PersistedWorkspaces>(WORKSPACES_KEY);
 const createdBusinesses: Business[] = persistedWorkspaces?.businesses ?? [];
 const createdFamilies: Family[] = persistedWorkspaces?.families ?? [];
+
+/**
+ * biz-1's own Business record — stateful (editable via PATCH, Phase 6's
+ * business-settings page) and persisted, unlike the old behaviour where
+ * `nepaliBusiness()` regenerated fresh random PAN/phone/address on every
+ * single GET. Status/suspendedAt/suspendedReason still come from the
+ * global "suspended" scenario at response time (spread on top below),
+ * never stored, since that's a dev-toggle, not a saved edit.
+ */
+const biz1Business: Business & BusinessSettingsExtra =
+  persistedWorkspaces?.biz1Business ??
+  {
+    ...nepaliBusiness({ id: "biz-1", name: SHOP_NAMES[0] }),
+    invoiceNumberPrefix: "INV-",
+    defaultTaxRate: 13,
+    vatRegistered: true,
+    invoiceFooterNote: "Thank you for your business!",
+    showBsDateOnInvoices: true,
+  };
+
 const scheduleWorkspacesSave = debouncedSave(WORKSPACES_KEY, () => ({
   businesses: createdBusinesses,
   families: createdFamilies,
+  biz1Business,
 }));
 
 function workspaceSwitcherHandlers(): RequestHandler[] {
@@ -593,13 +631,12 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
 
       const suspended = scenario === "suspended";
       return HttpResponse.json([
-        nepaliBusiness({
-          id: "biz-1",
-          name: SHOP_NAMES[0],
+        {
+          ...biz1Business,
           status: suspended ? "SUSPENDED" : "ACTIVE",
           suspendedAt: suspended ? daysAgoIso(2) : null,
           suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
-        }),
+        },
         ...createdBusinesses,
       ]);
     }),
@@ -620,15 +657,12 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const id = String(params.id);
       const suspended = getScenario() === "suspended";
       if (id === "biz-1") {
-        return HttpResponse.json(
-          nepaliBusiness({
-            id: "biz-1",
-            name: SHOP_NAMES[0],
-            status: suspended ? "SUSPENDED" : "ACTIVE",
-            suspendedAt: suspended ? daysAgoIso(2) : null,
-            suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
-          }),
-        );
+        return HttpResponse.json({
+          ...biz1Business,
+          status: suspended ? "SUSPENDED" : "ACTIVE",
+          suspendedAt: suspended ? daysAgoIso(2) : null,
+          suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
+        });
       }
       const existing = createdBusinesses.find((b) => b.id === id);
       if (existing) return HttpResponse.json(existing);
@@ -636,6 +670,26 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
         { statusCode: 404, message: "Business not found" },
         { status: 404 },
       );
+    }),
+    http.patch("*/businesses/:id", async ({ params, request }) => {
+      await applySlowScenario();
+      if (getScenario() === "errors") return validationError({ name: "Enter a valid business name." });
+      const id = String(params.id);
+      const body = (await request.json().catch(() => ({}))) as Partial<Business & BusinessSettingsExtra>;
+
+      if (id === "biz-1") {
+        if (body.panNumber && !/^\d{9}$/.test(body.panNumber)) {
+          return validationError({ panNumber: "PAN must be exactly 9 digits." });
+        }
+        Object.assign(biz1Business, body);
+        scheduleWorkspacesSave();
+        return HttpResponse.json(biz1Business);
+      }
+      const existing = createdBusinesses.find((b) => b.id === id);
+      if (!existing) return HttpResponse.json({ statusCode: 404, message: "Business not found" }, { status: 404 });
+      Object.assign(existing, body);
+      scheduleWorkspacesSave();
+      return HttpResponse.json(existing);
     }),
 
     http.get("*/families", async () => {
@@ -823,6 +877,12 @@ export const handlers: RequestHandler[] = [
   ...businessHandlers(),
   ...customersAndKhataHandlers(),
   ...invoicesAndItemsHandlers(),
+  ...suppliersHandlers(),
+  ...purchasesHandlers(),
+  ...expensesHandlers(),
+  ...staffHandlers(),
+  ...auditLogHandlers(),
+  ...reportsHandlers(),
   ...getAuthMock(),
   ...getBusinessesMock(),
   ...getFamiliesMock(),

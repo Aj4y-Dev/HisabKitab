@@ -12,8 +12,10 @@ import type { Product } from "@/api/generated/models/product";
 import type { Category } from "@/api/generated/models/category";
 import type { Customer } from "@/api/generated/models/customer";
 import type { Supplier } from "@/api/generated/models/supplier";
-import type { Purchase } from "@/api/generated/models/purchase";
 import type { KhataEntry } from "@/api/generated/models/khataEntry";
+import type { Expense } from "@/api/generated/models/expense";
+import type { Staff } from "@/api/generated/models/staff";
+import type { AuditLogEntry } from "@/api/manual-types";
 import {
   buildCategories,
   buildProducts,
@@ -21,11 +23,18 @@ import {
   buildCustomers,
   buildSuppliers,
   buildPurchases,
+  buildSupplierLedgerEntries,
+  applySupplierAggregates,
   buildInvoices,
   buildKhataEntries,
   applyCustomerAggregates,
+  buildExpenses,
+  buildStaff,
+  buildAuditLogEntries,
   type FlatStockTransaction,
   type SeedInvoice,
+  type SeedPurchase,
+  type SeedSupplierLedgerEntry,
 } from "./fixtures/business-seed";
 import { DATASETS_KEY, loadJSON, debouncedSave } from "./mock-db";
 
@@ -35,9 +44,13 @@ export interface BusinessDataset {
   stockTransactions: FlatStockTransaction[];
   customers: Customer[];
   suppliers: Supplier[];
-  purchases: Purchase[];
+  purchases: SeedPurchase[];
+  supplierLedgerEntries: SeedSupplierLedgerEntry[];
   invoices: SeedInvoice[];
   khataEntries: KhataEntry[];
+  expenses: Expense[];
+  staff: Staff[];
+  auditLogEntries: AuditLogEntry[];
 }
 
 const SEEDED_BUSINESS_ID = "biz-1";
@@ -58,10 +71,28 @@ function buildSeededDataset(): BusinessDataset {
   const suppliers = buildSuppliers();
   const stockTransactions = buildStockTransactions(products);
   const purchases = buildPurchases(suppliers, products);
+  const supplierLedgerEntries = buildSupplierLedgerEntries(purchases);
+  applySupplierAggregates(suppliers, supplierLedgerEntries);
   const invoices = buildInvoices(products, customers);
   const khataEntries = buildKhataEntries(invoices);
   applyCustomerAggregates(customers, invoices, khataEntries);
-  return { products, categories, stockTransactions, customers, suppliers, purchases, invoices, khataEntries };
+  const expenses = buildExpenses();
+  const staff = buildStaff();
+  const auditLogEntries = buildAuditLogEntries(staff, invoices, products, purchases, customers, suppliers, expenses);
+  return {
+    products,
+    categories,
+    stockTransactions,
+    customers,
+    suppliers,
+    purchases,
+    supplierLedgerEntries,
+    invoices,
+    khataEntries,
+    expenses,
+    staff,
+    auditLogEntries,
+  };
 }
 
 function buildEmptyDataset(): BusinessDataset {
@@ -72,8 +103,12 @@ function buildEmptyDataset(): BusinessDataset {
     customers: [],
     suppliers: [],
     purchases: [],
+    supplierLedgerEntries: [],
     invoices: [],
     khataEntries: [],
+    expenses: [],
+    staff: [],
+    auditLogEntries: [],
   };
 }
 

@@ -128,6 +128,16 @@ export const SUPPLIER_NAMES = [
   "Kathmandu Wholesale Traders",
   "Annapurna Distribution House",
   "Pokhara Valley Suppliers",
+  "Gorkha Trading Company",
+  "Bagmati Wholesale Mart",
+  "Sagarmatha Enterprises",
+  "Lumbini Agro Distributors",
+  "Narayani Consumer Goods",
+  "Koshi FMCG Pvt. Ltd.",
+  "Chitwan Traders Association",
+  "Dharan Wholesale Depot",
+  "Birgunj Import House",
+  "Butwal Distribution Network",
 ];
 
 export const BUSINESS_TYPES = [
@@ -136,15 +146,6 @@ export const BUSINESS_TYPES = [
   "Pharmacy",
   "Clothing & Apparel",
   "Hardware",
-];
-
-export const EXPENSE_CATEGORIES = [
-  "Rent",
-  "Electricity",
-  "Staff Salary",
-  "Transportation",
-  "Maintenance",
-  "Miscellaneous",
 ];
 
 export function pick<T>(arr: readonly T[]): T {

@@ -492,37 +492,6 @@ function categoriesHandlers(): RequestHandler[] {
 }
 
 // ---------------------------------------------------------------------------
-// Customers / suppliers / purchases / invoices — list-only (no CRUD pages
-// for these yet; they exist so the dashboard and product/stock pages have
-// real, consistent data to read).
-// ---------------------------------------------------------------------------
-
-// Customers and invoices moved to handlers-customers.ts / handlers-invoices.ts
-// (Phase 5 — full CRUD + khata ledger + status transitions, not just a
-// read-only list). Suppliers and purchases stay list-only here; there's
-// still no CRUD UI for them.
-function businessDataListHandlers(): RequestHandler[] {
-  return [
-    http.get("*/businesses/:businessId/suppliers", async ({ params }) => {
-      await applySlowScenario();
-      const scenario = getScenario();
-      if (scenario === "errors") return rotatingError("suppliers-list");
-      const dataset = getDataset(String(params.businessId));
-      const items = scenario === "empty" ? [] : dataset.suppliers;
-      return HttpResponse.json({ data: items, meta: { page: 1, limit: items.length, total: items.length } });
-    }),
-    http.get("*/businesses/:businessId/purchases", async ({ params }) => {
-      await applySlowScenario();
-      const scenario = getScenario();
-      if (scenario === "errors") return rotatingError("purchases-list");
-      const dataset = getDataset(String(params.businessId));
-      const items = scenario === "empty" ? [] : dataset.purchases;
-      return HttpResponse.json({ data: items, meta: { page: 1, limit: items.length, total: items.length } });
-    }),
-  ];
-}
-
-// ---------------------------------------------------------------------------
 // Dashboard aggregate — docs/backend-gaps.md gap #13 (added alongside this).
 // ---------------------------------------------------------------------------
 
@@ -694,7 +663,6 @@ export function businessHandlers(): RequestHandler[] {
     ...productsHandlers(),
     ...stockHandlers(),
     ...categoriesHandlers(),
-    ...businessDataListHandlers(),
     ...dashboardHandlers(),
   ];
 }

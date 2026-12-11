@@ -3,7 +3,8 @@
 import { usePathname } from "next/navigation";
 import GuardedLink from "@/components/guarded-link";
 import { Settings } from "lucide-react";
-import { BUSINESS_NAV, BUSINESS_SETTINGS_HREF, FAMILY_NAV } from "./nav-config";
+import { BUSINESS_NAV, BUSINESS_SETTINGS_HREF, BUSINESS_SETTINGS_RESOURCE, FAMILY_NAV } from "./nav-config";
+import { usePermissions } from "@/features/permissions/use-permissions";
 import type { ActiveWorkspace } from "@/lib/workspace-context";
 
 /**
@@ -21,9 +22,20 @@ export default function SidebarNavContent({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const items = workspace.type === "business" ? BUSINESS_NAV : FAMILY_NAV;
+  const { can, effective } = usePermissions(workspace.id);
+  const allItems = workspace.type === "business" ? BUSINESS_NAV : FAMILY_NAV;
+  // Only business workspaces have a permission catalog today — hide an
+  // item once `effective` has loaded and the resource it needs isn't
+  // granted `view`; nothing is hidden before that load resolves, since
+  // `can()` fails closed and would otherwise flash every gated item away
+  // on first paint.
+  const items =
+    workspace.type === "business"
+      ? allItems.filter((item) => !item.resource || !effective || can(item.resource, "view"))
+      : allItems;
+  const canViewSettings = workspace.type !== "business" || !effective || can(BUSINESS_SETTINGS_RESOURCE, "view");
   const settingsHref =
-    workspace.type === "business" ? BUSINESS_SETTINGS_HREF() : null;
+    workspace.type === "business" && canViewSettings ? BUSINESS_SETTINGS_HREF() : null;
 
   function linkClasses(active: boolean) {
     return `relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
