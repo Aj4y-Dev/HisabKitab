@@ -11,7 +11,7 @@
  * since old-version data simply isn't found under the new key and a
  * fresh seed runs as if nothing was ever persisted.
  */
-const DB_VERSION = 3;
+const DB_VERSION = 5;
 export const DATASETS_KEY = `hisabkitab-mock-datasets-v${DB_VERSION}`;
 export const WORKSPACES_KEY = `hisabkitab-mock-workspaces-v${DB_VERSION}`;
 

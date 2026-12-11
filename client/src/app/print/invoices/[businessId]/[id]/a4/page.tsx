@@ -8,6 +8,8 @@ import { useInvoice } from "@/features/invoices/hooks";
 import { formatMoney } from "@/utils/format";
 import { adToBs } from "@/utils/nepali-date";
 import { amountInWords } from "@/utils/number-to-words";
+import type { Business } from "@/api/generated/models/business";
+import type { BusinessSettingsExtra } from "@/api/manual-types";
 
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
   CASH: "Cash",
@@ -27,7 +29,8 @@ export default function InvoiceA4PrintPage() {
     return <div className="p-10 text-center text-sm text-muted-foreground">Loading invoice…</div>;
   }
 
-  const isVatRegistered = !!business.vatNumber;
+  const businessExtra = business as unknown as Business & BusinessSettingsExtra;
+  const isVatRegistered = businessExtra.vatRegistered ?? !!business.vatNumber;
   const createdDate = new Date(invoice.createdAt);
   const taxableAmount = invoice.subtotal - invoice.discount;
 
@@ -64,7 +67,9 @@ export default function InvoiceA4PrintPage() {
           <h2 className="text-lg font-semibold uppercase">{isVatRegistered ? "Tax Invoice" : "Invoice"}</h2>
           <p className="text-sm font-medium">{invoice.invoiceNumber}</p>
           <p className="text-sm">{createdDate.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}</p>
-          <p className="text-xs text-black/60">{adToBs(createdDate).format("YYYY MMMM D")} BS</p>
+          {(businessExtra.showBsDateOnInvoices ?? true) && (
+            <p className="text-xs text-black/60">{adToBs(createdDate).format("YYYY MMMM D")} BS</p>
+          )}
         </div>
       </header>
 
@@ -119,7 +124,7 @@ export default function InvoiceA4PrintPage() {
 
       <footer className="mt-12 flex items-end justify-between border-t border-black/20 pt-4 text-sm">
         <div>
-          <p className="font-semibold">Thank you for your business!</p>
+          <p className="font-semibold">{businessExtra.invoiceFooterNote || "Thank you for your business!"}</p>
           <p className="text-xs text-black/60">Printed by {invoice.createdBy} on {new Date().toLocaleString("en-US")}</p>
         </div>
         <div className="text-center">

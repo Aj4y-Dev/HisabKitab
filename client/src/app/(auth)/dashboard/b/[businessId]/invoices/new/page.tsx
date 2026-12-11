@@ -34,6 +34,8 @@ import {
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Card, CardContent } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
+import SuspendedGuard from "@/components/ui/suspended-guard";
+import { useSuspended } from "@/components/ui/global-error-effects";
 import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/use-permissions";
 import { useCustomersList, useCreateCustomer, useInvalidateCustomers } from "@/features/customers/hooks";
@@ -104,6 +106,7 @@ export default function NewSalePage() {
   const { toast } = useToast();
   const { can } = usePermissions(businessId);
   const canEditPrice = can("invoices", "edit_price");
+  const { suspended } = useSuspended();
 
   const { data: customers } = useCustomersList(businessId);
   const createCustomer = useCreateCustomer(businessId);
@@ -170,13 +173,18 @@ export default function NewSalePage() {
         searchInputRef.current?.focus();
       } else if (e.key === "F9" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
+        // Suspended workspace: the Issue button is disabled via
+        // SuspendedGuard, but that only blocks clicks on the DOM node
+        // itself — this global listener needs its own check so F9/
+        // Ctrl+Enter doesn't fire a doomed request anyway.
+        if (suspended) return;
         void handleIssue();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, customerId, paymentMethod, invoiceDiscountMode, invoiceDiscountValue, cashReceivedNow, anyDialogOpen]);
+  }, [cart, customerId, paymentMethod, invoiceDiscountMode, invoiceDiscountValue, cashReceivedNow, anyDialogOpen, suspended]);
 
   function addProduct(product: Product) {
     setCart((prev) => {
@@ -341,7 +349,7 @@ export default function NewSalePage() {
       </PageHeader>
 
       {warnings.length > 0 && (
-        <div className="rounded-lg border border-marigold/40 bg-marigold-light/30 px-4 py-2 text-sm text-marigold-dark dark:bg-marigold/10">
+        <div className="rounded-lg border border-marigold/40 bg-marigold-light/30 px-4 py-2 text-sm text-warning dark:bg-marigold/10">
           {warnings.join(" ")}
         </div>
       )}
@@ -407,7 +415,7 @@ export default function NewSalePage() {
                         </div>
                       </div>
                       {exceedsStock && (
-                        <p className="text-xs font-medium text-marigold-dark dark:text-marigold">
+                        <p className="text-xs font-medium text-warning dark:text-marigold">
                           Only {line.currentStock} in stock — selling more than what&apos;s on hand.
                         </p>
                       )}
@@ -426,9 +434,11 @@ export default function NewSalePage() {
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <Label>Customer</Label>
-                  <Button variant="ghost" size="icon-xs" aria-label="New customer" onClick={() => setQuickCreateOpen(true)}>
-                    <UserPlus size={14} />
-                  </Button>
+                  <SuspendedGuard>
+                    <Button variant="ghost" size="icon-xs" aria-label="New customer" onClick={() => setQuickCreateOpen(true)}>
+                      <UserPlus size={14} />
+                    </Button>
+                  </SuspendedGuard>
                 </div>
                 <Combobox
                   value={selectedCustomer ? { value: selectedCustomer.id, label: selectedCustomer.name } : null}
@@ -504,15 +514,21 @@ export default function NewSalePage() {
               ) : null}
 
               <div className="flex flex-col gap-2 pt-1">
-                <Button onClick={handleIssue} loading={createInvoice.isPending} disabled={cart.length === 0}>
-                  Issue (F9)
-                </Button>
-                <Button variant="outline" onClick={() => submitInvoice("ISSUED", "a4")} disabled={cart.length === 0 || createInvoice.isPending}>
-                  Issue and print
-                </Button>
-                <Button variant="ghost" onClick={() => submitInvoice("DRAFT", null)} disabled={cart.length === 0 || createInvoice.isPending}>
-                  Save as draft
-                </Button>
+                <SuspendedGuard>
+                  <Button onClick={handleIssue} loading={createInvoice.isPending} disabled={cart.length === 0}>
+                    Issue (F9)
+                  </Button>
+                </SuspendedGuard>
+                <SuspendedGuard>
+                  <Button variant="outline" onClick={() => submitInvoice("ISSUED", "a4")} disabled={cart.length === 0 || createInvoice.isPending}>
+                    Issue and print
+                  </Button>
+                </SuspendedGuard>
+                <SuspendedGuard>
+                  <Button variant="ghost" onClick={() => submitInvoice("DRAFT", null)} disabled={cart.length === 0 || createInvoice.isPending}>
+                    Save as draft
+                  </Button>
+                </SuspendedGuard>
               </div>
             </CardContent>
           </Card>

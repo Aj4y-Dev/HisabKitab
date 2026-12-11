@@ -472,7 +472,91 @@ a reasonable behavior but a product decision, not something read off any
 existing spec — worth confirming with whoever owns the real invoice
 lifecycle before relying on it.
 
-## 23. IRD-compliant invoicing (future, not built)
+## 23. CreatePurchaseDto has no line items at all
+
+The same shape of gap invoices' #19 used to be before the backend added
+`items` there. `CreatePurchaseDto` (`supplierId`, `purchaseDate`, `tax?`,
+`discount?`, `initialPaymentAmount?`) has no line-items field at all, and
+there's no separate "add item to a purchase" endpoint — `purchase-items`
+only exposes a GET. As written, there's no documented way to create a
+multi-line purchase, which the Phase 6 new-purchase page needs. The
+mock's `POST /businesses/:businessId/purchases` accepts a superset body:
+`{ supplierId, purchaseDate?, tax?, discount?, initialPaymentAmount?,
+items: { productId, quantity, unitCost }[], status?: "ORDERED"|"RECEIVED"
+}` — `items` and `status` are the two fields with no real equivalent.
+The real `CreatePurchaseDto` needs an `items` array added, mirroring
+whatever shape `CreateInvoiceDto.items` ended up with.
+
+Separately: `PATCH .../purchases/:id/status` and `POST
+.../purchases/:id/payments` are both real and already match what the
+mock does (Receive adds stock + a supplier-ledger debit, Cancel reverses
+stock and any unpaid remainder, a payment credits the ledger) — these two
+were NOT part of this gap, just confirmed real alongside it.
+
+## 24. No reports aggregate endpoint exists
+
+The Phase 6 Reports page (Sales/Products/Profit estimate/Costs/Expenses by
+category/Receivables aging/Payables by supplier tabs) has nothing to call
+— there's no `/reports`-shaped route anywhere in the Swagger surface, real
+or stale-generated. Mocked as one `GET /businesses/:businessId/reports?
+from=&to=` aggregate (`src/mocks/handlers-reports.ts`, response shape in
+`ReportsSummary`, `client/src/api/manual-types.ts`), computed from the
+same seeded dataset backing the dashboard/invoices/purchases/expenses —
+same "single endpoint, not client composition" rule as the dashboard
+(gap #13, now done) and the flat stock log (gap #5, now done), so every
+tab agrees with those other pages for the same date range by
+construction. A real implementation should probably split this into
+several endpoints (sales trend, product performance, aging, etc.) rather
+than one giant aggregate, but one mock endpoint is enough to build the UI
+against for now.
+
+## 25. No endpoint for editing a staff member's permissions
+
+`Staff.permissions` (`Permission[]`, `{id, staffId, resource, action,
+granted}`) is a real, embedded field, and gap #3 confirms "managing
+`Permission` rows is OWNER-only" is already enforced server-side — but
+nothing in the Swagger surface says *how* an owner is supposed to change
+them. `UpdateStaffDto` only has `name?/phone?/email?/role?/status?`, no
+`permissions` field. The mock accepts a `permissions` array on the same
+`PATCH .../staff/:id` as a superset of the real `UpdateStaffDto` (same
+pattern as the old invoices-items gap): sending it replaces the member's
+whole permission set and marks their `role` as `"Custom"` (since they no
+longer match a role preset exactly). The real API needs either a
+`permissions` field added to `UpdateStaffDto`, or its own dedicated
+endpoint (e.g. `PUT .../staff/:id/permissions`).
+
+Also worth a decision either way: the staff invite flow (gap #2) creates
+a `Staff` row with a role string but no permissions — the mock flattens
+the chosen role's preset into `Permission[]` rows at invite time
+(`src/features/staff/role-presets.ts`'s `ROLE_PRESETS`), which assumes
+the real backend does something equivalent. Worth confirming.
+
+## 26. Business has no VAT-registered toggle, invoice-number-prefix/default-tax-rate not in the generated client yet
+
+Two different things bundled under one heading since both block the
+Phase 6 Business Settings page:
+
+- `invoiceNumberPrefix` and `defaultTaxRate` are confirmed real per gap #7
+  but aren't in the generated `Business`/`UpdateBusinessDto` models yet
+  (orval's spec snapshot predates them) — mocked as extra fields
+  (`BusinessSettingsExtra`, `client/src/api/manual-types.ts`) accepted on
+  the same `PATCH /businesses/:id`, cast at call sites.
+- `vatRegistered: boolean` is a genuinely new addition, not documented
+  anywhere as real or planned. `Business` has `vatNumber` (a string) but
+  nothing distinguishing "registered for VAT, number pending" from "not
+  VAT-registered at all" — the Settings page's toggle and the A4
+  print-invoice's "Tax Invoice" vs "Invoice" heading both need an
+  explicit boolean rather than inferring it from whether `vatNumber`
+  happens to be set. Mocked as a fourth field alongside the two above.
+
+Also noting: `GET/PATCH /businesses/:id` previously regenerated random
+PAN/address/phone on every single call for the seeded demo business
+(`biz-1`) — a pre-existing mock bug unrelated to any of the above, fixed
+in this pass so Settings edits actually stick (`biz1Business` in
+`src/mocks/handlers.ts` is now a stateful, persisted singleton instead of
+calling `nepaliBusiness()` fresh per request).
+
+## 27. IRD-compliant invoicing (future, not built)
 
 Noting for later, not building now: Nepal's IRD (Inland Revenue Department)
 has specific requirements for legally compliant tax invoices that this phase

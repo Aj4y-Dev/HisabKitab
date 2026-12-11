@@ -180,10 +180,12 @@ export default function InvoiceDetailPage() {
             </SuspendedGuard>
           )}
           {canCancel && invoice.status !== "CANCELLED" && invoice.status !== "DRAFT" && (
-            <Button size="sm" variant="destructive" onClick={() => setCancelOpen(true)}>
-              <Ban size={14} />
-              Cancel
-            </Button>
+            <SuspendedGuard>
+              <Button size="sm" variant="destructive" onClick={() => setCancelOpen(true)}>
+                <Ban size={14} />
+                Cancel
+              </Button>
+            </SuspendedGuard>
           )}
         </div>
       </PageHeader>

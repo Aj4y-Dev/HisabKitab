@@ -24,27 +24,30 @@ export type NavItem = {
   label: string;
   href: (workspaceId: string) => string;
   icon: IconComponent;
+  /** Permission-catalog resource key gating this item's visibility — `can(resource, "view")`. Omit for items everyone with workspace access should see (e.g. Overview). */
+  resource?: string;
 };
 
 export const BUSINESS_NAV: NavItem[] = [
   { label: "Overview", href: (id) => `/dashboard/b/${id}`, icon: LayoutDashboard },
-  { label: "Products", href: (id) => `/dashboard/b/${id}/products`, icon: Package },
-  { label: "Categories", href: (id) => `/dashboard/b/${id}/categories`, icon: FolderTree },
-  { label: "Stock", href: (id) => `/dashboard/b/${id}/stock`, icon: Boxes },
-  { label: "Customers", href: (id) => `/dashboard/b/${id}/customers`, icon: Users },
-  { label: "Invoices", href: (id) => `/dashboard/b/${id}/invoices`, icon: ReceiptText },
-  { label: "Purchases", href: (id) => `/dashboard/b/${id}/purchases`, icon: Truck },
-  { label: "Suppliers", href: (id) => `/dashboard/b/${id}/suppliers`, icon: Warehouse },
-  { label: "Expenses", href: (id) => `/dashboard/b/${id}/expenses`, icon: Wallet },
-  { label: "Reports", href: (id) => `/dashboard/b/${id}/reports`, icon: BarChart3 },
-  { label: "Staff", href: (id) => `/dashboard/b/${id}/staff`, icon: UserCog },
-  { label: "Audit Log", href: (id) => `/dashboard/b/${id}/audit-log`, icon: ScrollText },
+  { label: "Products", href: (id) => `/dashboard/b/${id}/products`, icon: Package, resource: "products" },
+  { label: "Categories", href: (id) => `/dashboard/b/${id}/categories`, icon: FolderTree, resource: "categories" },
+  { label: "Stock", href: (id) => `/dashboard/b/${id}/stock`, icon: Boxes, resource: "stock" },
+  { label: "Customers", href: (id) => `/dashboard/b/${id}/customers`, icon: Users, resource: "customers" },
+  { label: "Invoices", href: (id) => `/dashboard/b/${id}/invoices`, icon: ReceiptText, resource: "invoices" },
+  { label: "Purchases", href: (id) => `/dashboard/b/${id}/purchases`, icon: Truck, resource: "purchases" },
+  { label: "Suppliers", href: (id) => `/dashboard/b/${id}/suppliers`, icon: Warehouse, resource: "suppliers" },
+  { label: "Expenses", href: (id) => `/dashboard/b/${id}/expenses`, icon: Wallet, resource: "expenses" },
+  { label: "Reports", href: (id) => `/dashboard/b/${id}/reports`, icon: BarChart3, resource: "reports" },
+  { label: "Staff", href: (id) => `/dashboard/b/${id}/staff`, icon: UserCog, resource: "staff" },
+  { label: "Audit Log", href: (id) => `/dashboard/b/${id}/audit-log`, icon: ScrollText, resource: "staff" },
 ];
 
 // Business settings live at the account-level settings section (already
 // built, workspace-aware via the sidebar's own active-workspace state) —
 // not a separate per-workspace route.
 export const BUSINESS_SETTINGS_HREF = () => `/dashboard/settings/business`;
+export const BUSINESS_SETTINGS_RESOURCE = "settings";
 
 export const FAMILY_NAV: NavItem[] = [
   { label: "Overview", href: (id) => `/dashboard/f/${id}`, icon: LayoutDashboard },

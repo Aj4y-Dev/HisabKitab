@@ -13,7 +13,12 @@ import type { Supplier } from "@/api/generated/models/supplier";
 import type { Purchase } from "@/api/generated/models/purchase";
 import type { Invoice } from "@/api/generated/models/invoice";
 import type { KhataEntry } from "@/api/generated/models/khataEntry";
+import type { Expense } from "@/api/generated/models/expense";
+import type { Staff } from "@/api/generated/models/staff";
+import type { Permission } from "@/api/generated/models/permission";
 import { NEPALI_FULL_NAMES, randomAddress, randomPan, randomPhone, generateUniqueNames, pick } from "./nepali";
+import { ROLE_PRESETS } from "@/features/staff/role-presets";
+import type { AuditLogEntry } from "@/api/manual-types";
 
 /** Invoice + the mock-only `amountPaid` field — docs/backend-gaps.md gap #19. */
 export type SeedInvoice = Invoice & { amountPaid: number };
@@ -417,73 +422,220 @@ const SUPPLIER_NAMES = [
   "Kathmandu Wholesale Traders",
   "Annapurna Distribution House",
   "Pokhara Valley Suppliers",
-  "Gorkha Trading Concern",
+  "Gorkha Trading Company",
+  "Bagmati Wholesale Mart",
+  "Sagarmatha Enterprises",
+  "Lumbini Agro Distributors",
+  "Narayani Consumer Goods",
+  "Koshi FMCG Pvt. Ltd.",
+  "Chitwan Traders Association",
+  "Dharan Wholesale Depot",
+  "Birgunj Import House",
+  "Butwal Distribution Network",
 ];
 
+/**
+ * 15 suppliers with zero stats — buildPurchases/buildSupplierLedgerEntries
+ * populate real purchase/payment history against them afterward, then
+ * applySupplierAggregates() derives `outstanding` from that actual ledger
+ * (never independently randomized), matching the same pattern as customers.
+ */
 export function buildSuppliers(): Supplier[] {
+  const usedPhones = new Set<string>();
+  function uniquePhone(): string {
+    let phone = randomPhone();
+    while (usedPhones.has(phone)) phone = randomPhone();
+    usedPhones.add(phone);
+    return phone;
+  }
   return SUPPLIER_NAMES.map((name, i) => ({
     id: id("supp"),
     businessId: BUSINESS_ID,
     name,
     company: name,
-    phone: randomPhone(),
-    email: "",
+    phone: uniquePhone(),
+    email: Math.random() < 0.6 ? `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "")}@example.com` : "",
     address: randomAddress(),
     pan: randomPan(),
-    outstanding: i % 3 === 0 ? Math.round(5000 + Math.random() * 40000) : 0,
-    status: "ACTIVE",
+    outstanding: 0,
+    // Last two suppliers inactive — gives the active/inactive filter real examples.
+    status: i >= SUPPLIER_NAMES.length - 2 ? "INACTIVE" : "ACTIVE",
   }));
 }
 
+/** Purchase + the mock-only `purchaseNumber` field — docs/backend-gaps.md gap #4's note (no human-readable purchase number on the real entity) carried forward as its own display-number gap. */
+export type SeedPurchase = Purchase & { purchaseNumber: string };
+
 // ---------------------------------------------------------------------------
-// Purchases — enough over 60 days for a realistic payables figure.
+// Purchases — 120+ over the same 90-day window as invoices, consistent with
+// product purchasePrice (unit cost) and feeding the supplier ledger below.
 // ---------------------------------------------------------------------------
 
-export function buildPurchases(suppliers: Supplier[], products: Product[]): Purchase[] {
-  const purchases: Purchase[] = [];
-  for (let i = 0; i < 26; i++) {
-    const supplier = pick(suppliers);
-    const dayOffset = Math.floor(Math.random() * 58);
-    const lineCount = 1 + Math.floor(Math.random() * 3);
-    const items = Array.from({ length: lineCount }, () => {
-      const product = pick(products);
-      const quantity = 5 + Math.floor(Math.random() * 20);
-      const unitCost = product.purchasePrice;
-      return {
-        id: id("pitem"),
-        purchaseId: "",
-        productId: product.id,
-        product,
-        quantity,
-        unitCost,
-        lineTotal: Math.round(quantity * unitCost * 100) / 100,
-      };
-    });
-    const subtotal = items.reduce((s, it) => s + it.lineTotal, 0);
-    const tax = Math.round(subtotal * 0.13 * 100) / 100;
-    const total = Math.round((subtotal + tax) * 100) / 100;
-    const paymentStatus = i % 5 === 0 ? "UNPAID" : i % 5 === 1 ? "PARTIAL" : "PAID";
-    const amountPaid = paymentStatus === "PAID" ? total : paymentStatus === "PARTIAL" ? Math.round(total * 0.4) : 0;
+export function buildPurchases(suppliers: Supplier[], products: Product[]): SeedPurchase[] {
+  const activeSuppliers = suppliers.filter((s) => s.status === "ACTIVE");
+  const purchases: SeedPurchase[] = [];
+  let purchaseSeq = 1;
 
-    const purchaseId = id("purch");
-    purchases.push({
-      id: purchaseId,
-      businessId: BUSINESS_ID,
-      supplierId: supplier.id,
-      supplier,
-      purchaseDate: daysAgo(dayOffset).toISOString(),
-      subtotal,
-      tax,
-      discount: 0,
-      total,
-      paymentStatus,
-      amountPaid,
-      status: "RECEIVED",
-      items: items.map((it) => ({ ...it, purchaseId })),
-      createdAt: daysAgo(dayOffset).toISOString(),
-    });
+  for (let dayOffset = 89; dayOffset >= 0; dayOffset--) {
+    // ~85% of days get 1-2 purchases — averages out to 130-150 total
+    // across 90 days, comfortably over the 120+ target.
+    if (Math.random() < 0.15) continue;
+    const count = 1 + Math.floor(Math.random() * 2);
+
+    for (let n = 0; n < count; n++) {
+      const supplier = pick(activeSuppliers);
+      const lineCount = 1 + Math.floor(Math.random() * 4);
+      const items = Array.from({ length: lineCount }, () => {
+        const product = pick(products);
+        const quantity = 5 + Math.floor(Math.random() * 25);
+        // Usually matches the product's current purchasePrice; occasionally
+        // (~12%) a noticeably higher cost, so the new-purchase form's "unit
+        // cost much higher than last cost" warning has real cases to catch
+        // against this same history.
+        const unitCost =
+          Math.random() < 0.12
+            ? Math.round(product.purchasePrice * (1.25 + Math.random() * 0.35) * 100) / 100
+            : product.purchasePrice;
+        return {
+          id: id("pitem"),
+          purchaseId: "",
+          productId: product.id,
+          product,
+          quantity,
+          unitCost,
+          lineTotal: Math.round(quantity * unitCost * 100) / 100,
+        };
+      });
+      const subtotal = items.reduce((s, it) => s + it.lineTotal, 0);
+      const tax = Math.round(subtotal * 0.13 * 100) / 100;
+      const total = Math.round((subtotal + tax) * 100) / 100;
+
+      const roll = Math.random();
+      // Mostly received; a handful still on order, a few cancelled (always
+      // while still on order — a received-then-cancelled purchase needs a
+      // live reversal, not a seeded one, so it's left to the handler).
+      const status: SeedPurchase["status"] = roll < 0.82 ? "RECEIVED" : roll < 0.93 ? "ORDERED" : "CANCELLED";
+
+      let paymentStatus: SeedPurchase["paymentStatus"];
+      let amountPaid: number;
+      if (status !== "RECEIVED") {
+        // No liability until the goods actually arrive.
+        paymentStatus = "UNPAID";
+        amountPaid = 0;
+      } else {
+        const payRoll = Math.random();
+        if (payRoll < 0.25) {
+          paymentStatus = "UNPAID";
+          amountPaid = 0;
+        } else if (payRoll < 0.5) {
+          paymentStatus = "PARTIAL";
+          amountPaid = Math.round(total * (0.2 + Math.random() * 0.6) * 100) / 100;
+        } else {
+          paymentStatus = "PAID";
+          amountPaid = total;
+        }
+      }
+
+      const purchaseId = id("purch");
+      const hour = 9 + Math.floor(Math.random() * 8);
+      const createdAt = daysAgo(dayOffset, hour).toISOString();
+      purchases.push({
+        id: purchaseId,
+        businessId: BUSINESS_ID,
+        supplierId: supplier.id,
+        supplier,
+        purchaseNumber: `PUR-${String(purchaseSeq++).padStart(5, "0")}`,
+        purchaseDate: createdAt,
+        subtotal,
+        tax,
+        discount: 0,
+        total,
+        paymentStatus,
+        amountPaid,
+        status,
+        items: items.map((it) => ({ ...it, purchaseId })),
+        createdAt,
+      });
+    }
   }
+
+  purchases.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return purchases;
+}
+
+/**
+ * Derives every supplier's ledger from their RECEIVED purchases — a
+ * "purchase" debit entry at receipt time for the full total, then a
+ * "payment" credit entry shortly after for whatever portion of `amountPaid`
+ * is already settled (PARTIAL/PAID only). Chronological per supplier so
+ * `runningBalance` is real, matching the customer khata ledger's pattern —
+ * docs/backend-gaps.md gap #4.
+ */
+export interface SeedSupplierLedgerEntry {
+  id: string;
+  businessId: string;
+  supplierId: string;
+  date: string;
+  type: "purchase" | "payment" | "adjustment";
+  reference: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+}
+
+export function buildSupplierLedgerEntries(purchases: SeedPurchase[]): SeedSupplierLedgerEntry[] {
+  const entries: SeedSupplierLedgerEntry[] = [];
+  const received = purchases
+    .filter((p) => p.status === "RECEIVED")
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  const runningBalance = new Map<string, number>();
+  for (const p of received) {
+    const balanceBefore = runningBalance.get(p.supplierId) ?? 0;
+    const balanceAfterPurchase = Math.round((balanceBefore + p.total) * 100) / 100;
+    entries.push({
+      id: id("supledger"),
+      businessId: BUSINESS_ID,
+      supplierId: p.supplierId,
+      date: p.createdAt,
+      type: "purchase",
+      reference: p.purchaseNumber,
+      debit: p.total,
+      credit: 0,
+      runningBalance: balanceAfterPurchase,
+    });
+    runningBalance.set(p.supplierId, balanceAfterPurchase);
+
+    if (p.amountPaid > 0) {
+      const balanceBeforePayment = runningBalance.get(p.supplierId)!;
+      const balanceAfterPayment = Math.round((balanceBeforePayment - p.amountPaid) * 100) / 100;
+      const paidAt = new Date(new Date(p.createdAt).getTime() + (1 + Math.random() * 5) * 86_400_000);
+      entries.push({
+        id: id("supledger"),
+        businessId: BUSINESS_ID,
+        supplierId: p.supplierId,
+        date: paidAt.toISOString(),
+        type: "payment",
+        reference: `Payment — ${p.purchaseNumber}`,
+        debit: 0,
+        credit: p.amountPaid,
+        runningBalance: balanceAfterPayment,
+      });
+      runningBalance.set(p.supplierId, balanceAfterPayment);
+    }
+  }
+
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+  return entries;
+}
+
+/** Recomputes every supplier's `outstanding` from their actual ledger — mirrors applyCustomerAggregates. */
+export function applySupplierAggregates(suppliers: Supplier[], ledgerEntries: SeedSupplierLedgerEntry[]): void {
+  for (const supplier of suppliers) {
+    const ownEntries = ledgerEntries.filter((e) => e.supplierId === supplier.id);
+    const lastEntry = ownEntries[ownEntries.length - 1];
+    supplier.outstanding = lastEntry ? Math.max(0, lastEntry.runningBalance) : 0;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -685,4 +837,289 @@ export function applyCustomerAggregates(customers: Customer[], invoices: SeedInv
     const lastEntry = ownEntries[ownEntries.length - 1];
     customer.outstanding = lastEntry ? Math.max(0, lastEntry.balanceAfter) : 0;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Expenses — 200+ over the same 90-day window, realistic per-category
+// amounts for a small Nepali kirana/general store.
+// ---------------------------------------------------------------------------
+
+const EXPENSE_RANGES: Record<string, [number, number]> = {
+  "Rent": [15000, 30000],
+  "Electricity (NEA)": [2000, 6000],
+  "Water": [500, 1500],
+  "Internet": [1200, 2500],
+  "Staff Salary": [15000, 35000],
+  "Transport": [200, 1500],
+  "Packaging": [100, 800],
+  "Repairs": [500, 5000],
+  "Tea and Snacks": [50, 300],
+  "Other": [100, 2000],
+};
+
+function randomInRange([min, max]: [number, number]): number {
+  return Math.round((min + Math.random() * (max - min)) * 100) / 100;
+}
+
+export function buildExpenses(): Expense[] {
+  const expenses: Expense[] = [];
+  const spender = NEPALI_FULL_NAMES[0];
+
+  // Monthly fixed-ish costs land near the start of each of the last 3
+  // ~30-day periods.
+  for (const monthOffset of [89, 59, 29]) {
+    for (const category of ["Rent", "Electricity (NEA)", "Water", "Internet"]) {
+      expenses.push({
+        id: id("exp"),
+        businessId: BUSINESS_ID,
+        category,
+        amount: randomInRange(EXPENSE_RANGES[category]),
+        date: daysAgo(monthOffset - Math.floor(Math.random() * 3)).toISOString(),
+        description: `${category} — monthly`,
+        attachmentUrl: "",
+        createdBy: spender,
+      });
+    }
+    // 4 salary disbursements per month (a small staff).
+    for (let i = 0; i < 4; i++) {
+      expenses.push({
+        id: id("exp"),
+        businessId: BUSINESS_ID,
+        category: "Staff Salary",
+        amount: randomInRange(EXPENSE_RANGES["Staff Salary"]),
+        date: daysAgo(monthOffset - Math.floor(Math.random() * 25)).toISOString(),
+        description: "Staff salary disbursement",
+        attachmentUrl: "",
+        createdBy: spender,
+      });
+    }
+  }
+
+  // Frequent, day-rolled categories.
+  const DAILY_ROLLS: { category: string; chance: number; desc: string }[] = [
+    { category: "Tea and Snacks", chance: 0.9, desc: "Tea/snacks for staff and visiting suppliers" },
+    { category: "Transport", chance: 0.5, desc: "Local delivery / pickup transport" },
+    { category: "Packaging", chance: 0.45, desc: "Bags and packaging material" },
+    { category: "Repairs", chance: 0.12, desc: "Shop fixture/equipment repair" },
+    { category: "Other", chance: 0.25, desc: "Miscellaneous shop expense" },
+  ];
+  for (let dayOffset = 89; dayOffset >= 0; dayOffset--) {
+    for (const roll of DAILY_ROLLS) {
+      if (Math.random() < roll.chance) {
+        expenses.push({
+          id: id("exp"),
+          businessId: BUSINESS_ID,
+          category: roll.category,
+          amount: randomInRange(EXPENSE_RANGES[roll.category]),
+          date: daysAgo(dayOffset, 9 + Math.floor(Math.random() * 10)).toISOString(),
+          description: roll.desc,
+          attachmentUrl: "",
+          createdBy: spender,
+        });
+      }
+    }
+  }
+
+  expenses.sort((a, b) => b.date.localeCompare(a.date));
+  return expenses;
+}
+
+// ---------------------------------------------------------------------------
+// Staff — 6 members with different roles/permissions, plus an explicit
+// "Owner" row (the account itself, not a removable/editable staff member).
+// Permissions are flattened from role-presets.ts so the matrix UI and the
+// seed data always agree on what each role actually grants.
+// ---------------------------------------------------------------------------
+
+function flattenRolePermissions(staffId: string, roleKey: keyof typeof ROLE_PRESETS): Permission[] {
+  const granted = ROLE_PRESETS[roleKey];
+  const rows: Permission[] = [];
+  const catalogResources: { key: string; actions: string[] }[] = [
+    { key: "products", actions: ["view", "create", "edit", "delete"] },
+    { key: "categories", actions: ["view", "create", "edit", "delete"] },
+    { key: "stock", actions: ["view", "create"] },
+    { key: "invoices", actions: ["view", "create", "edit", "delete", "edit_price", "cancel"] },
+    { key: "khata", actions: ["view", "adjust"] },
+    { key: "purchases", actions: ["view", "create", "edit"] },
+    { key: "customers", actions: ["view", "create", "edit"] },
+    { key: "suppliers", actions: ["view", "create", "edit", "adjust"] },
+    { key: "expenses", actions: ["view", "create", "edit"] },
+    { key: "reports", actions: ["view"] },
+    { key: "staff", actions: ["view", "create", "edit", "delete"] },
+    { key: "settings", actions: ["view", "edit"] },
+  ];
+  for (const resource of catalogResources) {
+    const grantedActions = new Set(granted[resource.key] ?? []);
+    for (const action of resource.actions) {
+      rows.push({
+        id: id("perm"),
+        staffId,
+        resource: resource.key,
+        action,
+        granted: grantedActions.has(action),
+      });
+    }
+  }
+  return rows;
+}
+
+export function buildStaff(): Staff[] {
+  const staff: Staff[] = [];
+
+  // Row 0: the owner — never editable/removable in the UI (checked via
+  // `role === "Owner"`, since the real Staff model has no isOwner flag).
+  const ownerId = id("staff");
+  staff.push({
+    id: ownerId,
+    businessId: BUSINESS_ID,
+    accountId: "me",
+    name: NEPALI_FULL_NAMES[0],
+    phone: randomPhone(),
+    email: "owner@example.com",
+    role: "Owner",
+    status: "ACTIVE",
+    permissions: flattenRolePermissions(ownerId, "Manager").map((p) => ({ ...p, granted: true })),
+    joinedAt: daysAgo(400).toISOString(),
+  });
+
+  const roster: { role: keyof typeof ROLE_PRESETS; status: Staff["status"] }[] = [
+    { role: "Manager", status: "ACTIVE" },
+    { role: "Cashier", status: "ACTIVE" },
+    { role: "Cashier", status: "ACTIVE" },
+    { role: "Stock keeper", status: "ACTIVE" },
+    { role: "Accountant", status: "INVITED" },
+    { role: "Cashier", status: "INACTIVE" },
+  ];
+  const names = generateUniqueNames(roster.length);
+
+  roster.forEach((r, i) => {
+    const staffId = id("staff");
+    const name = names[i];
+    staff.push({
+      id: staffId,
+      businessId: BUSINESS_ID,
+      accountId: r.status === "INVITED" ? null : `acct-${staffId}`,
+      name,
+      phone: randomPhone(),
+      email: Math.random() < 0.7 ? `${name.toLowerCase().replace(/\s+/g, ".")}@example.com` : "",
+      role: r.role,
+      status: r.status,
+      permissions: flattenRolePermissions(staffId, r.role),
+      joinedAt: daysAgo(200 - i * 20).toISOString(),
+    });
+  });
+
+  return staff;
+}
+
+// ---------------------------------------------------------------------------
+// Audit log — 500+ entries over 90 days, referencing real staff/products/
+// invoices/purchases/customers so entity links on the audit-log page
+// resolve to something real.
+// ---------------------------------------------------------------------------
+
+interface AuditLogTemplate {
+  action: string;
+  entityType: string;
+  label: (ctx: { name: string }) => string;
+  withDiff?: boolean;
+}
+
+const AUDIT_TEMPLATES: AuditLogTemplate[] = [
+  { action: "invoice.issued", entityType: "invoice", label: (c) => `Issued invoice #${c.name}` },
+  { action: "invoice.cancelled", entityType: "invoice", label: (c) => `Cancelled invoice #${c.name}`, withDiff: true },
+  { action: "invoice.payment_recorded", entityType: "invoice", label: (c) => `Recorded payment on invoice #${c.name}` },
+  { action: "product.created", entityType: "product", label: (c) => `Created product "${c.name}"` },
+  { action: "product.updated", entityType: "product", label: (c) => `Updated product "${c.name}"`, withDiff: true },
+  { action: "product.deactivated", entityType: "product", label: (c) => `Deactivated product "${c.name}"` },
+  { action: "stock.adjusted", entityType: "product", label: (c) => `Adjusted stock for "${c.name}"`, withDiff: true },
+  { action: "customer.created", entityType: "customer", label: (c) => `Added customer "${c.name}"` },
+  { action: "khata.payment_recorded", entityType: "customer", label: (c) => `Recorded khata payment for "${c.name}"` },
+  { action: "khata.adjustment", entityType: "customer", label: (c) => `Adjusted khata balance for "${c.name}"`, withDiff: true },
+  { action: "purchase.received", entityType: "purchase", label: (c) => `Received purchase #${c.name}` },
+  { action: "purchase.payment_recorded", entityType: "purchase", label: (c) => `Recorded payment on purchase #${c.name}` },
+  { action: "supplier.adjustment", entityType: "supplier", label: (c) => `Adjusted supplier balance for "${c.name}"`, withDiff: true },
+  { action: "expense.created", entityType: "expense", label: (c) => `Logged expense — ${c.name}` },
+  { action: "staff.invited", entityType: "staff", label: (c) => `Invited "${c.name}" to join` },
+  { action: "staff.permissions_updated", entityType: "staff", label: (c) => `Updated permissions for "${c.name}"`, withDiff: true },
+  { action: "staff.removed", entityType: "staff", label: (c) => `Removed "${c.name}" from staff` },
+  { action: "settings.updated", entityType: "business", label: () => "Updated business settings", withDiff: true },
+];
+
+const IP_POOL = ["103.90.12.4", "110.44.118.201", "202.70.56.33", "27.34.19.88"];
+const DEVICE_POOL = ["Chrome on Windows", "Chrome on Android", "Safari on iPhone", "Firefox on Windows"];
+
+export function buildAuditLogEntries(
+  staff: Staff[],
+  invoices: SeedInvoice[],
+  products: Product[],
+  purchases: SeedPurchase[],
+  customers: Customer[],
+  suppliers: Supplier[],
+  expenses: Expense[],
+): AuditLogEntry[] {
+  const actors = staff.filter((s) => s.status === "ACTIVE");
+  const entries: AuditLogEntry[] = [];
+
+  function subjectFor(entityType: string): { id: string | null; name: string } {
+    switch (entityType) {
+      case "invoice": {
+        const inv = pick(invoices);
+        return { id: inv.id, name: inv.invoiceNumber };
+      }
+      case "product": {
+        const p = pick(products);
+        return { id: p.id, name: p.name };
+      }
+      case "purchase": {
+        const p = pick(purchases);
+        return { id: p.id, name: p.purchaseNumber };
+      }
+      case "customer": {
+        const c = pick(customers);
+        return { id: c.id, name: c.name };
+      }
+      case "supplier": {
+        const s = pick(suppliers);
+        return { id: s.id, name: s.name };
+      }
+      case "expense": {
+        const e = pick(expenses);
+        return { id: e.id, name: e.category };
+      }
+      case "staff": {
+        const s = pick(staff);
+        return { id: s.id, name: s.name };
+      }
+      default:
+        return { id: null, name: "" };
+    }
+  }
+
+  for (let i = 0; i < 540; i++) {
+    const template = pick(AUDIT_TEMPLATES);
+    const actor = pick(actors);
+    const subject = subjectFor(template.entityType);
+    const dayOffset = Math.floor(Math.random() * 90);
+    const createdAt = daysAgo(dayOffset, 8 + Math.floor(Math.random() * 11), Math.floor(Math.random() * 60)).toISOString();
+
+    entries.push({
+      id: id("audit"),
+      businessId: BUSINESS_ID,
+      actorId: actor.id,
+      actorName: actor.name,
+      action: template.action,
+      actionLabel: template.label({ name: subject.name }),
+      entityType: template.entityType,
+      entityId: subject.id,
+      ip: pick(IP_POOL),
+      device: pick(DEVICE_POOL),
+      before: template.withDiff ? { status: "before-value" } : null,
+      after: template.withDiff ? { status: "after-value" } : null,
+      createdAt,
+    });
+  }
+
+  entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return entries;
 }

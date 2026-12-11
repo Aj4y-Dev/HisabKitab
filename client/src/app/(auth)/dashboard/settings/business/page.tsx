@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AlertCircle } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -13,64 +15,132 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertCircle } from "lucide-react";
 import SettingsSection from "@/features/settings/components/SettingsSection";
 import SettingsRow from "@/features/settings/components/SettingsRow";
 import UnsavedChangesBar from "@/features/settings/components/UnsavedChangesBar";
 import AvatarUpload from "@/features/settings/components/AvatarUpload";
 import { useUnsavedChanges } from "@/features/settings/hooks/useUnsavedChanges";
-import { updateBusiness } from "@/features/settings/services/businessService";
-import { MOCK_BUSINESS } from "@/features/settings/data";
-import { BUSINESS_TYPES, CURRENCIES } from "@/features/settings/constants";
-import type { Business } from "@/features/settings/types";
+import { useWorkspace } from "@/lib/workspace-context";
+import { usePermissions } from "@/features/permissions/use-permissions";
+import {
+  useBusinessControllerFindOne,
+  useBusinessControllerUpdate,
+} from "@/api/generated/businesses/businesses";
+import { getErrorFields, getErrorMessage } from "@/api/errors";
+import type { Business } from "@/api/generated/models/business";
+import type { UpdateBusinessDto } from "@/api/generated/models/updateBusinessDto";
+import type { BusinessSettingsExtra } from "@/api/manual-types";
+
+const BUSINESS_TYPE_OPTIONS = [
+  "Kirana / General Store",
+  "Electronics",
+  "Pharmacy",
+  "Clothing & Apparel",
+  "Hardware",
+  "Other",
+];
+const NEPALI_FISCAL_MONTHS = ["Shrawan", "Bhadra", "Ashwin", "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra", "Baishakh", "Jestha", "Ashar"];
+
+type Draft = Business & BusinessSettingsExtra;
 
 export default function BusinessSettingsPage() {
   const { toast } = useToast();
-  const [baseline, setBaseline] = useState<Business>(MOCK_BUSINESS);
-  const [draft, setDraft] = useState<Business>(MOCK_BUSINESS);
-  const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<{ shopName?: string }>({});
+  const { activeWorkspace } = useWorkspace();
+  const businessId = activeWorkspace?.type === "business" ? activeWorkspace.id : "biz-1";
+  const { can } = usePermissions(businessId);
+  const canEdit = can("settings", "edit");
+  const canDeactivate = can("staff", "delete"); // proxy for owner-only — see docs/backend-gaps.md
+
+  const { data, isLoading, refetch } = useBusinessControllerFindOne(businessId);
+  const updateBusiness = useBusinessControllerUpdate();
+
+  const remote = data as unknown as Draft | undefined;
+  const [baseline, setBaseline] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [panError, setPanError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deactivateConfirm, setDeactivateConfirm] = useState("");
+
+  useEffect(() => {
+    if (!remote) return;
+    // Seeds the local draft/baseline once the business loads — not an
+    // external-system sync, just a one-time initialization from the query.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBaseline(remote);
+    setDraft(remote);
+  }, [remote]);
 
   const { isDirty } = useUnsavedChanges(draft, baseline);
 
-  function validate() {
-    const next: typeof errors = {};
-    if (!draft.shopName.trim()) next.shopName = "Shop name is required.";
-    setErrors(next);
-    return Object.keys(next).length === 0;
+  if (isLoading || !draft || !baseline) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Business" description="Details shown on invoices and reports." />
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </div>
+    );
+  }
+
+  function update<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft((d) => (d ? { ...d, [key]: value } : d));
   }
 
   async function handleSave(e?: FormEvent) {
     e?.preventDefault();
+    if (!draft) return;
     setFormError(null);
-    if (!validate()) return;
-    setSaving(true);
+    setPanError(null);
+    if (draft.panNumber && !/^\d{9}$/.test(draft.panNumber)) {
+      setPanError("PAN must be exactly 9 digits.");
+      return;
+    }
+    const payload: Partial<UpdateBusinessDto & BusinessSettingsExtra> = {
+      name: draft.name,
+      businessType: draft.businessType,
+      industry: draft.industry,
+      address: draft.address,
+      contactNumber: draft.contactNumber,
+      email: draft.email,
+      website: draft.website,
+      logoUrl: draft.logoUrl,
+      panNumber: draft.panNumber,
+      vatNumber: draft.vatNumber,
+      vatRegistered: draft.vatRegistered,
+      defaultTaxRate: draft.defaultTaxRate,
+      invoiceNumberPrefix: draft.invoiceNumberPrefix,
+      invoiceFooterNote: draft.invoiceFooterNote,
+      showBsDateOnInvoices: draft.showBsDateOnInvoices,
+      currency: draft.currency,
+      timezone: draft.timezone,
+      fiscalYear: draft.fiscalYear,
+      language: draft.language,
+    };
     try {
-      const saved = await updateBusiness(draft);
-      setBaseline(saved);
-      toast({ title: "Business details updated", variant: "success" });
+      const saved = await updateBusiness.mutateAsync({ id: businessId, data: payload as UpdateBusinessDto });
+      const savedDraft = saved as unknown as Draft;
+      setBaseline(savedDraft);
+      setDraft(savedDraft);
+      toast({ title: "Business settings updated", variant: "success" });
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Couldn't save business details.",
-      );
-    } finally {
-      setSaving(false);
+      const fields = getErrorFields(err);
+      if (fields?.panNumber) setPanError(fields.panNumber);
+      else setFormError(getErrorMessage(err, "Couldn't save business settings."));
     }
   }
 
-  function handleCancel() {
-    setDraft(baseline);
-    setErrors({});
-    setFormError(null);
+  async function handleDeactivate() {
+    try {
+      await updateBusiness.mutateAsync({ id: businessId, data: { status: "INACTIVE" } as unknown as UpdateBusinessDto });
+      toast({ title: "Business deactivated", variant: "success" });
+      refetch();
+    } catch (err) {
+      toast({ title: getErrorMessage(err, "Couldn't deactivate this business"), variant: "error" });
+    }
   }
 
   return (
     <form onSubmit={handleSave}>
-      <PageHeader
-        title="Business"
-        description="Details shown on invoices and reports."
-      />
+      <PageHeader title="Business" description="Details shown on invoices and reports." />
 
       {formError && (
         <Alert variant="destructive" className="mt-6">
@@ -79,173 +149,147 @@ export default function BusinessSettingsPage() {
         </Alert>
       )}
 
-      <div className="mt-6 space-y-8 settings-stack">
-        <SettingsSection title="Logo">
+      <fieldset disabled={!canEdit} className="mt-6 space-y-8 settings-stack disabled:opacity-70">
+        <SettingsSection title="Business profile" description="Shown on invoices, receipts, and statements.">
           <div className="p-4">
-            <AvatarUpload
-              name={draft.shopName}
-              avatarUrl={draft.logoUrl}
-              onChange={(logoUrl) => setDraft((d) => ({ ...d, logoUrl }))}
-            />
+            <AvatarUpload name={draft.name} avatarUrl={draft.logoUrl || null} onChange={(url) => update("logoUrl", url ?? "")} />
           </div>
-        </SettingsSection>
-
-        <SettingsSection title="Shop details">
-          <SettingsRow label="Shop name" stacked>
-            <Input
-              value={draft.shopName}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, shopName: e.target.value }))
-              }
-              aria-invalid={!!errors.shopName}
-              aria-describedby={errors.shopName ? "shop-name-error" : undefined}
-              className="max-w-sm"
-            />
-            {errors.shopName && (
-              <p id="shop-name-error" role="alert" className="mt-1.5 text-sm text-destructive">
-                {errors.shopName}
-              </p>
-            )}
+          <SettingsRow label="Business name" stacked>
+            <Input value={draft.name} onChange={(e) => update("name", e.target.value)} className="max-w-sm" />
           </SettingsRow>
-
           <SettingsRow label="Business type">
-            <Select
-              value={draft.businessType}
-              onValueChange={(v) =>
-                setDraft((d) => ({ ...d, businessType: v }))
-              }
-            >
-              <SelectTrigger className="w-52">
-                <SelectValue />
-              </SelectTrigger>
+            <Select value={draft.businessType} onValueChange={(v) => update("businessType", v)}>
+              <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {BUSINESS_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
+                {BUSINESS_TYPE_OPTIONS.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
               </SelectContent>
             </Select>
           </SettingsRow>
-
-          <SettingsRow label="PAN / VAT number" stacked>
-            <Input
-              value={draft.panVatNumber}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, panVatNumber: e.target.value }))
-              }
-              placeholder="123456789"
-              className="max-w-sm"
-            />
+          <SettingsRow label="Industry" stacked>
+            <Input value={draft.industry} onChange={(e) => update("industry", e.target.value)} className="max-w-sm" />
           </SettingsRow>
-
           <SettingsRow label="Address" stacked>
-            <Input
-              value={draft.address}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, address: e.target.value }))
-              }
-              className="max-w-sm"
-            />
+            <Input value={draft.address} onChange={(e) => update("address", e.target.value)} className="max-w-sm" />
           </SettingsRow>
-
           <SettingsRow label="Phone">
-            <Input
-              type="tel"
-              value={draft.phone}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, phone: e.target.value }))
-              }
-              className="max-w-xs"
-            />
+            <Input type="tel" value={draft.contactNumber} onChange={(e) => update("contactNumber", e.target.value)} className="max-w-xs" />
           </SettingsRow>
-
           <SettingsRow label="Email">
-            <Input
-              type="email"
-              value={draft.email}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, email: e.target.value }))
-              }
-              className="max-w-xs"
-            />
+            <Input type="email" value={draft.email} onChange={(e) => update("email", e.target.value)} className="max-w-xs" />
+          </SettingsRow>
+          <SettingsRow label="Website">
+            <Input value={draft.website} onChange={(e) => update("website", e.target.value)} className="max-w-xs" placeholder="Optional" />
           </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection
-          title="Billing"
-          description="Currency, tax, and invoice numbering."
-        >
-          <SettingsRow label="Currency" helperText="Used across sales, purchases, and reports.">
-            <Select
-              value={draft.currency}
-              onValueChange={(v) => setDraft((d) => ({ ...d, currency: v }))}
-            >
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </SettingsRow>
-
-          <SettingsRow
-            label="Charge tax on sales"
-            helperText="Adds a tax line to new invoices."
-          >
-            <Switch
-              checked={draft.taxEnabled}
-              onCheckedChange={(v) =>
-                setDraft((d) => ({ ...d, taxEnabled: v }))
-              }
-              aria-label="Charge tax on sales"
+        <SettingsSection title="Tax and registration">
+          <SettingsRow label="PAN" helperText="9 digits." stacked>
+            <Input
+              value={draft.panNumber}
+              onChange={(e) => update("panNumber", e.target.value)}
+              aria-invalid={!!panError}
+              aria-describedby={panError ? "pan-error" : undefined}
+              className="max-w-xs"
+              placeholder="123456789"
             />
+            {panError && <p id="pan-error" role="alert" className="mt-1.5 text-sm text-destructive">{panError}</p>}
           </SettingsRow>
-
-          {draft.taxEnabled && (
-            <SettingsRow label="Tax rate" helperText="Percentage applied to each invoice.">
-              <div className="relative w-24">
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={draft.taxRate}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, taxRate: e.target.value }))
-                  }
-                  className="pr-7"
-                />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                  %
-                </span>
-              </div>
+          <SettingsRow label="VAT registered" helperText="Switches invoice heading between Tax Invoice and Invoice.">
+            <Switch checked={draft.vatRegistered} onCheckedChange={(v) => update("vatRegistered", v)} aria-label="VAT registered" />
+          </SettingsRow>
+          {draft.vatRegistered && (
+            <SettingsRow label="VAT number" stacked>
+              <Input value={draft.vatNumber} onChange={(e) => update("vatNumber", e.target.value)} className="max-w-xs" />
             </SettingsRow>
           )}
-
-          <SettingsRow
-            label="Invoice prefix"
-            helperText="Shown before the invoice number, e.g. INV-1024."
-          >
-            <Input
-              value={draft.invoicePrefix}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, invoicePrefix: e.target.value }))
-              }
-              className="w-28"
-            />
+          <SettingsRow label="Default tax rate" helperText="Fallback rate for new products without their own.">
+            <div className="relative w-24">
+              <Input
+                type="number"
+                min="0"
+                max="100"
+                value={draft.defaultTaxRate}
+                onChange={(e) => update("defaultTaxRate", Number(e.target.value) || 0)}
+                className="pr-7"
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+            </div>
           </SettingsRow>
         </SettingsSection>
-      </div>
+
+        <SettingsSection title="Invoicing">
+          <SettingsRow label="Invoice prefix" helperText={`Next invoice will look like ${draft.invoiceNumberPrefix || "INV-"}00001.`}>
+            <Input value={draft.invoiceNumberPrefix} onChange={(e) => update("invoiceNumberPrefix", e.target.value)} className="w-28" />
+          </SettingsRow>
+          <SettingsRow label="Footer note" stacked helperText="Shown at the bottom of printed invoices.">
+            <Textarea value={draft.invoiceFooterNote} onChange={(e) => update("invoiceFooterNote", e.target.value)} rows={2} className="max-w-sm" />
+          </SettingsRow>
+          <SettingsRow label="Show BS date on invoices" helperText="Adds the Nepali Bikram Sambat date alongside AD.">
+            <Switch checked={draft.showBsDateOnInvoices} onCheckedChange={(v) => update("showBsDateOnInvoices", v)} aria-label="Show BS date on invoices" />
+          </SettingsRow>
+        </SettingsSection>
+
+        <SettingsSection title="Regional">
+          <SettingsRow label="Currency" helperText="Used across sales, purchases, and reports.">
+            <Input value={draft.currency} disabled className="w-24" />
+          </SettingsRow>
+          <SettingsRow label="Timezone">
+            <Input value={draft.timezone} disabled className="w-40" />
+          </SettingsRow>
+          <SettingsRow label="Fiscal year starts">
+            <Select value={draft.fiscalYear || "Shrawan"} onValueChange={(v) => update("fiscalYear", v)}>
+              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {NEPALI_FISCAL_MONTHS.map((m) => (<SelectItem key={m} value={m}>{m}</SelectItem>))}
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+          <SettingsRow label="Language">
+            <Select value={draft.language} onValueChange={(v) => update("language", v)}>
+              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="en">English</SelectItem>
+                <SelectItem value="ne">नेपाली</SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+        </SettingsSection>
+
+        {canDeactivate && (
+          <SettingsSection title="Danger zone" danger>
+            <SettingsRow
+              label="Deactivate this business"
+              helperText="Staff lose access immediately. Data is kept, not deleted."
+              stacked
+            >
+              <p className="text-sm text-muted-foreground">
+                Type <strong>{draft.name}</strong> to confirm.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <Input
+                  value={deactivateConfirm}
+                  onChange={(e) => setDeactivateConfirm(e.target.value)}
+                  className="max-w-xs"
+                  placeholder={draft.name}
+                />
+                <button
+                  type="button"
+                  disabled={deactivateConfirm !== draft.name || draft.status === "INACTIVE"}
+                  onClick={handleDeactivate}
+                  className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {draft.status === "INACTIVE" ? "Already deactivated" : "Deactivate business"}
+                </button>
+              </div>
+            </SettingsRow>
+          </SettingsSection>
+        )}
+      </fieldset>
 
       <UnsavedChangesBar
-        visible={isDirty}
-        saving={saving}
-        onCancel={handleCancel}
+        visible={isDirty && canEdit}
+        saving={updateBusiness.isPending}
+        onCancel={() => setDraft(baseline)}
         onSave={() => handleSave()}
       />
     </form>

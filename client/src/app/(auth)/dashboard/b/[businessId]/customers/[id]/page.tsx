@@ -150,19 +150,23 @@ export default function CustomerDetailPage() {
               New sale
             </Link>
           </SuspendedGuard>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => toast({ title: "Not wired up yet", description: "Sending reminders is a placeholder for now — see docs/backend-gaps.md.", variant: "info" })}
-          >
-            <MessageCircle size={14} />
-            Send reminder
-          </Button>
-          {canEdit && (
-            <Button size="sm" variant="outline" onClick={() => setDialog("edit")}>
-              <Pencil size={14} />
-              Edit
+          <SuspendedGuard>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => toast({ title: "Not wired up yet", description: "Sending reminders is a placeholder for now — see docs/backend-gaps.md.", variant: "info" })}
+            >
+              <MessageCircle size={14} />
+              Send reminder
             </Button>
+          </SuspendedGuard>
+          {canEdit && (
+            <SuspendedGuard>
+              <Button size="sm" variant="outline" onClick={() => setDialog("edit")}>
+                <Pencil size={14} />
+                Edit
+              </Button>
+            </SuspendedGuard>
           )}
         </div>
       </PageHeader>
@@ -218,8 +222,12 @@ export default function CustomerDetailPage() {
             <DateRangePicker value={range} onChange={(r) => { setRange(r); setPage(1); }} />
             {canAdjust && (
               <div className="ml-auto flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setDialog("refund")}>Refund</Button>
-                <Button size="sm" variant="outline" onClick={() => setDialog("adjustment")}>Adjustment</Button>
+                <SuspendedGuard>
+                  <Button size="sm" variant="outline" onClick={() => setDialog("refund")}>Refund</Button>
+                </SuspendedGuard>
+                <SuspendedGuard>
+                  <Button size="sm" variant="outline" onClick={() => setDialog("adjustment")}>Adjustment</Button>
+                </SuspendedGuard>
               </div>
             )}
           </div>
