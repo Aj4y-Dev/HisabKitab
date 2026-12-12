@@ -14,8 +14,9 @@
 const DB_VERSION = 5;
 export const DATASETS_KEY = `hisabkitab-mock-datasets-v${DB_VERSION}`;
 export const WORKSPACES_KEY = `hisabkitab-mock-workspaces-v${DB_VERSION}`;
+export const FAMILY_DATASETS_KEY = `hisabkitab-mock-family-datasets-v${DB_VERSION}`;
 
-const ALL_KEYS = [DATASETS_KEY, WORKSPACES_KEY];
+const ALL_KEYS = [DATASETS_KEY, WORKSPACES_KEY, FAMILY_DATASETS_KEY];
 
 export function loadJSON<T>(key: string): T | null {
   if (typeof window === "undefined") return null;

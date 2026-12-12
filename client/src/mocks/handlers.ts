@@ -31,6 +31,16 @@ import { expensesHandlers } from "./handlers-expenses";
 import { staffHandlers } from "./handlers-staff";
 import { auditLogHandlers } from "./handlers-audit-log";
 import { reportsHandlers } from "./handlers-reports";
+import { familyMembersHandlers } from "./handlers-family-members";
+import { familyIncomeHandlers } from "./handlers-family-income";
+import { familyExpensesHandlers } from "./handlers-family-expenses";
+import { budgetsHandlers } from "./handlers-budgets";
+import { billsHandlers } from "./handlers-bills";
+import { loansHandlers } from "./handlers-loans";
+import { savingsGoalsHandlers } from "./handlers-savings-goals";
+import { allowancesHandlers } from "./handlers-allowances";
+import { familyDashboardHandlers } from "./handlers-family-dashboard";
+import { familyReportsHandlers } from "./handlers-family-reports";
 import { WORKSPACES_KEY, loadJSON, debouncedSave } from "./mock-db";
 import {
   BUSINESS_TYPES,
@@ -621,6 +631,19 @@ const scheduleWorkspacesSave = debouncedSave(WORKSPACES_KEY, () => ({
   biz1Business,
 }));
 
+/**
+ * Read by handlers-invoices.ts/handlers-purchases.ts (a function-body-only
+ * import — same safe circular-import pattern already used between
+ * handlers-customers.ts and handlers-invoices.ts) so new invoice/purchase
+ * numbers use whatever prefix the business-settings page actually saved,
+ * instead of a hardcoded "INV-"/"PUR-".
+ */
+export function getBusinessInvoicePrefix(businessId: string): string {
+  if (businessId === "biz-1") return biz1Business.invoiceNumberPrefix || "INV-";
+  const business = createdBusinesses.find((b) => b.id === businessId) as (Business & Partial<BusinessSettingsExtra>) | undefined;
+  return business?.invoiceNumberPrefix || "INV-";
+}
+
 function workspaceSwitcherHandlers(): RequestHandler[] {
   return [
     http.get("*/businesses", async () => {
@@ -646,7 +669,14 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
         return validationError({ name: "A business with this name may already exist." });
       }
       const body = (await request.json()) as { name: string };
-      const business = nepaliBusiness({ name: body.name });
+      const business: Business & BusinessSettingsExtra = {
+        ...nepaliBusiness({ name: body.name }),
+        invoiceNumberPrefix: "INV-",
+        defaultTaxRate: 13,
+        vatRegistered: false,
+        invoiceFooterNote: "Thank you for your business!",
+        showBsDateOnInvoices: true,
+      };
       createdBusinesses.push(business);
       scheduleWorkspacesSave();
       return HttpResponse.json(business, { status: 201 });
@@ -702,6 +732,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       return HttpResponse.json([
         nepaliFamily({
           id: "fam-1",
+          name: "Shrestha Pariwar",
           status: suspended ? "SUSPENDED" : "ACTIVE",
           suspendedAt: suspended ? daysAgoIso(2) : null,
           suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
@@ -729,6 +760,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
         return HttpResponse.json(
           nepaliFamily({
             id: "fam-1",
+            name: "Shrestha Pariwar",
             status: suspended ? "SUSPENDED" : "ACTIVE",
             suspendedAt: suspended ? daysAgoIso(2) : null,
             suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
@@ -837,7 +869,10 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
               product: { used: 148, limit: null },
               staff: { used: 3, limit: null },
             },
-        features: FEATURES_BY_PLAN[planType],
+        features:
+          scenario === "no-family-module"
+            ? { ...FEATURES_BY_PLAN[planType], family_module_enabled: false }
+            : FEATURES_BY_PLAN[planType],
       };
       return HttpResponse.json(body);
     }),
@@ -883,6 +918,16 @@ export const handlers: RequestHandler[] = [
   ...staffHandlers(),
   ...auditLogHandlers(),
   ...reportsHandlers(),
+  ...familyMembersHandlers(),
+  ...familyIncomeHandlers(),
+  ...familyExpensesHandlers(),
+  ...budgetsHandlers(),
+  ...billsHandlers(),
+  ...loansHandlers(),
+  ...savingsGoalsHandlers(),
+  ...allowancesHandlers(),
+  ...familyDashboardHandlers(),
+  ...familyReportsHandlers(),
   ...getAuthMock(),
   ...getBusinessesMock(),
   ...getFamiliesMock(),

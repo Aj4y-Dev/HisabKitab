@@ -70,7 +70,7 @@ export default function ChartWrapper({
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer>
-        <ComposedChart data={data} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey={xKey}
@@ -82,7 +82,7 @@ export default function ChartWrapper({
             tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             axisLine={false}
             tickLine={false}
-            width={40}
+            width={56}
           />
           <Tooltip
             content={ChartTooltip}
