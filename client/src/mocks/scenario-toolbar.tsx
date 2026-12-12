@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FlaskConical, RotateCcw } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { FlaskConical, RotateCcw, Users } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -22,6 +23,13 @@ import {
   setScenario,
   type Scenario,
 } from "./scenario";
+import {
+  FAMILY_VIEW_ROLES,
+  FAMILY_VIEW_ROLE_LABELS,
+  getFamilyViewRole,
+  setFamilyViewRole,
+  type FamilyViewRole,
+} from "./family-role";
 import { resetMockData } from "./mock-db";
 
 const MOCKING_ENABLED = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
@@ -34,7 +42,11 @@ const MOCKING_ENABLED = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
  * a production build, and never rendered at all unless mocking is on.
  */
 export default function ScenarioToolbar() {
+  const pathname = usePathname();
+  const onFamilyWorkspace = pathname?.startsWith("/dashboard/f/") ?? false;
+
   const [scenario, setScenarioState] = useState<Scenario>("normal");
+  const [familyRole, setFamilyRoleState] = useState<FamilyViewRole>("admin");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -42,6 +54,7 @@ export default function ScenarioToolbar() {
     // to it) — same pattern as ThemeProvider/AuthProvider.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setScenarioState(getScenario());
+    setFamilyRoleState(getFamilyViewRole());
     setMounted(true);
   }, []);
 
@@ -52,6 +65,12 @@ export default function ScenarioToolbar() {
   function handleChange(next: string) {
     setScenario(next as Scenario);
     setScenarioState(next as Scenario);
+    window.location.reload();
+  }
+
+  function handleFamilyRoleChange(next: string) {
+    setFamilyViewRole(next as FamilyViewRole);
+    setFamilyRoleState(next as FamilyViewRole);
     window.location.reload();
   }
 
@@ -70,6 +89,24 @@ export default function ScenarioToolbar() {
           ))}
         </SelectContent>
       </Select>
+      {onFamilyWorkspace && (
+        <>
+          <div className="h-5 w-px bg-border dark:bg-dark-border" />
+          <Users size={14} className="shrink-0 text-steel-blue dark:text-sky-accent" />
+          <Select value={familyRole} onValueChange={handleFamilyRoleChange}>
+            <SelectTrigger size="sm" className="w-48 border-none bg-transparent">
+              <SelectValue placeholder="View as" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {FAMILY_VIEW_ROLES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {FAMILY_VIEW_ROLE_LABELS[r]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </>
+      )}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

@@ -17,6 +17,7 @@ export const SCENARIOS = [
   "plan-limit",
   "trial-ending",
   "staff-view",
+  "no-family-module",
 ] as const;
 
 export type Scenario = (typeof SCENARIOS)[number];
@@ -30,6 +31,7 @@ export const SCENARIO_LABELS: Record<Scenario, string> = {
   "plan-limit": "Free plan at limit",
   "trial-ending": "Trial ending soon",
   "staff-view": "Staff view (no reports permission)",
+  "no-family-module": "Plan without family module",
 };
 
 const STORAGE_KEY = "hisabkitab-mock-scenario";

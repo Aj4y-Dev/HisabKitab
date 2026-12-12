@@ -20,6 +20,7 @@ import {
 } from "./scenario-responses";
 import { MOCK_AUTH_USER } from "./mock-session";
 import { recordKhataEntry } from "./handlers-customers";
+import { getBusinessInvoicePrefix } from "./handlers";
 import type { SeedInvoice } from "./fixtures/business-seed";
 
 function round2(n: number): number {
@@ -30,12 +31,19 @@ function withCustomer(dataset: BusinessDataset, invoice: SeedInvoice): SeedInvoi
   return { ...invoice, customer: dataset.customers.find((c) => c.id === invoice.customerId) ?? null };
 }
 
-function nextInvoiceNumber(dataset: BusinessDataset): string {
+/**
+ * Prefix comes from the business-settings page's saved `invoiceNumberPrefix`
+ * (docs/backend-gaps.md gap #26), not a hardcoded "INV-" — existing seeded
+ * invoices keep whatever prefix they were created with, since changing the
+ * setting shouldn't rewrite history, only apply going forward.
+ */
+function nextInvoiceNumber(dataset: BusinessDataset, businessId: string): string {
+  const prefix = getBusinessInvoicePrefix(businessId);
   const maxSeq = dataset.invoices.reduce((max, inv) => {
     const n = Number(inv.invoiceNumber.replace(/\D/g, ""));
     return Number.isFinite(n) ? Math.max(max, n) : max;
   }, 0);
-  return `INV-${String(maxSeq + 1).padStart(5, "0")}`;
+  return `${prefix}${String(maxSeq + 1).padStart(5, "0")}`;
 }
 
 /**
@@ -204,7 +212,7 @@ function buildInvoiceFromBody(
     businessId,
     customerId: body.customerId ?? null,
     customer: dataset.customers.find((c) => c.id === body.customerId) ?? null,
-    invoiceNumber: nextInvoiceNumber(dataset),
+    invoiceNumber: nextInvoiceNumber(dataset, businessId),
     subtotal,
     taxAmount,
     discount: invoiceDiscount,

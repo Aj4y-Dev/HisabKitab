@@ -318,6 +318,36 @@ test.describe("Phase 5 invoice/print routes (dynamic invoice id)", () => {
 // Phase 6 — purchase ids aren't deterministic (same reasoning as invoices
 // above); the supplier-statement and reports print views have no h1 app-chrome
 // assumptions, same as the invoice print views above.
+// Phase 7 — loan and savings-goal ids aren't deterministic across reseeds
+// (same reasoning as invoices/purchases above: seeded after a chain of
+// other id-consuming records), so these look one up live via the mock
+// API rather than hardcoding one in FAMILY_ROUTES above.
+test.describe("Phase 7 family subpage routes (dynamic ids)", () => {
+  test("loan detail loads cleanly", async ({ page }) => {
+    await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
+    const loan = await page.evaluate(async () => {
+      const res = await fetch("/families/fam-1/loans");
+      const body = (await res.json()) as { id: string; lender: string }[];
+      return body[0];
+    });
+    expect(loan, "no loan found to test against").toBeTruthy();
+    await assertRouteLoads(page, `/dashboard/f/fam-1/loans/${loan!.id}`, "Loan detail", loan!.lender);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "loan_detail.png"), fullPage: true });
+  });
+
+  test("savings goal detail loads cleanly", async ({ page }) => {
+    await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
+    const goal = await page.evaluate(async () => {
+      const res = await fetch("/families/fam-1/savings-goals");
+      const body = (await res.json()) as { id: string; name: string }[];
+      return body[0];
+    });
+    expect(goal, "no savings goal found to test against").toBeTruthy();
+    await assertRouteLoads(page, `/dashboard/f/fam-1/savings-goals/${goal!.id}`, "Savings goal detail", goal!.name);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "1280", "savings_goal_detail.png"), fullPage: true });
+  });
+});
+
 test.describe("Phase 6 purchase/print routes (dynamic purchase id)", () => {
   test("purchase detail loads cleanly", async ({ page }) => {
     await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });

@@ -5,6 +5,7 @@ import GuardedLink from "@/components/guarded-link";
 import { Settings } from "lucide-react";
 import { BUSINESS_NAV, BUSINESS_SETTINGS_HREF, BUSINESS_SETTINGS_RESOURCE, FAMILY_NAV } from "./nav-config";
 import { usePermissions } from "@/features/permissions/use-permissions";
+import { useFamilyDashboard } from "@/features/family-dashboard/hooks";
 import type { ActiveWorkspace } from "@/lib/workspace-context";
 
 /**
@@ -29,10 +30,16 @@ export default function SidebarNavContent({
   // granted `view`; nothing is hidden before that load resolves, since
   // `can()` fails closed and would otherwise flash every gated item away
   // on first paint.
+  // Family role has no dedicated "who am I" endpoint yet (docs/backend-
+  // gaps.md gap, new) — the dashboard aggregate is the one response that
+  // already tells the client its own viewerRole, so it doubles as that
+  // here; React Query dedupes this against the dashboard page's own call.
+  const { data: dashboardData } = useFamilyDashboard(workspace.type === "family" ? workspace.id : "");
+  const familyRole = dashboardData?.viewerRole;
   const items =
     workspace.type === "business"
       ? allItems.filter((item) => !item.resource || !effective || can(item.resource, "view"))
-      : allItems;
+      : allItems.filter((item) => !item.familyRoles || !familyRole || item.familyRoles.includes(familyRole));
   const canViewSettings = workspace.type !== "business" || !effective || can(BUSINESS_SETTINGS_RESOURCE, "view");
   const settingsHref =
     workspace.type === "business" && canViewSettings ? BUSINESS_SETTINGS_HREF() : null;
