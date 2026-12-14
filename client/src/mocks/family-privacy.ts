@@ -5,7 +5,9 @@
  * deliberate departure from the business side (where permission gating is
  * mostly client-side, see docs/backend-gaps.md gap #25): hidden family data
  * must never leave the mock's JSON response, only client-side CSS, so these
- * filters run before any HttpResponse.json(...) call.
+ * filters run before any HttpResponse.json(...) call. The real backend
+ * doesn't enforce any of this yet — see docs/backend-gaps.md gap #28 for
+ * the target server-side contract.
  *
  * Role meanings (see Phase 7 spec):
  * - admin: sees everything.

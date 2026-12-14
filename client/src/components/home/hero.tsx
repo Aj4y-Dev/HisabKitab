@@ -168,7 +168,7 @@ export default function Hero() {
   return (
     <section
       id="hero"
-      className="relative flex min-h-[calc(100vh-5rem)] items-center overflow-hidden bg-white"
+      className="relative flex items-center overflow-hidden bg-white lg:min-h-[calc(100vh-5rem)]"
     >
       {/* Soft floating background accents */}
       <motion.div
@@ -184,7 +184,7 @@ export default function Hero() {
         transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
       />
 
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-16 px-6 py-16 sm:px-8 lg:grid-cols-2 lg:px-10">
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-6 py-12 sm:gap-16 sm:px-8 sm:py-16 lg:grid-cols-2 lg:px-10">
         {/* Left: copy */}
         <motion.div
           variants={container}
@@ -253,7 +253,7 @@ export default function Hero() {
       <motion.a
         href="#about"
         aria-label="Scroll to learn what HisabKitab is"
-        className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-navy"
+        className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-navy lg:flex"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1, y: [0, 6, 0] }}
         transition={{

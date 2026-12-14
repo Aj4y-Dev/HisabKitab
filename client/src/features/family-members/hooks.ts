@@ -59,7 +59,7 @@ export function useRemoveFamilyMember(familyId: string) {
   });
 }
 
-/** docs/backend-gaps.md gap (new) — "Invite to link account" has no real endpoint yet. */
+/** docs/backend-gaps.md gap #30 — "Invite to link account" has no real endpoint yet. */
 export function useInviteFamilyMember(familyId: string) {
   return useMutation({
     mutationFn: (id: string) => customInstance<{ message: string }>({ url: `/families/${familyId}/members/${id}/invite`, method: "POST" }),

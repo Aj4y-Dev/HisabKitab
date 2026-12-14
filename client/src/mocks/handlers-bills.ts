@@ -3,7 +3,7 @@
  * (create/list/one/update/remove + the real `.../bills/:id/mark-paid`
  * action). `MarkBillPaidDto` only declares `paidBy` — the mark-paid
  * dialog's amount/date/method fields have no documented real counterpart
- * (docs/backend-gaps.md gap, new) so the mock accepts them as an
+ * (docs/backend-gaps.md gap #32) so the mock accepts them as an
  * optional superset on the same route.
  *
  * Paying a bill here also creates a matching FamilyExpense (same

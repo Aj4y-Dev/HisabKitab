@@ -7,7 +7,7 @@
  * a business Overview page, but every number here comes from one mock
  * endpoint (handlers-family-dashboard.ts) rather than being composed
  * client-side from several — mirrors how the real backend would need a
- * dedicated aggregate for this to be fast (docs/backend-gaps.md gap, new).
+ * dedicated aggregate for this to be fast (docs/backend-gaps.md gap #29).
  *
  * A child viewer gets a structurally different, much smaller dashboard
  * (allowance balance + own/shared goals only) — the server sends a
@@ -205,7 +205,10 @@ export default function FamilyDashboardPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Phase 7 spec: "Mobile: KPIs 2x2" — grid-cols-2 from the base
+          breakpoint (not sm:, which doesn't apply until 640px and would
+          stack these 1-up through the whole phone width range). */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Income this month"
           value={d.kpis.incomeHidden ? `${formatMoney(d.kpis.incomeThisMonth)}+` : formatMoney(d.kpis.incomeThisMonth)}
@@ -247,8 +250,11 @@ export default function FamilyDashboardPage() {
         </div>
       )}
 
+      {/* Phase 7 spec: "Mobile: ... Due soon first" — order-2/order-1 flips
+          the stacking order below lg without touching the lg:col-span-2 +
+          side-by-side layout at desktop width. */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="order-2 lg:order-1 lg:col-span-2">
           <CardHeader className="flex items-center justify-between">
             <CardTitle>Spending by category</CardTitle>
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -306,7 +312,7 @@ export default function FamilyDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="order-1 lg:order-2">
           <CardHeader><CardTitle>Due soon</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-3">
             {d.dueSoon.bills.length === 0 && d.dueSoon.loanEmis.length === 0 ? (

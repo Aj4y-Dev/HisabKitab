@@ -128,7 +128,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: "Income entry deleted." });
     }),
 
-    // docs/backend-gaps.md gap (new) — "Add every month" recurring-income
+    // docs/backend-gaps.md gap #31 — "Add every month" recurring-income
     // reminder has no real endpoint; mocked as a superset flag accepted on
     // create/update, acknowledged here rather than actually scheduling anything.
     http.post("*/families/:familyId/incomes/:id/recurring-reminder", async () => {

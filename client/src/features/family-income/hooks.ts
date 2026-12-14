@@ -60,7 +60,7 @@ export function useDeleteFamilyIncome(familyId: string) {
   });
 }
 
-/** docs/backend-gaps.md gap (new) — "Add every month" recurring reminder has no real endpoint yet. */
+/** docs/backend-gaps.md gap #31 — "Add every month" recurring reminder has no real endpoint yet. */
 export function useSetFamilyIncomeRecurringReminder(familyId: string) {
   return useMutation({
     mutationFn: (id: string) => customInstance<{ message: string }>({ url: `/families/${familyId}/incomes/${id}/recurring-reminder`, method: "POST" }),
