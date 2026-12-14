@@ -116,7 +116,7 @@ export default function FAQ() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="bg-white py-20 lg:py-28">
+    <section className="bg-white py-14 sm:py-20 lg:py-28">
       <div className="mx-auto max-w-6xl px-6 sm:px-8 lg:px-10">
         <motion.h2
           initial={{ opacity: 0, y: 16 }}

@@ -1,6 +1,6 @@
 /**
  * Single aggregate dashboard endpoint — `GET /families/:id/dashboard?month=`
- * — docs/backend-gaps.md gap (new): no real endpoint exists for this; the
+ * — docs/backend-gaps.md gap #29: no real endpoint exists for this; the
  * contract documented there is exactly the shape built below. One mock
  * route computing everything server-side (instead of the page calling 6+
  * endpoints and reducing client-side) keeps "dashboard and reports agree"

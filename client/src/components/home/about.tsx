@@ -72,9 +72,9 @@ export default function About() {
   return (
     <section
       id="about"
-      className="flex min-h-[calc(100vh-5rem)] items-center bg-[#e8edf5]/40"
+      className="flex items-center bg-[#e8edf5]/40 lg:min-h-[calc(100vh-5rem)]"
     >
-      <div className="mx-auto w-full max-w-7xl px-6 py-16 sm:px-8 lg:px-10">
+      <div className="mx-auto w-full max-w-7xl px-6 py-12 sm:px-8 sm:py-16 lg:px-10">
         {/* Section heading */}
         <motion.div
           initial="hidden"

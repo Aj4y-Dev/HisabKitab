@@ -258,6 +258,93 @@ test("user menu exposes Settings and Billing", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: "Billing" })).toBeVisible();
 });
 
+// Phase 7 privacy: the spec requires hidden family data to never render —
+// not merely be styled away — so these assert against the raw JSON the
+// mock API returns (fetched directly, bypassing the UI entirely) rather
+// than the DOM. `hisabkitab-family-view-role` is the same localStorage key
+// the dev "view as" toolbar writes (src/mocks/family-role.ts); setting it
+// via addInitScript before navigation is equivalent to picking it from
+// that toolbar.
+test.describe("Phase 7 family privacy ('view as' roles)", () => {
+  const API = "http://localhost:4000";
+
+  test("child view: nav hides member-only pages, and the API itself returns nothing for them", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-family-view-role", "child"));
+    await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
+
+    // Sidebar: only roles-agnostic items should remain.
+    const hrefs = await page.locator("aside a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+    for (const hidden of ["members", "income", "expenses", "budgets", "bills", "loans", "reports"]) {
+      expect(hrefs.some((h) => h?.endsWith(`/${hidden}`)), `sidebar should not show ${hidden} to a child`).toBe(false);
+    }
+
+    // Dashboard payload is structurally the child shape, not the full
+    // shape with fields blanked out.
+    await expect(page.getByText("My Overview")).toBeVisible();
+
+    // Raw API responses, fetched directly — a child must get an empty
+    // array back for every member-scoped resource, not a redacted one.
+    const [incomes, expenses, budgets, bills, loans] = await page.evaluate(async (base) => {
+      const get = (p: string) => fetch(`${base}${p}`).then((r) => r.json());
+      return Promise.all([
+        get("/families/fam-1/incomes"),
+        get("/families/fam-1/expenses"),
+        get("/families/fam-1/budgets"),
+        get("/families/fam-1/bills"),
+        get("/families/fam-1/loans"),
+      ]);
+    }, API);
+    expect(incomes, "child must receive zero income rows from the API, not just hide them in the UI").toEqual([]);
+    expect(expenses).toEqual([]);
+    expect(budgets).toEqual([]);
+    expect(bills).toEqual([]);
+    expect(loans).toEqual([]);
+
+    // Savings goals: a child may see shared goals (ownerId null) and their
+    // own, but the raw payload must never include another member's
+    // personal goal.
+    const members = await page.evaluate((base) => fetch(`${base}/families/fam-1/members`).then((r) => r.json()), API);
+    const son = members.find((m: { relationship: string }) => m.relationship === "son");
+    const goals = await page.evaluate((base) => fetch(`${base}/families/fam-1/savings-goals`).then((r) => r.json()), API);
+    for (const g of goals) {
+      expect(g.ownerId === null || g.ownerId === son.id, `goal "${g.name}" owned by another member leaked to a child`).toBe(true);
+    }
+
+    // Allowances: a child must only ever see their own.
+    const allowances = await page.evaluate((base) => fetch(`${base}/families/fam-1/allowances`).then((r) => r.json()), API);
+    for (const a of allowances) {
+      expect(a.childId, `allowance for a different child leaked`).toBe(son.id);
+    }
+  });
+
+  test("adult view: another member's income is redacted server-side under private mode, not just visually", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-family-view-role", "adult"));
+    await page.goto("/dashboard/f/fam-1/income", { waitUntil: "networkidle" });
+
+    const members = await page.evaluate((base) => fetch(`${base}/families/fam-1/members`).then((r) => r.json()), API);
+    const grandmother = members.find((m: { relationship: string }) => m.relationship === "grandmother");
+    const incomes = await page.evaluate((base) => fetch(`${base}/families/fam-1/incomes`).then((r) => r.json()), API);
+    expect(incomes.length, "seed data should include income rows to test against").toBeGreaterThan(0);
+
+    for (const row of incomes) {
+      if (row.memberId === grandmother.id) {
+        expect(row.amount, "the viewer's own income must still be a real number").not.toBeNull();
+        expect(row.amountHidden).toBe(false);
+      } else {
+        // fam-1 seeds as privacyMode PRIVATE — another member's amount
+        // must come back null from the API, never the real figure merely
+        // styled/truncated client-side.
+        expect(row.amount, `${row.category} income belonging to another member must not reach the client`).toBeNull();
+        expect(row.amountHidden).toBe(true);
+      }
+    }
+
+    // The rendered page must show the redaction copy, not a blank or a
+    // fabricated number, for at least one hidden row.
+    await expect(page.getByText(/hidden by privacy settings/i).first()).toBeVisible();
+  });
+});
+
 // Phase 5 — invoice ids aren't deterministic (they're seeded after the
 // randomly-sized stock-transaction history), so these look one up live via
 // the mock API from inside the page (MSW only intercepts browser-origin

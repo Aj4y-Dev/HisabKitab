@@ -86,7 +86,7 @@ export function familyMembersHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: "Member removed. Their past records are kept, marked as a former member." });
     }),
 
-    // docs/backend-gaps.md gap (new) — "Invite to link account" has no
+    // docs/backend-gaps.md gap #30 — "Invite to link account" has no
     // documented real endpoint yet; mocked here as a superset action.
     http.post("*/families/:familyId/members/:id/invite", async ({ params }) => {
       await applySlowScenario();

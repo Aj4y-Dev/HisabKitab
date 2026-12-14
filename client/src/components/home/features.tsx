@@ -368,7 +368,7 @@ export default function Features() {
 
   return (
     <section className="bg-white">
-      <div className="mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-10 lg:py-28">
+      <div className="mx-auto max-w-7xl px-6 py-14 sm:px-8 sm:py-20 lg:px-10 lg:py-28">
         <motion.div
           initial="hidden"
           whileInView="show"

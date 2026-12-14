@@ -75,10 +75,10 @@ export default function ScenarioToolbar() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 shadow-lg dark:border-dark-border">
+    <div className="fixed inset-x-2 bottom-2 z-50 flex items-center gap-1.5 overflow-x-auto rounded-full border border-border bg-card px-3 py-2 shadow-lg dark:border-dark-border sm:inset-x-auto sm:right-4 sm:bottom-4 sm:gap-2">
       <FlaskConical size={16} className="shrink-0 text-marigold" />
       <Select value={scenario} onValueChange={handleChange}>
-        <SelectTrigger size="sm" className="w-56 border-none bg-transparent">
+        <SelectTrigger size="sm" className="w-32 shrink-0 border-none bg-transparent sm:w-56">
           <SelectValue placeholder="Scenario" />
         </SelectTrigger>
         <SelectContent align="end">
@@ -91,10 +91,10 @@ export default function ScenarioToolbar() {
       </Select>
       {onFamilyWorkspace && (
         <>
-          <div className="h-5 w-px bg-border dark:bg-dark-border" />
+          <div className="h-5 w-px shrink-0 bg-border dark:bg-dark-border" />
           <Users size={14} className="shrink-0 text-steel-blue dark:text-sky-accent" />
           <Select value={familyRole} onValueChange={handleFamilyRoleChange}>
-            <SelectTrigger size="sm" className="w-48 border-none bg-transparent">
+            <SelectTrigger size="sm" className="w-28 shrink-0 border-none bg-transparent sm:w-48">
               <SelectValue placeholder="View as" />
             </SelectTrigger>
             <SelectContent align="end">
@@ -112,6 +112,7 @@ export default function ScenarioToolbar() {
           <Button
             variant="ghost"
             size="icon-sm"
+            className="shrink-0"
             aria-label="Reset mock data"
             onClick={() => {
               if (window.confirm("Reset all mock data (products, customers, invoices, etc.) back to the seed? This can't be undone.")) {

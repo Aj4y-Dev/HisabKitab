@@ -568,3 +568,154 @@ invoice numbering (`INV-00001`, global sequence) and the print templates
 (gap-free but not IRD-submitted) are fine for internal use and for this
 prototype, but a real compliance pass should revisit both before this is
 used for actual tax filing.
+
+## 28. Family member role permissions + `privacyMode` enforcement
+
+`FamilyMember.role` is typed as a bare `string` and `Family.privacyMode`
+(`FamilyPrivacyMode`: `PRIVATE` | `SHARED` | `PUBLIC`) exists on the entity,
+but nothing on the real backend reads either field — `family-members`,
+`family-income`, `family-expense`, and the budgets/bills/loans/savings-goals/
+allowances services all return the full dataset to any caller regardless of
+who they are. The Phase 7 spec's privacy model (admin sees everything;
+adult sees shared items + their own income/expenses/loans, other members'
+personal income redacted under `PRIVATE`; child sees only their own
+allowance, their own goals, and shared goals — never income/expenses/loans)
+is currently enforced **only** in the mock, in `src/mocks/family-privacy.ts`,
+and applied before every `HttpResponse.json(...)` in the family handlers so
+nothing hidden ever reaches the browser. That's deliberate — the spec
+requires hidden data to never render, not just be CSS-hidden — but it means
+today it's enforced in exactly one place that isn't the server.
+
+Target contract: `role` should be a real enum (`admin` | `adult` | `child`,
+matching `src/mocks/family-role.ts`'s `FamilyViewRole`), and every family
+resource endpoint (list and detail) should apply viewer-scoped filtering
+server-side, keyed off the **authenticated caller's own** `FamilyMember` row
+for that family (not a request param — a non-admin must not be able to pass
+`?role=admin`). The exact per-resource rule, mirrored from
+`family-privacy.ts`:
+
+```ts
+// Resolving "who is the caller, for this family" — looked up server-side
+// from the session, never trusted from the request:
+type Viewer = { role: "admin" | "adult" | "child"; memberId: string | null }; // null only for admin
+
+// Income: child -> []. Admin -> all, unredacted. Adult -> all rows, but
+// another member's `amount` is replaced with `null` (+ `amountHidden: true`)
+// when `family.privacyMode === "PRIVATE"`. Row stays in the list either way.
+// Expenses / budgets / loans: child -> []. Admin -> all. Adult -> shared
+// items (expense.isShared, or budget/loan with no memberId) + their own
+// (memberId === viewer.memberId) — another member's personal item is
+// dropped from the response entirely, not redacted.
+// Bills: child -> []. Admin/adult -> all (bills have no per-member owner).
+// Savings goals: child -> shared goals (ownerId === null) + their own
+// (ownerId === viewer.memberId). Admin/adult -> all.
+// Allowances: child -> only their own (childId === viewer.memberId).
+// Admin/adult -> all.
+// Members list: never filtered by row, but each member's `monthly_income`
+// follows the same redaction rule as income amounts.
+```
+
+Mocked in `src/mocks/family-privacy.ts` (the filter functions) and applied
+in every `src/mocks/handlers-family-*.ts` / `handlers-{budgets,bills,loans,
+savings-goals,allowances}.ts` handler via `getFamilyViewer(dataset)`. The
+mock's "view as" toggle (dev-only, `src/mocks/family-role.ts`, exposed in
+the scenario toolbar as "View as adult member" / "View as child") stands
+in for "the authenticated caller happens to be a non-admin member" — a real
+backend has no equivalent toggle, it just always enforces this for whoever
+is actually logged in.
+
+## 29. Family overview dashboard aggregate — no endpoint exists
+
+`GET /families/:familyId/dashboard?month=` doesn't exist on the real
+backend. The Phase 7 overview page intentionally does **not** compose its
+KPIs/due-soon/budget-health/recent-transactions sections client-side from
+6+ separate income/expense/budget/bill/loan/savings-goal calls (same
+"single endpoint, not client composition" rule as gap #13's business
+dashboard) — it waits for one aggregate response, which also keeps
+"dashboard and reports agree" trivially true since both derive from the
+same computation. For a child viewer the endpoint returns a structurally
+smaller payload (`viewerRole: "child"`) rather than the full shape with
+fields blanked out, per gap #28's "nothing hidden should even be sent":
+
+```ts
+type FamilyDashboard =
+  | {
+      viewerRole: "child";
+      allowance: { amount: number; period: string; spendingLimit: number } | null;
+      ownGoals: GoalSummary[];
+      sharedGoals: GoalSummary[];
+    }
+  | {
+      viewerRole: "admin" | "adult";
+      month: string; // "YYYY-MM" (AD), echoes the resolved query param
+      monthLabelBs: string; // e.g. "Mangsir 2082"
+      monthLabelAd: string; // e.g. "December 2026"
+      kpis: {
+        incomeThisMonth: number;
+        incomeHidden: boolean; // true if any contributing row was privacy-redacted
+        expensesThisMonth: number;
+        expensesChangePercent: number | null; // vs previous month; null if no prior-month spend
+        savedThisMonth: number; // income - expenses
+        savingsRatePercent: number | null;
+        budgetRemaining: number; // sum of (limit - spent) across all visible budgets
+        budgetLimitTotal: number;
+      };
+      spendingByCategory: { category: string; amount: number; lastMonthAmount: number; budgetLimit: number | null }[];
+      dueSoon: {
+        bills: (Bill & { isOverdue: boolean })[]; // due within 7 days or overdue, sorted by dueDate
+        loanEmis: { loanId: string; lender: string; emiAmount: number; dueDate: string }[];
+      };
+      budgetHealth: { budgetId: string; category: string; memberId: string | null; limitAmount: number; spent: number; percent: number; status: "green" | "amber" | "red"; daysLeft: number; pace: "on pace" | "over pace" }[];
+      savingsGoalsTop3: GoalSummary[]; // top 3 ACTIVE goals by progress %
+      recentTransactions: { type: "income" | "expense"; id: string; date: string; amount: number | null; amountHidden: boolean; label: string; memberId: string | null; memberName: string }[]; // newest 8, mixed
+      insights: string[]; // max 2, factual only ("X is N% higher than last month") — no advice tone
+      setupChecklist: { hasMembers: boolean; hasIncome: boolean; hasBudget: boolean; hasBills: boolean; hasGoal: boolean } | null; // null once the family has any real data
+    };
+type GoalSummary = { id: string; name: string; targetAmount: number; currentBalance: number; percent: number };
+// GET param: month? ("YYYY-MM", AD, default current month)
+```
+
+`month`/`prevMonth` ranges, category totals, budget status/pace, and the
+"due soon" window (next 7 days + overdue) are all computed server-side so
+the client never re-derives them. Mocked in
+`src/mocks/handlers-family-dashboard.ts`, built from the same seeded
+dataset backing income/expenses/budgets/bills/loans/savings-goals, and
+privacy-filtered per gap #28 before any aggregation happens.
+
+## 30. "Invite to link account" has no real endpoint
+
+The Members page's "Invite to link account" action (for a member created
+without an `account_id` — gap #6) has nothing to call on the real backend.
+Target: `POST /families/:familyId/members/:id/invite`, no body, 400 with a
+field error if the member has neither `email` nor `phone` on file ("Add an
+email or phone number before inviting."), otherwise `{ message: string }`
+and (in a real implementation) an email/SMS invite that lets that person
+claim the member row by creating or linking an account. Mocked as a
+superset action in `src/mocks/handlers-family-members.ts`.
+
+## 31. "Add every month" recurring-income reminder has no real endpoint
+
+The Income add/edit dialog's "Add every month" checkbox is meant to create
+a reminder, not an actual recurring transaction (income still gets entered
+once per month, manually) — there's no documented backend support for
+scheduling that reminder. Target: `POST /families/:familyId/incomes/:id/
+recurring-reminder`, no body, `{ message: string }`. Mocked in
+`src/mocks/handlers-family-income.ts`, acknowledged but not actually
+scheduled (no notification infra to schedule it onto yet — see gap #8 for
+the same "channel exists in the UI, not wired to real delivery" shape on
+the business side).
+
+## 32. `MarkBillPaidDto` is missing the mark-paid dialog's fields
+
+The real `MarkBillPaidDto` only declares `paidBy`, but the Bills page's
+"Mark paid" dialog also collects `amount` (prefilled from the bill, editable),
+`date`, and `method` (cash | esewa | khalti | bank | card) — none of those
+have a documented home on the endpoint. Target: extend `MarkBillPaidDto` to
+`{ paidBy: string; amount?: number; date?: string; method?: string }`
+(amount/date/method optional, defaulting to the bill's amount/today/null
+respectively when omitted) on `POST /families/:familyId/bills/:id/
+mark-paid`. Paying a bill should also create a matching `FamilyExpense`
+(same category, amount, date, payer, and method) so a budget scoped to that
+category reflects the payment immediately, and — for a recurring bill —
+roll `dueDate` forward to the next cycle and reset `status` to `PENDING`.
+Mocked in `src/mocks/handlers-bills.ts`.
