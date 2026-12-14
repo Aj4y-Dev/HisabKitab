@@ -7,20 +7,8 @@ import {
   Users,
   Bell,
   Palette,
-  LogIn,
-  LogOut,
-  KeyRound,
-  UserCog,
-  Ban,
-  ShieldCheck,
-  ShieldQuestion,
-  ShieldAlert,
 } from "lucide-react";
-import type {
-  ActivityActionType,
-  ActivityStatus,
-  SettingsNavGroup,
-} from "./types";
+import type { SettingsNavGroup } from "./types";
 
 export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   {
@@ -96,37 +84,3 @@ export const ACCENT_COLORS = [
   { value: "navy", label: "Navy", hex: "#1e3a5f", fg: "#ffffff" },
 ] as const;
 
-export const ACTIVITY_DATE_RANGES = [
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "90d", label: "Last 90 days" },
-  { value: "all", label: "All time" },
-] as const;
-
-export const ACTIVITY_ACTION_META: Record<
-  ActivityActionType,
-  { label: string; icon: typeof LogIn }
-> = {
-  "sign-in": { label: "Signed in", icon: LogIn },
-  "sign-out": { label: "Signed out", icon: LogOut },
-  "password-change": { label: "Password changed", icon: KeyRound },
-  "profile-update": { label: "Profile updated", icon: UserCog },
-  "failed-attempt": { label: "Failed sign-in attempt", icon: Ban },
-};
-
-export const ACTIVITY_STATUS_META: Record<
-  ActivityStatus,
-  {
-    label: string;
-    icon: typeof ShieldCheck;
-    badgeVariant: "success" | "warning" | "destructive";
-  }
-> = {
-  trusted: { label: "Trusted", icon: ShieldCheck, badgeVariant: "success" },
-  new: { label: "New device", icon: ShieldQuestion, badgeVariant: "warning" },
-  suspicious: {
-    label: "Suspicious",
-    icon: ShieldAlert,
-    badgeVariant: "destructive",
-  },
-};

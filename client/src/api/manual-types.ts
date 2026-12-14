@@ -44,6 +44,78 @@ export interface SubscriptionMe {
   expiresAt: string;
   usage: Record<string, { used: number; limit: number | null }>;
   features: Record<FeatureKey, boolean>;
+  /** Phase 8 gap #33 — null unless a downgrade has been confirmed and is waiting for the current period to end. */
+  scheduledDowngrade: ScheduledDowngrade | null;
+}
+
+export interface ScheduledDowngrade {
+  planId: string;
+  planType: "free" | "basic" | "pro" | "enterprise";
+  planName: string;
+  billingCycle: "monthly" | "yearly";
+  effectiveAt: string;
+}
+
+/**
+ * Phase 8 gap #33 — payment history has no real endpoint
+ * (`GET /subscription/payments`). Gateway is the real
+ * `CreateCheckoutDtoGateway` enum; status mirrors what `checkoutControllerCheckStatus`
+ * (`POST /subscription/payments/:id/check-status`) would resolve a row to.
+ */
+export type PaymentStatus = "completed" | "pending" | "failed" | "expired" | "refunded";
+export type PaymentGateway = "ESEWA" | "KHALTI";
+
+export interface PaymentHistoryEntry {
+  id: string;
+  orderId: string;
+  planId: string;
+  planName: string;
+  billingCycle: "monthly" | "yearly";
+  gateway: PaymentGateway;
+  amount: number;
+  status: PaymentStatus;
+  failureReason: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface PaginatedPayments {
+  data: PaymentHistoryEntry[];
+  meta: { page: number; limit: number; total: number };
+}
+
+/**
+ * Target shape for `POST /subscription/checkout`'s real response, which
+ * Swagger leaves untyped (`CheckoutControllerCheckout201 = {[key:string]:unknown}`
+ * in the generated client) — gap #33.
+ */
+export interface CheckoutResponse {
+  paymentId: string;
+  orderId: string;
+  /** Mock-mode stand-in for the real gateway redirect — see the /billing/checkout-redirect page. */
+  redirectUrl: string;
+  /** e.g. "Your remaining 12 days of Basic will not carry over." — null on a first subscription or a renewal. */
+  upgradeWarning: string | null;
+}
+
+/** Target shape for `POST /subscription/payments/:id/check-status`'s real (also untyped) response — gap #33. */
+export interface CheckStatusResponse {
+  status: PaymentStatus;
+  plan: { id: string; type: string; name: string } | null;
+}
+
+/** `POST /subscription/downgrade` — no real endpoint exists at all yet (gap #33); schedules a plan change for period end, no payment involved. */
+export interface DowngradeOverLimitItem {
+  resource: string;
+  label: string;
+  current: number;
+  newLimit: number;
+}
+
+export interface DowngradePreview {
+  targetPlan: { id: string; type: string; name: string };
+  effectiveAt: string;
+  overLimitItems: DowngradeOverLimitItem[];
 }
 
 export interface AuthSession {
@@ -243,4 +315,101 @@ export interface ReportsSummary {
     supplierName: string;
     outstanding: number;
   }[];
+}
+
+/**
+ * Generalizes gap #2's real `GET /invite/:token` / `POST /invite/:token/accept`
+ * (staff invites) to also cover family member link invites (gap #30's
+ * `POST /families/:familyId/members/:id/invite`, extended — gap #34) behind
+ * the same public page and token shape, so `/invite/[token]` doesn't need to
+ * guess which kind of invite it's rendering.
+ */
+export type InviteType = "staff" | "family_member";
+export type InviteState = "pending" | "expired" | "accepted" | "declined" | "invalid" | "wrong-identity" | "already-member";
+
+export interface InviteDetails {
+  token: string;
+  type: InviteType;
+  state: InviteState;
+  workspaceId: string;
+  workspaceName: string;
+  inviterName: string;
+  role: string;
+  /** Set only when `state` is "wrong-identity" — the invite names a specific email/phone that doesn't match the logged-in account. */
+  invitedIdentity: string | null;
+  expiresAt: string;
+}
+
+/** Phase 8 gap #35 — `GET /businesses/:id/search` / `GET /families/:id/search` don't exist. */
+export interface SearchResultItem {
+  id: string;
+  type: string;
+  title: string;
+  subtitle: string | null;
+  href: string;
+}
+
+export interface SearchResultGroup {
+  type: string;
+  label: string;
+  items: SearchResultItem[];
+}
+
+export interface SearchResults {
+  groups: SearchResultGroup[];
+}
+
+/**
+ * `GET /auth/sessions` is real (server/src/auth/auth.controller.ts) but not
+ * in the generated client yet, and doesn't flag which row is the caller's
+ * own session (gap #36) — `isCurrent` here is the target addition.
+ */
+export interface AccountSessionRow {
+  id: string;
+  device: string | null;
+  ipAddress: string | null;
+  lastActiveAt: string;
+  createdAt: string;
+  isCurrent: boolean;
+}
+
+/**
+ * Account-level security events — `server/src/audit-logs/entities/audit-log.entity.ts`'s
+ * AuditAction enum already has every value the Phase 8 Activity Log page
+ * needs (LOGIN, LOGIN_FAILED, LOGIN_NEW_DEVICE, PASSWORD_CHANGE,
+ * PASSWORD_RESET, SESSION_REVOKED, EMAIL_CHANGE — rows with workspaceType
+ * null), but no endpoint exposes them account-wide the way
+ * `GET /businesses/:id/audit-logs` does per-business (gap #37).
+ */
+export type SecurityEventAction =
+  | "LOGIN"
+  | "LOGIN_FAILED"
+  | "LOGIN_NEW_DEVICE"
+  | "PASSWORD_CHANGE"
+  | "PASSWORD_RESET"
+  | "SESSION_REVOKED"
+  | "EMAIL_CHANGE";
+
+export interface SecurityEvent {
+  id: string;
+  action: SecurityEventAction;
+  ipAddress: string | null;
+  device: string | null;
+  createdAt: string;
+}
+
+export interface PaginatedSecurityEvents {
+  data: SecurityEvent[];
+  meta: { page: number; limit: number; total: number };
+}
+
+/**
+ * `GET /businesses` / `GET /families` return bare entities with no field
+ * for what role the caller holds in that workspace — gap #39. Mocked as
+ * a superset `myRole` on each row (`src/mocks/handlers.ts`'s
+ * `businessMyRole`/`familyMyRole`); intersect with `Business`/`Family` at
+ * the call site, e.g. `business as Business & WorkspaceMyRole`.
+ */
+export interface WorkspaceMyRole {
+  myRole: "Owner" | "Manager" | "Member";
 }

@@ -67,10 +67,19 @@ function Button({
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     >
-      {loading && (
-        <Loader2 className="animate-spin" aria-hidden="true" />
+      {asChild ? (
+        // Slot clones these props onto its one real child element (e.g.
+        // a <Link>) — it needs exactly that single child, not a sibling
+        // loading-spinner node alongside it, even one that renders to
+        // `false` when `loading` is off. An asChild button has no visual
+        // room for a separate spinner anyway, so `loading` is a no-op here.
+        children
+      ) : (
+        <>
+          {loading && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {children}
+        </>
       )}
-      {children}
     </Comp>
   )
 }

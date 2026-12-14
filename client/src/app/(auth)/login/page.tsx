@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, User, Lock, ArrowRight, Loader2 } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
 import AuthCard from "@/components/auth/AuthCard";
@@ -12,10 +12,21 @@ import { getErrorCode, getErrorMessage, getErrorStatus } from "@/api/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { AuthSession } from "@/api/manual-types";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setAccessToken, setUser } = useAuth();
   const login = useAuthControllerLogin();
+
+  // Carries a would-be redirect through login (e.g. an /invite/[token]
+  // link opened while signed out) — only ever a same-origin path, never
+  // an arbitrary external URL, since it comes straight off our own querystring.
+  const redirectTo = (() => {
+    const r = searchParams.get("redirect");
+    // "/" prefix only, and not "//..." (a protocol-relative URL the
+    // browser would treat as a different host) — a real same-origin path.
+    return r && r.startsWith("/") && !r.startsWith("//") ? r : "/dashboard";
+  })();
 
   const [form, setForm] = useState({ identifier: "", password: "" });
   const [errors, setErrors] = useState<{
@@ -47,7 +58,7 @@ export default function LoginPage() {
       })) as unknown as AuthSession;
       setAccessToken(data.accessToken);
       setUser(data.user);
-      window.location.href = "/dashboard";
+      window.location.href = redirectTo;
     } catch (err) {
       const status = getErrorStatus(err);
       const code = getErrorCode(err);
@@ -170,5 +181,13 @@ export default function LoginPage() {
         </AuthCard>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

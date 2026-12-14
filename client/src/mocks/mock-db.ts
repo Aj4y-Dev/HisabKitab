@@ -15,8 +15,20 @@ const DB_VERSION = 5;
 export const DATASETS_KEY = `hisabkitab-mock-datasets-v${DB_VERSION}`;
 export const WORKSPACES_KEY = `hisabkitab-mock-workspaces-v${DB_VERSION}`;
 export const FAMILY_DATASETS_KEY = `hisabkitab-mock-family-datasets-v${DB_VERSION}`;
+export const BILLING_KEY = `hisabkitab-mock-billing-v${DB_VERSION}`;
+export const INVITES_KEY = `hisabkitab-mock-invites-v${DB_VERSION}`;
+export const SESSIONS_KEY = `hisabkitab-mock-sessions-v${DB_VERSION}`;
+export const NOTIFICATIONS_KEY = `hisabkitab-mock-notifications-v${DB_VERSION}`;
 
-const ALL_KEYS = [DATASETS_KEY, WORKSPACES_KEY, FAMILY_DATASETS_KEY];
+const ALL_KEYS = [
+  DATASETS_KEY,
+  WORKSPACES_KEY,
+  FAMILY_DATASETS_KEY,
+  BILLING_KEY,
+  INVITES_KEY,
+  SESSIONS_KEY,
+  NOTIFICATIONS_KEY,
+];
 
 export function loadJSON<T>(key: string): T | null {
   if (typeof window === "undefined") return null;

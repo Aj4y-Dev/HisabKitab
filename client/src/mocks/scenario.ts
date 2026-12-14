@@ -18,6 +18,11 @@ export const SCENARIOS = [
   "trial-ending",
   "staff-view",
   "no-family-module",
+  "usage-high",
+  "scheduled-downgrade",
+  "payment-pending",
+  "payment-failed",
+  "gateway-unavailable",
 ] as const;
 
 export type Scenario = (typeof SCENARIOS)[number];
@@ -32,6 +37,11 @@ export const SCENARIO_LABELS: Record<Scenario, string> = {
   "trial-ending": "Trial ending soon",
   "staff-view": "Staff view (no reports permission)",
   "no-family-module": "Plan without family module",
+  "usage-high": "Usage at 90%+ of plan limit",
+  "scheduled-downgrade": "Downgrade scheduled at period end",
+  "payment-pending": "Payment: pending forever",
+  "payment-failed": "Payment: failed",
+  "gateway-unavailable": "Payment gateway unavailable (503)",
 };
 
 const STORAGE_KEY = "hisabkitab-mock-scenario";

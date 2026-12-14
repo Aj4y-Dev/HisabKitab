@@ -2,21 +2,40 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, CreditCard, LogOut, Settings } from "lucide-react";
+import {
+  ChevronDown,
+  CreditCard,
+  HelpCircle,
+  Keyboard,
+  LogOut,
+  Mail,
+  Phone,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { initials } from "@/utils/format";
+import { openKeyboardShortcuts } from "./keyboard-shortcuts-dialog";
+
+const SUPPORT_EMAIL = "support@hisabkitab.app";
+const SUPPORT_PHONE = "+977-1-4123456";
 
 export default function UserMenu() {
   const router = useRouter();
+  const { toast } = useToast();
   const { accessToken, user, setAccessToken, setUser } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -67,6 +86,38 @@ export default function UserMenu() {
           <CreditCard size={16} />
           Billing
         </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <HelpCircle size={16} />
+            Help
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuItem onClick={openKeyboardShortcuts}>
+              <Keyboard size={16} />
+              Keyboard shortcuts
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={`mailto:${SUPPORT_EMAIL}`}>
+                <Mail size={16} />
+                Email support
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={`tel:${SUPPORT_PHONE}`}>
+                <Phone size={16} />
+                Call support
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                toast({ title: "What's new", description: "Coming soon — a changelog of recent updates.", variant: "info" })
+              }
+            >
+              <Sparkles size={16} />
+              What&apos;s new
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"

@@ -11,11 +11,14 @@ type FeatureLockEvent = Extract<ApiErrorEvent, { code: "FEATURE_NOT_IN_PLAN" }>;
 interface SuspendedState {
   suspended: boolean;
   message: string | null;
+  /** Which of the two triggered this — ACCOUNT_SUSPENDED is the more severe, account-wide condition; WORKSPACE_SUSPENDED is scoped to one business/family. */
+  code: "ACCOUNT_SUSPENDED" | "WORKSPACE_SUSPENDED" | null;
 }
 
 const SuspendedContext = createContext<SuspendedState>({
   suspended: false,
   message: null,
+  code: null,
 });
 
 /** Read by SuspendedGuard to disable any action app-wide the instant any query returns ACCOUNT_SUSPENDED/WORKSPACE_SUSPENDED. */
@@ -43,13 +46,24 @@ export default function GlobalErrorEffects({
   const [suspended, setSuspended] = useState<SuspendedState>({
     suspended: false,
     message: null,
+    code: null,
   });
 
   useEffect(() => {
     return subscribeApiErrors((event) => {
       if (event.code === "PLAN_LIMIT_REACHED") setUpgradePayload(event);
       else if (event.code === "FEATURE_NOT_IN_PLAN") setFeatureLockedPayload(event);
-      else setSuspended({ suspended: true, message: event.message });
+      else {
+        // ACCOUNT_SUSPENDED is the more severe, account-wide condition —
+        // once set, a later WORKSPACE_SUSPENDED event (a different query
+        // resolving after this one) must not downgrade the banner/guard
+        // back to the less severe, workspace-scoped message.
+        setSuspended((prev) =>
+          prev.code === "ACCOUNT_SUSPENDED" && event.code === "WORKSPACE_SUSPENDED"
+            ? prev
+            : { suspended: true, message: event.message, code: event.code },
+        );
+      }
     });
   }, []);
 

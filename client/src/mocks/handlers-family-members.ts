@@ -16,6 +16,9 @@ import { getFamilyDataset, nextFamilyMockId } from "./family-dataset";
 import { getFamilyViewer, visibleMembers } from "./family-privacy";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError, validationError } from "./scenario-responses";
+import { createInviteToken } from "./handlers-invites";
+import { getFamilyName } from "./handlers";
+import { MOCK_AUTH_USER } from "./mock-session";
 
 export function familyMembersHandlers(): RequestHandler[] {
   return [
@@ -90,13 +93,24 @@ export function familyMembersHandlers(): RequestHandler[] {
     // documented real endpoint yet; mocked here as a superset action.
     http.post("*/families/:familyId/members/:id/invite", async ({ params }) => {
       await applySlowScenario();
-      const dataset = getFamilyDataset(String(params.familyId));
+      const familyId = String(params.familyId);
+      const dataset = getFamilyDataset(familyId);
       const member = dataset.members.find((m) => m.id === params.id);
       if (!member) return HttpResponse.json({ statusCode: 404, message: "Family member not found" }, { status: 404 });
       if (!member.email && !member.phone) {
         return validationError({ email: "Add an email or phone number before inviting." });
       }
-      return HttpResponse.json({ message: "Invite sent." });
+      // `inviteUrl` is a mock-only superset — see handlers-invites.ts's
+      // header comment for why a real backend would never return this.
+      const token = createInviteToken({
+        type: "family_member",
+        workspaceId: familyId,
+        workspaceName: getFamilyName(familyId),
+        inviterName: MOCK_AUTH_USER.fullName ?? "The family admin",
+        role: member.role,
+        invitedIdentity: member.email || member.phone || null,
+      });
+      return HttpResponse.json({ message: "Invite sent.", inviteUrl: `/invite/${token}` });
     }),
   ];
 }

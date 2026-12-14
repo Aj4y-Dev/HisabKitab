@@ -7,6 +7,7 @@ import GlobalSearch from "./global-search";
 import WorkspaceSwitcher from "./workspace-switcher";
 import NotificationsDropdown from "./notifications-dropdown";
 import UserMenu from "./user-menu";
+import KeyboardShortcutsDialog from "./keyboard-shortcuts-dialog";
 
 export default function Topbar() {
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -32,6 +33,7 @@ export default function Topbar() {
         <NotificationsDropdown />
         <UserMenu />
       </div>
+      <KeyboardShortcutsDialog />
     </header>
   );
 }

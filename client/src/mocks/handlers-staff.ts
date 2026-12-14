@@ -16,6 +16,9 @@ import { getDataset, nextMockId } from "./business-dataset";
 import { getScenario } from "./scenario";
 import { applySlowScenario, conflictError, planLimitReachedError, rotatingError, validationError } from "./scenario-responses";
 import { ROLE_PRESETS, type RolePreset } from "@/features/staff/role-presets";
+import { createInviteToken } from "./handlers-invites";
+import { getBusinessName } from "./handlers";
+import { MOCK_AUTH_USER } from "./mock-session";
 
 const CATALOG_RESOURCES: { key: string; actions: string[] }[] = [
   { key: "products", actions: ["view", "create", "edit", "delete"] },
@@ -155,7 +158,20 @@ export function staffHandlers(): RequestHandler[] {
         joinedAt: invitedAt,
       };
       dataset.staff.push(member);
-      return HttpResponse.json({ id: member.id, status: "pending", invitedAt }, { status: 201 });
+      // `inviteUrl` is a mock-only superset — see handlers-invites.ts's
+      // header comment for why a real backend would never return this.
+      const token = createInviteToken({
+        type: "staff",
+        workspaceId: businessId,
+        workspaceName: getBusinessName(businessId),
+        inviterName: MOCK_AUTH_USER.fullName ?? "The business owner",
+        role,
+        invitedIdentity: body.email || body.phone || null,
+      });
+      return HttpResponse.json(
+        { id: member.id, status: "pending", invitedAt, inviteUrl: `/invite/${token}` },
+        { status: 201 },
+      );
     }),
 
     http.post("*/businesses/:businessId/staff/:id/invite/resend", async ({ params }) => {
