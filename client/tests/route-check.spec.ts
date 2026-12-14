@@ -66,7 +66,10 @@ const FAMILY_ROUTES: RouteCase[] = [
 // "user menu" test below.
 const ACCOUNT_ROUTES: RouteCase[] = [
   { href: "/dashboard/settings", label: "Settings" },
-  { href: "/dashboard/settings/billing", label: "Billing" },
+  { href: "/dashboard/settings/billing", label: "Billing & Plan" },
+  { href: "/dashboard/settings/billing/change-plan", label: "Change plan" },
+  { href: "/dashboard/settings/security", label: "Security" },
+  { href: "/dashboard/settings/activity", label: "Activity Log" },
   { href: "/dashboard/notifications", label: "Notifications" },
 ];
 
@@ -516,3 +519,70 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+// Phase 8 — billing checkout/success/failed and the public invite page.
+// pay-5 (handlers-billing.ts's seed) is already "completed", so
+// /billing/success resolves on its very first check-status poll instead
+// of needing the real 5s pending-to-resolved delay — deterministic for a
+// test. The invite tokens are handlers-invites.ts's fixed demo seeds, one
+// per terminal state, so every state is reachable without first walking
+// through an actual invite-creation flow.
+test.describe("Phase 8 billing and invite routes", () => {
+  test("billing success resolves immediately for an already-completed payment", async ({ page }) => {
+    await assertRouteLoads(page, "/billing/success?paymentId=pay-5", "Payment successful");
+  });
+
+  test("billing failed shows the payment's failure reason", async ({ page }) => {
+    await assertRouteLoads(page, "/billing/failed?paymentId=pay-3", "Payment didn't go through");
+    await expect(page.getByText(/insufficient balance/i)).toBeVisible();
+  });
+
+  const INVITE_CASES: { token: string; heading: string }[] = [
+    { token: "demo-staff-pending", heading: "Join Shrestha Kirana Pasal" },
+    { token: "demo-family-pending", heading: "Join Shrestha Pariwar" },
+    { token: "demo-expired", heading: "This invite has expired" },
+    { token: "demo-accepted", heading: "Already accepted" },
+    { token: "demo-wrong-identity", heading: "This invite is for someone else" },
+    { token: "demo-already-member", heading: "You're already a member" },
+    { token: "demo-invalid", heading: "This invite isn't valid" },
+    { token: "does-not-exist", heading: "This invite isn't valid" },
+  ];
+  for (const c of INVITE_CASES) {
+    test(`invite token "${c.token}" shows "${c.heading}"`, async ({ page }) => {
+      await assertRouteLoads(
+        page,
+        `/invite/${c.token}`,
+        c.heading,
+        undefined,
+        c.token === "does-not-exist" ? /Failed to load resource.*404/ : undefined,
+      );
+    });
+  }
+});
+
+// Phase 8 privacy: global search must never hand back a row the viewer
+// isn't allowed to see — fetched directly (bypassing the UI) exactly like
+// the Phase 7 family-privacy tests, same "not hidden by CSS" bar.
+test.describe("Phase 8 global search privacy", () => {
+  test("child view: family search never returns the Members group, and goal results are a subset of what the child can actually see", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-family-view-role", "child"));
+    await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
+    const API = "http://localhost:4000";
+
+    // Querying a member's own name directly — the strongest possible
+    // temptation for a leak — must still come back with no member group.
+    const byName = await page.evaluate((api) => fetch(`${api}/families/fam-1/search?q=Shrestha`).then((r) => r.json()), API);
+    expect(byName.groups.find((g: { type: string }) => g.type === "member"), "a child's search must never include a Members group").toBeUndefined();
+
+    // Cross-check goal search results against the (already privacy-filtered)
+    // savings-goals list — every id search returns must also appear there.
+    const allowedGoals = await page.evaluate((api) => fetch(`${api}/families/fam-1/savings-goals`).then((r) => r.json()), API);
+    const allowedIds = new Set(allowedGoals.map((g: { id: string }) => g.id));
+    const goalResults = await page.evaluate((api) => fetch(`${api}/families/fam-1/search?q=fund`).then((r) => r.json()), API);
+    const goalGroup = goalResults.groups.find((g: { type: string }) => g.type === "goal");
+    expect(goalGroup?.items?.length, "expected at least one goal result for this seed's query").toBeGreaterThan(0);
+    for (const item of goalGroup.items) {
+      expect(allowedIds.has(item.id), `goal "${item.title}" returned by search isn't in the child's visible goals list`).toBe(true);
+    }
+  });
+});

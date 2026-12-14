@@ -41,7 +41,11 @@ import { savingsGoalsHandlers } from "./handlers-savings-goals";
 import { allowancesHandlers } from "./handlers-allowances";
 import { familyDashboardHandlers } from "./handlers-family-dashboard";
 import { familyReportsHandlers } from "./handlers-family-reports";
-import { WORKSPACES_KEY, loadJSON, debouncedSave } from "./mock-db";
+import { billingHandlers, getScheduledDowngrade } from "./handlers-billing";
+import { invitesHandlers } from "./handlers-invites";
+import { searchHandlers } from "./handlers-search";
+import { securityHandlers, revokeOtherSessionsForPasswordChange } from "./handlers-security";
+import { WORKSPACES_KEY, NOTIFICATIONS_KEY, loadJSON, debouncedSave } from "./mock-db";
 import {
   BUSINESS_TYPES,
   SHOP_NAMES,
@@ -62,7 +66,8 @@ import {
   workspaceSuspendedError,
 } from "./scenario-responses";
 import { MOCK_AUTH_USER } from "./mock-session";
-import type { Plan, PermissionCatalog, EffectivePermissions, FeatureKey, BusinessSettingsExtra } from "@/api/manual-types";
+import { getFamilyViewRole } from "./family-role";
+import type { Plan, PermissionCatalog, EffectivePermissions, FeatureKey, BusinessSettingsExtra, ScheduledDowngrade } from "@/api/manual-types";
 
 let seq = 1;
 const nextId = (prefix: string) => `${prefix}-${seq++}`;
@@ -220,8 +225,22 @@ function authHandlers(): RequestHandler[] {
       }
       return HttpResponse.json({ message: "Password reset successfully." });
     }),
-    http.post("*/auth/change-password", async () => {
+    http.post("*/auth/change-password", async ({ request }) => {
       await applySlowScenario();
+      if (getScenario() === "errors") {
+        return HttpResponse.json({ statusCode: 401, message: "Current password is incorrect." }, { status: 401 });
+      }
+      const body = (await request.json().catch(() => ({}))) as { currentPassword?: string; newPassword?: string };
+      if (!body.currentPassword) {
+        return HttpResponse.json({ statusCode: 401, message: "Current password is incorrect." }, { status: 401 });
+      }
+      if (!body.newPassword || body.newPassword.length < 8) {
+        return validationError({ newPassword: "New password must be at least 8 characters." });
+      }
+      // Real AuthService.changePassword revokes every other session —
+      // mirrored here so the Security page's session list actually
+      // reacts to a password change instead of just showing a toast.
+      revokeOtherSessionsForPasswordChange();
       return HttpResponse.json({ message: "Password changed successfully." });
     }),
     http.post("*/auth/logout", async () => {
@@ -237,7 +256,7 @@ function authHandlers(): RequestHandler[] {
  * step. priceMonthly/priceYearly are -1 for Enterprise ("custom pricing"),
  * matching entitlements' existing "-1 = unlimited" convention.
  */
-const PLANS: Plan[] = [
+export const PLANS: Plan[] = [
   {
     id: "plan-free",
     type: "free",
@@ -571,6 +590,39 @@ interface MockNotification {
   createdAt: string;
 }
 
+function hoursAgoIso(hours: number): string {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * Phase 8: realistic spread across every category the notifications
+ * page/bell filter on (src/features/notifications/categories.ts) —
+ * security, billing, stock, bills, invites, system — mixed read/unread,
+ * spanning "today" and "earlier" so the dropdown's grouping has both to
+ * show. Persisted (mock-db.ts) so mark-read/mark-all-read survive a
+ * reload instead of resetting every GET.
+ */
+function buildSeededNotifications(): MockNotification[] {
+  return [
+    { id: "notif-1", workspaceType: "BUSINESS", workspaceId: "biz-1", eventType: "LOW_STOCK", title: "Low stock alert", body: "Wai Wai Noodles is running low (8 left).", channel: "IN_APP", readAt: null, createdAt: hoursAgoIso(1) },
+    { id: "notif-2", workspaceType: null, workspaceId: null, eventType: "LOGIN_NEW_DEVICE", title: "New device login", body: "A new login to your account was detected from Chrome on Android, Kathmandu.", channel: "IN_APP", readAt: null, createdAt: hoursAgoIso(3) },
+    { id: "notif-3", workspaceType: "BUSINESS", workspaceId: "biz-1", eventType: "PAYMENT_RECEIVED", title: "Payment received", body: "Rs 2,499 received for invoice INV-0045.", channel: "IN_APP", readAt: null, createdAt: hoursAgoIso(6) },
+    { id: "notif-4", workspaceType: "FAMILY", workspaceId: "fam-1", eventType: "BILL_DUE_SOON", title: "Bill due soon", body: "NEA Electricity (Rs 2,650) is due in 3 days.", channel: "IN_APP", readAt: null, createdAt: hoursAgoIso(10) },
+    { id: "notif-5", workspaceType: "BUSINESS", workspaceId: "biz-1", eventType: "STAFF_INVITE_ACCEPTED", title: "Staff invite accepted", body: "Kabita Rai accepted your invite to join as Cashier.", channel: "IN_APP", readAt: hoursAgoIso(20), createdAt: hoursAgoIso(22) },
+    { id: "notif-6", workspaceType: null, workspaceId: null, eventType: "PASSWORD_CHANGE", title: "Password changed", body: "Your password was changed. Every other session was signed out.", channel: "IN_APP", readAt: hoursAgoIso(28), createdAt: hoursAgoIso(29) },
+    { id: "notif-7", workspaceType: "BUSINESS", workspaceId: "biz-1", eventType: "OUT_OF_STOCK", title: "Out of stock", body: "Cooking Oil 1L is now out of stock.", channel: "IN_APP", readAt: hoursAgoIso(30), createdAt: hoursAgoIso(33) },
+    { id: "notif-8", workspaceType: null, workspaceId: null, eventType: "TRIAL_ENDING_REMINDER", title: "Your trial is ending soon", body: "Your free trial ends in 3 days. Upgrade now to keep your current limits.", channel: "IN_APP", readAt: hoursAgoIso(40), createdAt: hoursAgoIso(44) },
+    { id: "notif-9", workspaceType: "BUSINESS", workspaceId: "biz-1", eventType: "PAYMENT_FAILED", title: "Payment failed", body: "Your Rs 2,499 payment for the Pro plan didn't go through — insufficient balance in eSewa wallet.", channel: "IN_APP", readAt: hoursAgoIso(58), createdAt: hoursAgoIso(60) },
+    { id: "notif-10", workspaceType: "FAMILY", workspaceId: "fam-1", eventType: "FAMILY_INVITE_ACCEPTED", title: "Family invite accepted", body: "Kamala Shrestha linked her account to Shrestha Pariwar.", channel: "IN_APP", readAt: hoursAgoIso(70), createdAt: hoursAgoIso(72) },
+    { id: "notif-11", workspaceType: null, workspaceId: null, eventType: "WELCOME", title: "Welcome to HisabKitab", body: "Set up your first business or family workspace to get started.", channel: "IN_APP", readAt: hoursAgoIso(200), createdAt: hoursAgoIso(205) },
+    { id: "notif-12", workspaceType: "BUSINESS", workspaceId: "biz-1", eventType: "BILL_OVERDUE", title: "Bill overdue", body: "School fees (Rs 14,500) is overdue by 2 days.", channel: "IN_APP", readAt: hoursAgoIso(2), createdAt: hoursAgoIso(4) },
+  ];
+}
+
+const persistedNotifications = loadJSON<MockNotification[]>(NOTIFICATIONS_KEY);
+const notificationsState = { items: persistedNotifications ?? buildSeededNotifications() };
+const scheduleSaveNotifications = debouncedSave(NOTIFICATIONS_KEY, () => notificationsState.items);
+
 interface MockSubscriptionMe {
   plan: { id: string; type: string; name: string };
   status: "active" | "trial" | "expired" | "cancelled";
@@ -579,6 +631,7 @@ interface MockSubscriptionMe {
   expiresAt: string;
   usage: Record<string, { used: number; limit: number | null }>;
   features: Record<FeatureKey, boolean>;
+  scheduledDowngrade: ScheduledDowngrade | null;
 }
 
 /**
@@ -644,6 +697,33 @@ export function getBusinessInvoicePrefix(businessId: string): string {
   return business?.invoiceNumberPrefix || "INV-";
 }
 
+/** Read by handlers-staff.ts/handlers-family-members.ts when building an invite's display context. */
+export function getBusinessName(businessId: string): string {
+  if (businessId === "biz-1") return biz1Business.name;
+  return createdBusinesses.find((b) => b.id === businessId)?.name ?? "this business";
+}
+
+export function getFamilyName(familyId: string): string {
+  if (familyId === "fam-1") return "Shrestha Pariwar";
+  return createdFamilies.find((f) => f.id === familyId)?.name ?? "this family";
+}
+
+/**
+ * Phase 8 gap #39 — `GET /businesses`/`GET /families` return bare
+ * entities today, with no field saying what role the CALLER holds in
+ * that workspace. `myRole` here is this mock's target addition, derived
+ * from dev-only toggles (the "staff-view" scenario; the family
+ * workspace's "view as" role) that stand in for "the caller is actually
+ * a non-owner member" — a real backend would derive it from the
+ * authenticated user's own Staff/FamilyMember row instead.
+ */
+function businessMyRole(): "Owner" | "Manager" {
+  return getScenario() === "staff-view" ? "Manager" : "Owner";
+}
+function familyMyRole(): "Owner" | "Member" {
+  return getFamilyViewRole() === "admin" ? "Owner" : "Member";
+}
+
 function workspaceSwitcherHandlers(): RequestHandler[] {
   return [
     http.get("*/businesses", async () => {
@@ -659,8 +739,9 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
           status: suspended ? "SUSPENDED" : "ACTIVE",
           suspendedAt: suspended ? daysAgoIso(2) : null,
           suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
+          myRole: businessMyRole(),
         },
-        ...createdBusinesses,
+        ...createdBusinesses.map((b) => ({ ...b, myRole: "Owner" as const })),
       ]);
     }),
     http.post("*/businesses", async ({ request }) => {
@@ -692,10 +773,11 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
           status: suspended ? "SUSPENDED" : "ACTIVE",
           suspendedAt: suspended ? daysAgoIso(2) : null,
           suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
+          myRole: businessMyRole(),
         });
       }
       const existing = createdBusinesses.find((b) => b.id === id);
-      if (existing) return HttpResponse.json(existing);
+      if (existing) return HttpResponse.json({ ...existing, myRole: "Owner" as const });
       return HttpResponse.json(
         { statusCode: 404, message: "Business not found" },
         { status: 404 },
@@ -730,14 +812,17 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
 
       const suspended = scenario === "suspended";
       return HttpResponse.json([
-        nepaliFamily({
-          id: "fam-1",
-          name: "Shrestha Pariwar",
-          status: suspended ? "SUSPENDED" : "ACTIVE",
-          suspendedAt: suspended ? daysAgoIso(2) : null,
-          suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
-        }),
-        ...createdFamilies,
+        {
+          ...nepaliFamily({
+            id: "fam-1",
+            name: "Shrestha Pariwar",
+            status: suspended ? "SUSPENDED" : "ACTIVE",
+            suspendedAt: suspended ? daysAgoIso(2) : null,
+            suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
+          }),
+          myRole: familyMyRole(),
+        },
+        ...createdFamilies.map((f) => ({ ...f, myRole: "Owner" as const })),
       ]);
     }),
     http.post("*/families", async ({ request }) => {
@@ -757,82 +842,77 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const id = String(params.id);
       const suspended = getScenario() === "suspended";
       if (id === "fam-1") {
-        return HttpResponse.json(
-          nepaliFamily({
+        return HttpResponse.json({
+          ...nepaliFamily({
             id: "fam-1",
             name: "Shrestha Pariwar",
             status: suspended ? "SUSPENDED" : "ACTIVE",
             suspendedAt: suspended ? daysAgoIso(2) : null,
             suspendedReason: suspended ? "ACCOUNT_DELETED" : null,
           }),
-        );
+          myRole: familyMyRole(),
+        });
       }
       const existingFamily = createdFamilies.find((f) => f.id === id);
-      if (existingFamily) return HttpResponse.json(existingFamily);
+      if (existingFamily) return HttpResponse.json({ ...existingFamily, myRole: "Owner" as const });
       return HttpResponse.json(
         { statusCode: 404, message: "Family not found" },
         { status: 404 },
       );
     }),
 
+    // gap #39 — no real "leave workspace" endpoint exists for a non-owner
+    // member either. fam-1/biz-1 are fixed demo seeds (the "view as"
+    // toggles that make them show as non-Owner exist specifically so
+    // every other page keeps working) so this acknowledges the leave
+    // rather than actually removing the workspace from the list.
+    http.post("*/businesses/:id/leave", async () => {
+      await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("business-leave");
+      return HttpResponse.json({ message: "You've left this business." });
+    }),
+    http.post("*/families/:id/leave", async () => {
+      await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("family-leave");
+      return HttpResponse.json({ message: "You've left this family." });
+    }),
+
     http.get("*/notifications/unread-count", async () => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("unread-count");
-      return HttpResponse.json({ count: scenario === "empty" ? 0 : 3 });
+      const count = scenario === "empty" ? 0 : notificationsState.items.filter((n) => !n.readAt).length;
+      return HttpResponse.json({ count });
     }),
-    http.get("*/notifications", async () => {
+    http.get("*/notifications", async ({ request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("notifications-list");
 
-      const data: MockNotification[] =
-        scenario === "empty"
-          ? []
-          : [
-              {
-                id: nextId("notif"),
-                workspaceType: "BUSINESS",
-                workspaceId: "biz-1",
-                eventType: "LOW_STOCK",
-                title: "Low stock alert",
-                body: "Wai Wai Noodles is running low (8 left).",
-                channel: "IN_APP",
-                readAt: null,
-                createdAt: daysAgoIso(0),
-              },
-              {
-                id: nextId("notif"),
-                workspaceType: "BUSINESS",
-                workspaceId: "biz-1",
-                eventType: "PAYMENT_RECEIVED",
-                title: "Payment received",
-                body: "Rs 2,499 received for invoice INV-0045.",
-                channel: "IN_APP",
-                readAt: null,
-                createdAt: daysAgoIso(1),
-              },
-              {
-                id: nextId("notif"),
-                workspaceType: null,
-                workspaceId: null,
-                eventType: "TRIAL_ENDING_REMINDER",
-                title: "Your trial is ending soon",
-                body: "Your free trial ends in 3 days. Upgrade now to keep your current limits.",
-                channel: "IN_APP",
-                readAt: daysAgoIso(1),
-                createdAt: daysAgoIso(2),
-              },
-            ];
+      const url = new URL(request.url);
+      const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+      const limit = Math.max(1, Number(url.searchParams.get("limit") ?? 20) || 20);
 
-      return HttpResponse.json({ data, meta: { page: 1, limit: 20, total: data.length } });
+      const all = scenario === "empty" ? [] : notificationsState.items;
+      const sorted = [...all].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const data = sorted.slice((page - 1) * limit, (page - 1) * limit + limit);
+      return HttpResponse.json({ data, meta: { page, limit, total: sorted.length } });
     }),
-    http.patch("*/notifications/:id/read", async () => {
+    http.patch("*/notifications/:id/read", async ({ params }) => {
       await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("notification-read");
+      const n = notificationsState.items.find((item) => item.id === params.id);
+      if (!n) return HttpResponse.json({ statusCode: 404, message: "Notification not found" }, { status: 404 });
+      n.readAt = n.readAt ?? new Date().toISOString();
+      scheduleSaveNotifications();
       return HttpResponse.json({ message: "Marked as read." });
     }),
     http.post("*/notifications/read-all", async () => {
       await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("notifications-read-all");
+      const now = new Date().toISOString();
+      for (const n of notificationsState.items) n.readAt = n.readAt ?? now;
+      scheduleSaveNotifications();
       return HttpResponse.json({ message: "All notifications marked as read." });
     }),
 
@@ -845,34 +925,70 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const now = Date.now();
       const trialEnding = scenario === "trial-ending";
       const planLimit = scenario === "plan-limit";
-      const planType: "free" | "pro" = planLimit || trialEnding ? "free" : "pro";
+      const usageHigh = scenario === "usage-high";
+      const scheduledDowngradeDemo = scenario === "scheduled-downgrade";
+      const planType: "free" | "basic" | "pro" =
+        planLimit || trialEnding ? "free" : usageHigh ? "basic" : "pro";
+      const planMeta = PLANS.find((p) => p.type === planType)!;
+
+      // Every resource the Phase 8 usage row lists: businesses, families,
+      // staff per business, products, invoices this month, storage (MB).
+      // "plan-limit" sits exactly at 100% (the pre-existing scenario,
+      // unchanged); "usage-high" sits in the 80-95% amber/red band so the
+      // billing page's progress bars and the "usage at 90%+" banner have
+      // something to show without also triggering the hard plan-limit block.
+      const usage: MockSubscriptionMe["usage"] = planLimit
+        ? {
+            business: { used: 1, limit: 1 },
+            family: { used: 1, limit: 1 },
+            staff: { used: 1, limit: 1 },
+            product: { used: 30, limit: 30 },
+            invoicesThisMonth: { used: 20, limit: 20 },
+            storageMb: { used: 100, limit: 100 },
+          }
+        : usageHigh
+          ? {
+              business: { used: 1, limit: 1 },
+              family: { used: 1, limit: 1 },
+              staff: { used: 3, limit: 3 },
+              product: { used: 462, limit: 500 },
+              invoicesThisMonth: { used: 279, limit: 300 },
+              storageMb: { used: 920, limit: 1000 },
+            }
+          : {
+              business: { used: 1, limit: null },
+              family: { used: 1, limit: null },
+              staff: { used: 3, limit: null },
+              product: { used: 148, limit: null },
+              invoicesThisMonth: { used: 42, limit: null },
+              storageMb: { used: 310, limit: null },
+            };
+
+      const basicPlan = PLANS.find((p) => p.type === "basic")!;
+      const scheduledDowngrade: ScheduledDowngrade | null = scheduledDowngradeDemo
+        ? {
+            planId: basicPlan.id,
+            planType: "basic",
+            planName: basicPlan.name,
+            billingCycle: "monthly",
+            effectiveAt: new Date(now + 15 * 24 * 60 * 60 * 1000).toISOString(),
+          }
+        : getScheduledDowngrade();
 
       const body: MockSubscriptionMe = {
-        plan:
-          planType === "free"
-            ? { id: "plan-free", type: "free", name: "Free" }
-            : { id: "plan-pro", type: "pro", name: "Pro" },
+        plan: { id: planMeta.id, type: planMeta.type, name: planMeta.name },
         status: trialEnding ? "trial" : "active",
         billingCycle: "monthly",
         startsAt: daysAgoIso(trialEnding ? 11 : 60),
         expiresAt: new Date(
           now + (trialEnding ? 3 : 300) * 24 * 60 * 60 * 1000,
         ).toISOString(),
-        usage: planLimit
-          ? {
-              business: { used: 1, limit: 1 },
-              product: { used: 20, limit: 20 },
-              staff: { used: 1, limit: 1 },
-            }
-          : {
-              business: { used: 1, limit: null },
-              product: { used: 148, limit: null },
-              staff: { used: 3, limit: null },
-            },
+        usage,
         features:
           scenario === "no-family-module"
             ? { ...FEATURES_BY_PLAN[planType], family_module_enabled: false }
             : FEATURES_BY_PLAN[planType],
+        scheduledDowngrade,
       };
       return HttpResponse.json(body);
     }),
@@ -928,6 +1044,10 @@ export const handlers: RequestHandler[] = [
   ...allowancesHandlers(),
   ...familyDashboardHandlers(),
   ...familyReportsHandlers(),
+  ...billingHandlers(),
+  ...invitesHandlers(),
+  ...searchHandlers(),
+  ...securityHandlers(),
   ...getAuthMock(),
   ...getBusinessesMock(),
   ...getFamiliesMock(),

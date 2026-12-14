@@ -19,10 +19,12 @@ import SettingsSection from "@/features/settings/components/SettingsSection";
 import SettingsRow from "@/features/settings/components/SettingsRow";
 import UnsavedChangesBar from "@/features/settings/components/UnsavedChangesBar";
 import AvatarUpload from "@/features/settings/components/AvatarUpload";
+import MyWorkspacesSection from "@/features/security/components/my-workspaces-section";
 import { useUnsavedChanges } from "@/features/settings/hooks/useUnsavedChanges";
 import { updateProfile } from "@/features/settings/services/profileService";
 import { MOCK_PROFILE } from "@/features/settings/data";
 import { LANGUAGES, TIMEZONES } from "@/features/settings/constants";
+import { NotWiredBadge } from "@/components/dev/not-wired-badge";
 import type { Profile } from "@/features/settings/types";
 
 export default function ProfileSettingsPage() {
@@ -94,8 +96,9 @@ export default function ProfileSettingsPage() {
         </SettingsSection>
 
         <SettingsSection title="Personal information">
-          <SettingsRow label="Full name" stacked>
+          <SettingsRow label="Full name" stacked htmlFor="profile-name">
             <Input
+              id="profile-name"
               value={draft.name}
               onChange={(e) =>
                 setDraft((d) => ({ ...d, name: e.target.value }))
@@ -111,9 +114,10 @@ export default function ProfileSettingsPage() {
             )}
           </SettingsRow>
 
-          <SettingsRow label="Email address" stacked>
+          <SettingsRow label="Email address" stacked htmlFor="profile-email">
             <div className="flex max-w-sm items-center gap-2">
               <Input
+                id="profile-email"
                 type="email"
                 value={draft.email}
                 onChange={(e) =>
@@ -129,6 +133,10 @@ export default function ProfileSettingsPage() {
                 </Badge>
               )}
             </div>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <NotWiredBadge gap="Account profile/email-change — no PATCH /auth/me or verify-email endpoint exists" />
+              <p className="text-xs text-muted-foreground">Changing this doesn&apos;t send a verification email yet.</p>
+            </div>
             {errors.email && (
               <p id="email-error" role="alert" className="mt-1.5 text-sm text-destructive">
                 {errors.email}
@@ -136,8 +144,9 @@ export default function ProfileSettingsPage() {
             )}
           </SettingsRow>
 
-          <SettingsRow label="Phone number" stacked>
+          <SettingsRow label="Phone number" stacked htmlFor="profile-phone">
             <Input
+              id="profile-phone"
               type="tel"
               value={draft.phone}
               onChange={(e) =>
@@ -188,6 +197,8 @@ export default function ProfileSettingsPage() {
             </Select>
           </SettingsRow>
         </SettingsSection>
+
+        <MyWorkspacesSection />
       </div>
 
       <UnsavedChangesBar

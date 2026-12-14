@@ -691,7 +691,9 @@ field error if the member has neither `email` nor `phone` on file ("Add an
 email or phone number before inviting."), otherwise `{ message: string }`
 and (in a real implementation) an email/SMS invite that lets that person
 claim the member row by creating or linking an account. Mocked as a
-superset action in `src/mocks/handlers-family-members.ts`.
+superset action in `src/mocks/handlers-family-members.ts`. Phase 8 extends
+this into the same generic token/accept flow staff invites use — see
+gap #34.
 
 ## 31. "Add every month" recurring-income reminder has no real endpoint
 
@@ -719,3 +721,174 @@ mark-paid`. Paying a bill should also create a matching `FamilyExpense`
 category reflects the payment immediately, and — for a recurring bill —
 roll `dueDate` forward to the next cycle and reset `status` to `PENDING`.
 Mocked in `src/mocks/handlers-bills.ts`.
+
+## 33. Billing: checkout/check-status responses are untyped, and payment history + scheduled downgrade have no endpoint at all
+
+`POST /subscription/checkout` and `POST /subscription/payments/:id/check-
+status` are real (`CheckoutController`) — the gap is that Swagger leaves
+both responses untyped (`CheckoutControllerCheckout201 = {[key:string]:
+unknown}` in the generated client; check-status generates `void`), so
+there's no confirmed contract for what either actually returns. Target
+shapes, matched exactly by the mock:
+
+```ts
+// POST /subscription/checkout — body { planId, billingCycle, gateway }
+type CheckoutResponse = {
+  paymentId: string;
+  orderId: string;
+  redirectUrl: string; // the real gateway's hosted payment page
+  upgradeWarning: string | null; // e.g. "Your remaining 12 days of Basic will not carry over." — null on a first subscription or a renewal
+};
+
+// POST /subscription/payments/:id/check-status
+type CheckStatusResponse = {
+  status: "completed" | "pending" | "failed" | "expired" | "refunded";
+  plan: { id: string; type: string; name: string } | null; // non-null only once status is "completed"
+};
+```
+
+Three things don't exist on the real backend at all:
+
+- `GET /subscription/payments` (paginated) and `GET /subscription/
+  payments/:id` — payment history + the data a receipt print view needs.
+  `{ data: PaymentHistoryEntry[]; meta: { page, limit, total } }`, each
+  entry `{ id, orderId, planId, planName, billingCycle, gateway, amount,
+  status, failureReason: string | null, createdAt, completedAt: string |
+  null }`.
+- `POST /subscription/downgrade` (body `{ planId, billingCycle }`) —
+  schedules a plan change for the current period's end rather than
+  charging immediately; no existing endpoint fits this (`subscriptions/
+  upgrade` is platform-admin-only per its own Swagger summary, and
+  `checkout` implies an immediate payment). Response `{ message,
+  scheduledDowngrade }`. `GET /subscription/me` should then surface
+  `scheduledDowngrade: { planId, planType, planName, billingCycle,
+  effectiveAt } | null` so the billing page and the account-state banner
+  can both read it without a second call.
+- `POST /subscription/downgrade/cancel` — undoes a scheduled downgrade.
+
+The "what will be over the new plan's limits" preview the downgrade
+dialog shows isn't a separate endpoint — it's a plain client-side
+comparison of `GET /subscription/me`'s `usage` against the target plan's
+`entitlements` (`buildDowngradePreview` in `src/features/billing/
+hooks.ts`), both of which the page already has fetched for other reasons.
+
+`GET /subscription/me`'s `usage` map is also extended beyond the three
+keys gap #17 originally documented (`business`, `product`, `staff`) to
+the full Phase 8 usage row set: `family`, `invoicesThisMonth`,
+`storageMb`. Mocked in `src/mocks/handlers-billing.ts` and `src/mocks/
+handlers.ts`'s `GET /subscription/me`.
+
+## 34. Family member invite should use the same token flow as staff invites
+
+Gap #2's real `GET /invite/:token` / `POST /invite/:token/accept` only
+covers staff invites. Phase 8's `/invite/[token]` page handles both staff
+and family-member link invites (gap #30) behind one page, so the target
+contract generalizes those two real routes with a `type` discriminant
+rather than building a second, parallel invite system:
+
+```ts
+type InviteDetails = {
+  token: string;
+  type: "staff" | "family_member";
+  state: "pending" | "expired" | "accepted" | "declined" | "invalid" | "wrong-identity" | "already-member";
+  workspaceId: string;
+  workspaceName: string;
+  inviterName: string;
+  role: string;
+  invitedIdentity: string | null; // set when state is "wrong-identity" — the email/phone the invite actually names
+  expiresAt: string;
+};
+```
+
+`POST /invite/:token/decline` is also new — the original gap #2 draft only
+specified accept. `invitedIdentity` lets the accept page explain *why* a
+logged-in user can't accept ("this invite is for someone@else.com") instead
+of a generic 403. Mocked in `src/mocks/handlers-invites.ts`;
+`handlers-staff.ts`/`handlers-family-members.ts`'s invite-creation handlers
+register a token there and return it as a mock-only `inviteUrl` field (a
+real backend would only ever deliver the token via email/SMS, never in the
+API response — this exists purely so the mock's invite flow is reachable
+without a real inbox).
+
+## 35. Global search has no endpoint
+
+Neither `GET /businesses/:id/search` nor `GET /families/:id/search` exist.
+Target: `?q=<string>` (empty/missing `q` returns `{ groups: [] }`),
+response `{ groups: { type: string; label: string; items: { id, type,
+title, subtitle: string | null, href }[] }[] }` — business groups over
+products/customers/invoices/suppliers/purchases (plus "page"/"action"
+groups built from the same nav/quick-action list the sidebar and ⌘K
+already use), family groups over members/bills/savings-goals (plus
+page/action groups). The family endpoint applies the same role-based
+privacy as every other family resource (`family-privacy.ts`) — a child
+querying anything gets no `member` group at all and only their own/shared
+savings goals, not a redacted row. Mocked in `src/mocks/handlers-search.ts`.
+
+## 36. `GET /auth/sessions` doesn't flag the caller's own session
+
+Real and already covers the Security page's session list, but nothing in
+the response says which row is the session the request itself is using —
+the UI has no way to show a "This device" badge or stop someone from
+"signing out" their own current session via the generic revoke button.
+Target: add `isCurrent: boolean` to each row (`AccountSessionRow`'s
+existing fields — `id`, `device`, `ipAddress`, `lastActiveAt`,
+`createdAt` — are all real `AccountSession` entity columns already).
+`DELETE /auth/sessions/:id` should 400 if `id` resolves to the caller's
+own session, with a message pointing at Logout instead. No bulk "revoke
+all other sessions" endpoint is needed — the Security page already gets
+the same result by calling the existing single-revoke endpoint once per
+non-current row. Mocked in `src/mocks/handlers-security.ts`.
+
+## 37. No account-level security/activity-log endpoint
+
+`server/src/audit-logs` only exposes per-workspace logs (`GET
+/businesses/:id/audit-logs`, `GET /families/:id/audit-logs`, gap #10's
+sibling) — there's nothing for the account-level events `TenantSecurity
+EventsService` already writes (`LOGIN`, `LOGIN_FAILED`, `LOGIN_NEW_DEVICE`,
+`PASSWORD_CHANGE`, `PASSWORD_RESET`, `SESSION_REVOKED`, `EMAIL_CHANGE` —
+these rows already exist in `audit_logs` with `workspaceType`/
+`workspaceId` null, per that service's own comments). Target: `GET
+/auth/security-events?page=&limit=&action=`, response `{ data: {
+id, action, ipAddress: string | null, device: string | null, createdAt
+}[]; meta: { page, limit, total } }`, filtered to the caller's own
+`actorId` server-side. Mocked in `src/mocks/handlers-security.ts`.
+
+## 38. No tenant self-service "delete account" endpoint
+
+Nothing under `src/accounts`/`src/users` exists at all — there's no
+authenticated-user profile/account controller on the real backend, so
+"delete my account" (Settings > Security's danger zone) has nowhere to
+go. Target: `POST /auth/delete-account`, body `{ email: string; password:
+string }` (re-validates both match the caller's own account), 401 if the
+password is wrong. Behavior per the Phase 8 spec: starts a 30-day grace
+period, suspends every business/family the account owns immediately
+(staff/family members notified), permanently deletes everything after 30
+days unless support is contacted. Response `{ message: string }`. Mocked
+in `src/mocks/handlers-security.ts` — the mock doesn't actually suspend
+anything (that would make the rest of the demo unusable), just validates
+the two fields and acknowledges.
+
+## 39. `GET /businesses` / `GET /families` don't say what role the caller holds
+
+Both list/detail endpoints return bare entities with no field for "what is
+the authenticated caller's role in this workspace" — the workspace
+switcher and Profile's "My workspaces" list (Phase 8) need this to show
+Owner/Manager/Member and to decide whether "Leave workspace" applies
+(never for an Owner). Target: add `myRole: "Owner" | "Manager" | "Member"`
+(or whatever the real role taxonomy ends up being — Staff.role values for
+a business, FamilyMember.role for a family) to each row, derived
+server-side from the caller's own Staff/FamilyMember record, never from a
+request param. A real "leave workspace" endpoint is needed too —
+`POST /businesses/:id/leave` / `POST /families/:id/leave` — for a non-
+owner to remove their own membership.
+
+Mocked in `src/mocks/handlers.ts` (`businessMyRole`/`familyMyRole`): since
+the mock always logs in as the same single account (the owner of biz-1/
+fam-1), there's no second real account to actually demonstrate a non-
+owner's view with — `myRole` instead piggybacks on two existing dev-only
+toggles that already simulate "the caller isn't the owner" for other
+purposes: the "staff-view" scenario (business) and the family workspace's
+"view as adult/child" role (family). The mocked `POST .../leave` endpoints
+acknowledge the action but don't remove fam-1/biz-1 from the list, since
+those are fixed demo seeds every other page's testing depends on staying
+present.
