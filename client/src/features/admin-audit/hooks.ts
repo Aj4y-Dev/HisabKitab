@@ -1,0 +1,35 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { customInstance } from "@/api/axios-instance";
+import type { AdminAuditLogRow, PaginatedResult } from "@/api/admin-types";
+
+export interface AdminAuditListParams {
+  page: number;
+  limit: number;
+  targetType?: string;
+  targetId?: string;
+  adminId?: string;
+  action?: string;
+  outcome?: string;
+}
+
+function toSearchParams(params: AdminAuditListParams): string {
+  const sp = new URLSearchParams();
+  sp.set("page", String(params.page));
+  sp.set("limit", String(params.limit));
+  if (params.targetType) sp.set("targetType", params.targetType);
+  if (params.targetId) sp.set("targetId", params.targetId);
+  if (params.adminId) sp.set("adminId", params.adminId);
+  if (params.action) sp.set("action", params.action);
+  if (params.outcome) sp.set("outcome", params.outcome);
+  return sp.toString();
+}
+
+export function useAdminAuditList(params: AdminAuditListParams) {
+  return useQuery({
+    queryKey: ["admin-audit", params],
+    queryFn: () => customInstance<PaginatedResult<AdminAuditLogRow>>({ url: `/admin/v1/audit?${toSearchParams(params)}`, method: "GET" }),
+    placeholderData: (prev) => prev,
+  });
+}

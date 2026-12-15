@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { FlaskConical, RotateCcw, Users } from "lucide-react";
+import { FlaskConical, RotateCcw, ShieldCheck, Users } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -30,6 +30,13 @@ import {
   setFamilyViewRole,
   type FamilyViewRole,
 } from "./family-role";
+import {
+  ADMIN_VIEW_ROLES,
+  ADMIN_VIEW_ROLE_LABELS,
+  getAdminViewRole,
+  setAdminViewRole,
+  type AdminViewRole,
+} from "./admin-role";
 import { resetMockData } from "./mock-db";
 
 const MOCKING_ENABLED = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
@@ -44,9 +51,11 @@ const MOCKING_ENABLED = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
 export default function ScenarioToolbar() {
   const pathname = usePathname();
   const onFamilyWorkspace = pathname?.startsWith("/dashboard/f/") ?? false;
+  const onAdminPanel = pathname?.startsWith("/admin") ?? false;
 
   const [scenario, setScenarioState] = useState<Scenario>("normal");
   const [familyRole, setFamilyRoleState] = useState<FamilyViewRole>("admin");
+  const [adminRole, setAdminRoleState] = useState<AdminViewRole>("SUPER_ADMIN");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -55,6 +64,7 @@ export default function ScenarioToolbar() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setScenarioState(getScenario());
     setFamilyRoleState(getFamilyViewRole());
+    setAdminRoleState(getAdminViewRole());
     setMounted(true);
   }, []);
 
@@ -71,6 +81,12 @@ export default function ScenarioToolbar() {
   function handleFamilyRoleChange(next: string) {
     setFamilyViewRole(next as FamilyViewRole);
     setFamilyRoleState(next as FamilyViewRole);
+    window.location.reload();
+  }
+
+  function handleAdminRoleChange(next: string) {
+    setAdminViewRole(next as AdminViewRole);
+    setAdminRoleState(next as AdminViewRole);
     window.location.reload();
   }
 
@@ -101,6 +117,24 @@ export default function ScenarioToolbar() {
               {FAMILY_VIEW_ROLES.map((r) => (
                 <SelectItem key={r} value={r}>
                   {FAMILY_VIEW_ROLE_LABELS[r]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </>
+      )}
+      {onAdminPanel && (
+        <>
+          <div className="h-5 w-px shrink-0 bg-border dark:bg-dark-border" />
+          <ShieldCheck size={14} className="shrink-0 text-steel-blue dark:text-sky-accent" />
+          <Select value={adminRole} onValueChange={handleAdminRoleChange}>
+            <SelectTrigger size="sm" className="w-28 shrink-0 border-none bg-transparent sm:w-48">
+              <SelectValue placeholder="Role" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {ADMIN_VIEW_ROLES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {ADMIN_VIEW_ROLE_LABELS[r]}
                 </SelectItem>
               ))}
             </SelectContent>
