@@ -12,7 +12,6 @@ process.env.TZ = 'UTC';
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -57,16 +56,9 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: true,
-      },
-    }),
-  );
+  // The actual ValidationPipe registration now lives in AppModule as an
+  // APP_PIPE provider, so it's active for every bootstrap path (this one
+  // AND every e2e spec's TestingModule, which never runs this function).
 
   app.enableCors({
     origin: 'http://localhost:3000',

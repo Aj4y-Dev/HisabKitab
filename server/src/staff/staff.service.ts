@@ -6,23 +6,19 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as crypto from 'crypto';
 import { Staff, StaffStatus } from './entities/staff.entity';
 import { Business } from 'src/businesses/entities/business.entity';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateStaffDto } from './dto/update-staff.dto';
 import { InviteStaffDto } from './dto/invite-staff.dto';
-import {
-  InviteTokenInfoDto,
-  StaffInviteCreatedDto,
-} from './dto/staff-invite-response.dto';
+import { StaffInviteCreatedDto } from './dto/staff-invite-response.dto';
 import { MailService } from 'src/common/mail/mail.service';
-
-const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-function hashToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
+import {
+  INVITE_TOKEN_TTL_MS,
+  buildInviteAcceptUrl,
+  generateInviteToken,
+  hashInviteToken,
+} from 'src/common/utils/invite-token.util';
 
 @Injectable()
 export class StaffService {
@@ -97,10 +93,6 @@ export class StaffService {
     return this.staffRepo.save(staff);
   }
 
-  private buildAcceptUrl(rawToken: string): string {
-    return `${process.env.FRONTEND_URL}/invite/${rawToken}`;
-  }
-
   /**
    * backend-gaps.md #2: POST /businesses/:businessId/staff/invite.
    * Creates an INVITED Staff row (no accountId yet — see linkAccount,
@@ -125,7 +117,7 @@ export class StaffService {
       throw new NotFoundException('Business not found');
     }
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
+    const rawToken = generateInviteToken();
     const staff = await this.staffRepo.save(
       this.staffRepo.create({
         businessId,
@@ -134,7 +126,7 @@ export class StaffService {
         phone: dto.phone,
         role: dto.role,
         status: StaffStatus.INVITED,
-        inviteTokenHash: hashToken(rawToken),
+        inviteTokenHash: hashInviteToken(rawToken),
         inviteTokenExpires: new Date(Date.now() + INVITE_TOKEN_TTL_MS),
       }),
     );
@@ -142,7 +134,7 @@ export class StaffService {
     if (dto.email) {
       await this.mailService.sendStaffInvite(
         dto.email,
-        this.buildAcceptUrl(rawToken),
+        buildInviteAcceptUrl(rawToken),
         business.name,
         dto.role,
       );
@@ -179,14 +171,14 @@ export class StaffService {
       where: { id: businessId },
     });
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    staff.inviteTokenHash = hashToken(rawToken);
+    const rawToken = generateInviteToken();
+    staff.inviteTokenHash = hashInviteToken(rawToken);
     staff.inviteTokenExpires = new Date(Date.now() + INVITE_TOKEN_TTL_MS);
     await this.staffRepo.save(staff);
 
     await this.mailService.sendStaffInvite(
       staff.email,
-      this.buildAcceptUrl(rawToken),
+      buildInviteAcceptUrl(rawToken),
       business.name,
       staff.role ?? 'staff',
     );
@@ -196,63 +188,5 @@ export class StaffService {
       status: 'pending',
       invitedAt: staff.joinedAt.toISOString(),
     };
-  }
-
-  /**
-   * GET /invite/:token (public) — resolves a token to invite context so
-   * the accept page can render it before the user logs in or registers.
-   * Same "invalid or expired" message either way — no enumeration signal.
-   */
-  async resolveInviteToken(token: string): Promise<InviteTokenInfoDto> {
-    const staff = await this.staffRepo
-      .createQueryBuilder('staff')
-      .addSelect(['staff.inviteTokenHash', 'staff.inviteTokenExpires'])
-      .leftJoinAndSelect('staff.business', 'business')
-      .leftJoinAndSelect('business.account', 'account')
-      .where('staff.inviteTokenHash = :hashedToken', {
-        hashedToken: hashToken(token),
-      })
-      .andWhere('staff.inviteTokenExpires > :now', { now: new Date() })
-      .getOne();
-
-    if (!staff) {
-      throw new BadRequestException('Invalid or expired invite link');
-    }
-
-    return {
-      businessName: staff.business.name,
-      role: staff.role ?? 'staff',
-      inviterName: staff.business.account.fullName,
-      expiresAt: staff.inviteTokenExpires!.toISOString(),
-    };
-  }
-
-  /**
-   * POST /invite/:token/accept — the caller must already be authenticated
-   * (controller requires it); links their account via linkAccount and
-   * burns the token. Same "invalid or expired" rejection as
-   * resolveInviteToken for a bad/used/expired token.
-   */
-  async acceptInvite(token: string, accountId: string): Promise<Staff> {
-    const staff = await this.staffRepo
-      .createQueryBuilder('staff')
-      .addSelect(['staff.inviteTokenHash', 'staff.inviteTokenExpires'])
-      .where('staff.inviteTokenHash = :hashedToken', {
-        hashedToken: hashToken(token),
-      })
-      .andWhere('staff.inviteTokenExpires > :now', { now: new Date() })
-      .getOne();
-
-    if (!staff) {
-      throw new BadRequestException('Invalid or expired invite link');
-    }
-
-    // linkAccount runs (and can reject with ConflictException) BEFORE the
-    // token is burned, so a failed accept doesn't strand the invitee with
-    // a dead link they never successfully used.
-    const linked = await this.linkAccount(staff.id, staff.businessId, accountId);
-    linked.inviteTokenHash = null;
-    linked.inviteTokenExpires = null;
-    return this.staffRepo.save(linked);
   }
 }

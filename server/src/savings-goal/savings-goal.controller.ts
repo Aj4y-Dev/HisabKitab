@@ -19,6 +19,9 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { FamilyPrivacyResource } from 'src/common/access-control/family-privacy-resource.decorator';
+import { CurrentFamilyViewer } from 'src/common/access-control/current-family-viewer.decorator';
+import type { FamilyViewer } from 'src/common/access-control/family-access.service';
 
 @RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Savings Goals')
@@ -42,14 +45,30 @@ export class SavingsGoalController {
     return this.savingsGoalService.create(familyId, dto);
   }
 
+  @FamilyPrivacyResource('savingsGoal')
   @Get()
   findAll(@Param('familyId') familyId: string) {
     return this.savingsGoalService.findAll(familyId);
   }
 
+  // @FamilyPrivacyResource('savingsGoal') handles the 404-if-not-visible
+  // check on the goal itself; a child additionally never sees a goal's
+  // embedded `contributions` (backend-gaps.md #28 — a contribution row
+  // reveals a specific member's amount/date, the same category of
+  // detail income/expenses redact-or-drop for a child), which the
+  // generic row filter can't reach since it's nested, not top-level.
+  @FamilyPrivacyResource('savingsGoal')
   @Get(':id')
-  findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
-    return this.savingsGoalService.findOne(id, familyId);
+  async findOne(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @CurrentFamilyViewer() viewer: FamilyViewer,
+  ) {
+    const goal = await this.savingsGoalService.findOne(id, familyId);
+    if (viewer.role === 'child') {
+      return { ...goal, contributions: [] };
+    }
+    return goal;
   }
 
   @Patch(':id')

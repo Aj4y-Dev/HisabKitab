@@ -1,5 +1,5 @@
-import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { Module, ValidationPipe } from '@nestjs/common';
+import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
@@ -14,6 +14,7 @@ import { FamilyMembersModule } from './family-members/family-members.module';
 import { BusinessesModule } from './businesses/businesses.module';
 import { FamiliesModule } from './families/families.module';
 import { StaffModule } from './staff/staff.module';
+import { InviteModule } from './invite/invite.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProductModule } from './product/product.module';
 import { CategoryModule } from './category/category.module';
@@ -34,6 +35,7 @@ import { BillModule } from './bill/bill.module';
 import { LoanModule } from './loan/loan.module';
 import { AuditLogModule } from './audit-logs/audit-logs.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { FamilyDashboardModule } from './family-dashboard/family-dashboard.module';
 import jwtConfig from './config/jwt.config';
 import adminJwtConfig from './config/admin-jwt.config';
 import paymentGatewaysConfig from './config/payment-gateways.config';
@@ -127,6 +129,7 @@ import { AdminSystemModule } from './admin-system/admin-system.module';
     BusinessesModule,
     FamiliesModule,
     StaffModule,
+    InviteModule,
     PermissionsModule,
     ProductModule,
     CategoryModule,
@@ -147,6 +150,7 @@ import { AdminSystemModule } from './admin-system/admin-system.module';
     LoanModule,
     AuditLogModule,
     DashboardModule,
+    FamilyDashboardModule,
     AdminRbacModule,
     AdminAuditModule,
     AdminAuthModule,
@@ -165,6 +169,31 @@ import { AdminSystemModule } from './admin-system/admin-system.module';
     AdminSystemModule,
   ],
   controllers: [AppController],
-  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    AppService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // Registered here (not just imperatively via app.useGlobalPipes() in
+    // main.ts) so it's active for EVERY bootstrap path, including every
+    // e2e spec's `Test.createTestingModule({ imports: [AppModule] })` —
+    // those never run main.ts's bootstrap() at all. Before this, any
+    // @Query()/@Body() DTO's class-level defaults (e.g.
+    // PaginationQueryDto's `page = 1`), forbidNonWhitelisted rejection,
+    // and enableImplicitConversion coercion silently never ran in
+    // whichever e2e suite didn't separately re-call
+    // `app.useGlobalPipes(...)` itself — the actual root cause of
+    // ProductService.paginateQuery's "skip value is not a number" when
+    // no page/limit query params were sent at all (every other list
+    // endpoint happened to dodge it only because `undefined - 1` still
+    // coerces through arithmetic when a param WAS sent as a string).
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      }),
+    },
+  ],
 })
 export class AppModule {}

@@ -10,6 +10,8 @@ import { FamilyMember } from 'src/family-members/entities/family-member.entity';
 import { FamilyExpense } from 'src/family-expense/entities/family-expense.entity';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
+import { FamilyViewer } from 'src/common/access-control/family-access.service';
+import { visibleBudgets } from 'src/common/access-control/family-privacy.util';
 
 @Injectable()
 export class BudgetService {
@@ -86,6 +88,7 @@ export class BudgetService {
   async getProgress(
     id: string,
     familyId: string,
+    viewer: FamilyViewer,
   ): Promise<{
     limitAmount: number;
     spent: number;
@@ -93,6 +96,17 @@ export class BudgetService {
     percentUsed: number;
   }> {
     const budget = await this.findOne(id, familyId);
+
+    // backend-gaps.md #28: this response has no `id`/`memberId` fields
+    // of its own for FamilyPrivacyInterceptor to filter on — it's a
+    // computed progress snapshot, not a Budget row — so the visibility
+    // check happens here directly. `spent` below still sums the TRUE
+    // total against the budget's scope once visibility passes, same
+    // "a shared budget's progress must stay accurate no matter who's
+    // looking" rule the family dashboard's own budgetHealth follows.
+    if (visibleBudgets([budget], viewer).length === 0) {
+      throw new NotFoundException('Budget not found');
+    }
 
     const qb = this.familyExpenseRepo
       .createQueryBuilder('expense')

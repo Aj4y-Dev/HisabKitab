@@ -9,6 +9,8 @@ import { FamilyExpense } from './entities/family-expense.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
 import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
 import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
+import { FamilyViewer } from 'src/common/access-control/family-access.service';
+import { visibleExpenses } from 'src/common/access-control/family-privacy.util';
 
 @Injectable()
 export class FamilyExpenseService {
@@ -93,28 +95,38 @@ export class FamilyExpenseService {
   /**
    * Category-wise totals for a date range — mirrors ExpenseService's
    * business-side equivalent, for a family budgeting breakdown view.
+   *
+   * backend-gaps.md #28: unlike income's PRIVATE-mode redaction,
+   * expense visibility depends on `isShared`/ownership, not
+   * `privacyMode` — so this can't be a single SQL SUM across every
+   * row. It fetches the raw rows, runs them through the same
+   * `visibleExpenses` filter the list endpoint uses, and aggregates
+   * only what the viewer could already see row-by-row. A child's
+   * total is always `[]` (visibleExpenses already returns none).
    */
   async getCategorySummary(
     familyId: string,
+    viewer: FamilyViewer,
     from?: string,
     to?: string,
   ): Promise<{ category: string; total: number }[]> {
-    const qb = this.familyExpenseRepo
-      .createQueryBuilder('expense')
-      .where('expense.family_id = :familyId', { familyId })
-      .select('expense.category', 'category')
-      .addSelect('SUM(expense.amount)', 'total')
-      .groupBy('expense.category')
-      .orderBy('SUM(expense.amount)', 'DESC');
+    const rows = await this.familyExpenseRepo.find({
+      where: {
+        familyId,
+        ...(from && to ? { date: Between(new Date(from), new Date(to)) } : {}),
+      },
+    });
 
-    if (from) qb.andWhere('expense.date >= :from', { from });
-    if (to) qb.andWhere('expense.date <= :to', { to });
+    const visible = visibleExpenses(rows, viewer);
+    const totals = new Map<string, number>();
+    for (const row of visible) {
+      const category = row.category ?? 'Uncategorized';
+      totals.set(category, (totals.get(category) ?? 0) + Number(row.amount));
+    }
 
-    const raw = await qb.getRawMany();
-    return raw.map((r) => ({
-      category: r.category ?? 'Uncategorized',
-      total: Number(r.total),
-    }));
+    return [...totals.entries()]
+      .map(([category, total]) => ({ category, total }))
+      .sort((a, b) => b.total - a.total);
   }
 
   private async assertMemberBelongsToFamily(

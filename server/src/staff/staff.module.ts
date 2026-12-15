@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { StaffService } from './staff.service';
 import { StaffController } from './staff.controller';
-import { StaffInviteController } from './staff-invite.controller';
 import { Staff } from './entities/staff.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccessControlModule } from 'src/common/access-control/access-control.module';
@@ -15,7 +14,7 @@ import { MailModule } from 'src/common/mail/mail.module';
     PermissionsModule,
     MailModule,
   ],
-  controllers: [StaffController, StaffInviteController],
+  controllers: [StaffController],
   providers: [StaffService],
   exports: [StaffService],
 })

@@ -22,6 +22,23 @@ import {
   SavingsGoalStatus,
 } from '../src/savings-goal/entities/savings-goal.entity';
 import { truncateTestDataStandalone } from './utils/db-cleanup';
+import { mapWithConcurrency } from './utils/concurrency';
+
+// Deliberately 1 (fully sequential), not higher: measured directly
+// against this project's Neon test branch, any concurrency >= 2 here
+// reliably breaks the shared TypeORM connection pool mid-run
+// ("TypeORMError: Driver not Connected" cascading into every
+// subsequent query, surfaced to supertest as ECONNRESET) — this
+// pooled endpoint doesn't tolerate even two requests in flight at
+// once from this test process. mapWithConcurrency is still used (with
+// this limit) rather than a bare for-loop so bumping it back up is a
+// one-line change if a future test DB branch handles concurrency
+// better.
+const ROUTE_WALK_CONCURRENCY = 1;
+// Generous relative to the default 20s: route count grows over time,
+// and this suite — unlike most — intentionally hits every registered
+// workspace route, not a fixed handful.
+const ROUTE_WALK_TIMEOUT_MS = 60000;
 
 /**
  * Phase 2.5 item 3: every tenant route nested under :businessId, :familyId,
@@ -260,115 +277,153 @@ describe('Tenant workspace route guard coverage (e2e)', () => {
     );
   });
 
-  it("every workspace-scoped route 403/404s a caller who doesn't own that workspace", async () => {
-    const routes = collectTenantWorkspaceRoutes();
-    const failures: string[] = [];
+  it(
+    "every workspace-scoped route 403/404s a caller who doesn't own that workspace",
+    async () => {
+      const routes = collectTenantWorkspaceRoutes();
 
-    for (const route of routes) {
-      const path = toOtherTenantPath(route.path);
-      const res = await sendTo(route.method, path, ownerAToken).send({});
+      const failures = (
+        await mapWithConcurrency(
+          routes,
+          ROUTE_WALK_CONCURRENCY,
+          async (route) => {
+            const path = toOtherTenantPath(route.path);
+            const res = await sendTo(route.method, path, ownerAToken).send({});
 
-      if (![403, 404].includes(res.status)) {
-        failures.push(
-          `${route.method} ${route.path} -> expected 403/404 for a non-owner, got ${res.status}`,
-        );
-      }
-    }
-
-    expect(failures).toEqual([]);
-  });
-
-  it('a suspended business blocks every :businessId route, even for its owner', async () => {
-    const businessRepo = dataSource.getRepository(Business);
-    await businessRepo.update(businessA.id, {
-      status: BusinessStatus.SUSPENDED,
-      suspendedAt: new Date(),
-      suspendedReason: 'e2e suspension test — internal note, must not leak',
-    });
-
-    try {
-      const routes = collectTenantWorkspaceRoutes().filter((r) =>
-        r.path.includes(':businessId'),
-      );
-      const failures: string[] = [];
-
-      for (const route of routes) {
-        const path = toOwnTenantPath(route.path, { businessId: businessA.id });
-        const res = await sendTo(route.method, path, ownerAToken).send({});
-
-        if (res.status !== 403) {
-          failures.push(
-            `${route.method} ${route.path} -> expected 403 for a suspended business, got ${res.status}`,
-          );
-          continue;
-        }
-        const body = res.body as { code?: string; message?: string };
-        if (body.code !== 'WORKSPACE_SUSPENDED') {
-          failures.push(
-            `${route.method} ${route.path} -> missing WORKSPACE_SUSPENDED code`,
-          );
-        }
-        if (body.message?.includes('internal note')) {
-          failures.push(
-            `${route.method} ${route.path} -> leaked the admin's internal suspension reason`,
-          );
-        }
-      }
+            if (![403, 404].includes(res.status)) {
+              return `${route.method} ${route.path} -> expected 403/404 for a non-owner, got ${res.status}`;
+            }
+            return null;
+          },
+        )
+      ).filter((f): f is string => f !== null);
 
       expect(failures).toEqual([]);
-    } finally {
+    },
+    ROUTE_WALK_TIMEOUT_MS,
+  );
+
+  it(
+    'a suspended business blocks every :businessId route, even for its owner',
+    async () => {
+      const businessRepo = dataSource.getRepository(Business);
       await businessRepo.update(businessA.id, {
-        status: BusinessStatus.ACTIVE,
-        suspendedAt: null,
-        suspendedReason: null,
+        status: BusinessStatus.SUSPENDED,
+        suspendedAt: new Date(),
+        suspendedReason: 'e2e suspension test — internal note, must not leak',
       });
-    }
-  });
 
-  it('a suspended family blocks every :familyId route, even for its owner', async () => {
-    const familyRepo = dataSource.getRepository(Family);
-    await familyRepo.update(familyA.id, {
-      status: FamilyStatus.SUSPENDED,
-      suspendedAt: new Date(),
-      suspendedReason: 'e2e suspension test — internal note, must not leak',
-    });
+      try {
+        const routes = collectTenantWorkspaceRoutes().filter((r) =>
+          r.path.includes(':businessId'),
+        );
 
-    try {
-      const routes = collectTenantWorkspaceRoutes().filter((r) =>
-        r.path.includes(':familyId'),
-      );
-      const failures: string[] = [];
+        const failures = (
+          await mapWithConcurrency(
+            routes,
+            ROUTE_WALK_CONCURRENCY,
+            async (route) => {
+              const path = toOwnTenantPath(route.path, {
+                businessId: businessA.id,
+              });
+              const res = await sendTo(route.method, path, ownerAToken).send(
+                {},
+              );
+              const routeFailures: string[] = [];
 
-      for (const route of routes) {
-        const path = toOwnTenantPath(route.path, { familyId: familyA.id });
-        const res = await sendTo(route.method, path, ownerAToken).send({});
+              if (res.status !== 403) {
+                routeFailures.push(
+                  `${route.method} ${route.path} -> expected 403 for a suspended business, got ${res.status}`,
+                );
+                return routeFailures;
+              }
+              const body = res.body as { code?: string; message?: string };
+              if (body.code !== 'WORKSPACE_SUSPENDED') {
+                routeFailures.push(
+                  `${route.method} ${route.path} -> missing WORKSPACE_SUSPENDED code`,
+                );
+              }
+              if (body.message?.includes('internal note')) {
+                routeFailures.push(
+                  `${route.method} ${route.path} -> leaked the admin's internal suspension reason`,
+                );
+              }
+              return routeFailures;
+            },
+          )
+        ).flat();
 
-        if (res.status !== 403) {
-          failures.push(
-            `${route.method} ${route.path} -> expected 403 for a suspended family, got ${res.status}`,
-          );
-          continue;
-        }
-        const body = res.body as { code?: string; message?: string };
-        if (body.code !== 'WORKSPACE_SUSPENDED') {
-          failures.push(
-            `${route.method} ${route.path} -> missing WORKSPACE_SUSPENDED code`,
-          );
-        }
-        if (body.message?.includes('internal note')) {
-          failures.push(
-            `${route.method} ${route.path} -> leaked the admin's internal suspension reason`,
-          );
-        }
+        expect(failures).toEqual([]);
+      } finally {
+        await businessRepo.update(businessA.id, {
+          status: BusinessStatus.ACTIVE,
+          suspendedAt: null,
+          suspendedReason: null,
+        });
       }
+    },
+    ROUTE_WALK_TIMEOUT_MS,
+  );
 
-      expect(failures).toEqual([]);
-    } finally {
+  it(
+    'a suspended family blocks every :familyId route, even for its owner',
+    async () => {
+      const familyRepo = dataSource.getRepository(Family);
       await familyRepo.update(familyA.id, {
-        status: FamilyStatus.ACTIVE,
-        suspendedAt: null,
-        suspendedReason: null,
+        status: FamilyStatus.SUSPENDED,
+        suspendedAt: new Date(),
+        suspendedReason: 'e2e suspension test — internal note, must not leak',
       });
-    }
-  });
+
+      try {
+        const routes = collectTenantWorkspaceRoutes().filter((r) =>
+          r.path.includes(':familyId'),
+        );
+
+        const failures = (
+          await mapWithConcurrency(
+            routes,
+            ROUTE_WALK_CONCURRENCY,
+            async (route) => {
+              const path = toOwnTenantPath(route.path, {
+                familyId: familyA.id,
+              });
+              const res = await sendTo(route.method, path, ownerAToken).send(
+                {},
+              );
+              const routeFailures: string[] = [];
+
+              if (res.status !== 403) {
+                routeFailures.push(
+                  `${route.method} ${route.path} -> expected 403 for a suspended family, got ${res.status}`,
+                );
+                return routeFailures;
+              }
+              const body = res.body as { code?: string; message?: string };
+              if (body.code !== 'WORKSPACE_SUSPENDED') {
+                routeFailures.push(
+                  `${route.method} ${route.path} -> missing WORKSPACE_SUSPENDED code`,
+                );
+              }
+              if (body.message?.includes('internal note')) {
+                routeFailures.push(
+                  `${route.method} ${route.path} -> leaked the admin's internal suspension reason`,
+                );
+              }
+              return routeFailures;
+            },
+          )
+        ).flat();
+
+        expect(failures).toEqual([]);
+      } finally {
+        await familyRepo.update(familyA.id, {
+          status: FamilyStatus.ACTIVE,
+          suspendedAt: null,
+          suspendedReason: null,
+        });
+      }
+    },
+    ROUTE_WALK_TIMEOUT_MS,
+  );
 });

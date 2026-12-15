@@ -1,5 +1,7 @@
 import type { AuthUser } from '../auth/types/auth-user.type';
 import type { AdminUser } from '../admin-auth/types/admin-user.type';
+import type { FamilyViewer } from '../common/access-control/family-access.service';
+import type { PrivacyMode } from '../families/entities/family.entity';
 
 declare global {
   namespace Express {
@@ -26,6 +28,14 @@ declare global {
       // 'OWNER' or the family member's role (which may be null — see
       // FamilyAccessService).
       familyRole?: string | null;
+
+      // Set alongside familyRole by the same guard — the typed Viewer
+      // (backend-gaps.md #28) and the family's own privacyMode, both
+      // resolved from ONE DB round trip so FamilyPrivacyInterceptor and
+      // any controller/service needing viewer-aware behavior (e.g. a
+      // summary/aggregate endpoint) never has to re-query for them.
+      familyViewer?: FamilyViewer;
+      familyPrivacyMode?: PrivacyMode;
 
       // Set by AdminJwtGuard (property: 'adminUser') — deliberately a
       // separate property from `user`, never populated on a tenant
