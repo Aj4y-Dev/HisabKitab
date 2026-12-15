@@ -19,6 +19,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { FamilyPrivacyResource } from 'src/common/access-control/family-privacy-resource.decorator';
 
 @RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Bills')
@@ -39,11 +40,13 @@ export class BillController {
     return this.billService.create(familyId, dto);
   }
 
+  @FamilyPrivacyResource('bill')
   @Get()
   findAll(@Param('familyId') familyId: string) {
     return this.billService.findAllForFamily(familyId);
   }
 
+  @FamilyPrivacyResource('bill')
   @Get(':id')
   findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
     return this.billService.findOne(id, familyId);

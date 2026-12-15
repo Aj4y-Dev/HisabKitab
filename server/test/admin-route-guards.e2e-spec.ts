@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { ConfigType } from '@nestjs/config';
 import { DataSource } from 'typeorm';
@@ -12,6 +12,16 @@ import { PlatformAdmin } from '../src/admin-auth/entities/platform-admin.entity'
 import { AdminRole } from '../src/admin-rbac/entities/admin-role.entity';
 import { AdminAuditLog } from '../src/admin-audit/entities/admin-audit-log.entity';
 import { truncateTestDataStandalone } from './utils/db-cleanup';
+import { mapWithConcurrency } from './utils/concurrency';
+
+// See tenant-route-guards.e2e-spec.ts's identical constant for why this
+// is 1 (fully sequential) rather than parallel: this project's Neon
+// test branch measurably cannot sustain >=2 concurrent queries from
+// this suite without the shared connection pool breaking mid-run. The
+// generous timeout below is what actually keeps this suite reliable
+// as the admin route count grows.
+const ROUTE_WALK_CONCURRENCY = 1;
+const ROUTE_WALK_TIMEOUT_MS = 60000;
 
 /**
  * Addition A: every route under /api/admin/v1 must require admin auth.
@@ -68,14 +78,6 @@ describe('Admin route guard coverage (e2e)', () => {
     // handler assumes valid input can crash with a 500 instead of a
     // clean 400 — exactly what happened here before accept-invite
     // gained its own defensive guard (see AdminManagementService).
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-        transformOptions: { enableImplicitConversion: true },
-      }),
-    );
     await app.init();
 
     dataSource = moduleFixture.get(DataSource);
@@ -215,78 +217,91 @@ describe('Admin route guard coverage (e2e)', () => {
     );
   });
 
-  it('every admin route not on the public allowlist returns 401 with no credentials, and is audit-logged as a failure', async () => {
-    const routes = collectAdminRoutes();
-    const auditRepo = dataSource.getRepository(AdminAuditLog);
-    const failures: string[] = [];
-    const unaudited: string[] = [];
-
-    for (const route of routes) {
-      const isPublic = PUBLIC_ADMIN_ROUTES.some(
-        (p) => p.method === route.method && p.path === route.path,
+  it(
+    'every admin route not on the public allowlist returns 401 with no credentials, and is audit-logged as a failure',
+    async () => {
+      const routes = collectAdminRoutes().filter(
+        (route) =>
+          !PUBLIC_ADMIN_ROUTES.some(
+            (p) => p.method === route.method && p.path === route.path,
+          ),
       );
-      if (isPublic) {
-        continue;
-      }
+      const auditRepo = dataSource.getRepository(AdminAuditLog);
 
-      const action = `${route.method} ${route.path}`;
-      // Count-based, not timestamp-based: comparing createdAt against a
-      // `new Date()` captured in this process assumes this machine's
-      // clock and the DB server's clock agree to sub-second precision,
-      // which they don't reliably — confirmed directly against this
-      // Neon instance (DB-generated createdAt landed ~375ms *before* a
-      // `before` timestamp captured strictly earlier in this process).
-      // A before/after row count sidesteps clock sync entirely.
-      const beforeCount = await auditRepo.count({
-        where: { action, outcome: 'failure' },
+      const results = await mapWithConcurrency(
+        routes,
+        ROUTE_WALK_CONCURRENCY,
+        async (route) => {
+          const action = `${route.method} ${route.path}`;
+          // Count-based, not timestamp-based: comparing createdAt against a
+          // `new Date()` captured in this process assumes this machine's
+          // clock and the DB server's clock agree to sub-second precision,
+          // which they don't reliably — confirmed directly against this
+          // Neon instance (DB-generated createdAt landed ~375ms *before* a
+          // `before` timestamp captured strictly earlier in this process).
+          // A before/after row count sidesteps clock sync entirely. Safe
+          // to run concurrently with other routes' checks below since
+          // every route has its own distinct `action` string.
+          const beforeCount = await auditRepo.count({
+            where: { action, outcome: 'failure' },
+          });
+
+          const res = await sendTo(route).send({});
+
+          if (res.status !== 401) {
+            return {
+              failure: `${route.method} ${route.path} -> expected 401, got ${res.status}`,
+              unaudited: null,
+            };
+          }
+
+          const afterCount = await auditRepo.count({
+            where: { action, outcome: 'failure' },
+          });
+          return {
+            failure: null,
+            unaudited: afterCount <= beforeCount ? action : null,
+          };
+        },
+      );
+
+      expect(results.map((r) => r.failure).filter(Boolean)).toEqual([]);
+      expect(results.map((r) => r.unaudited).filter(Boolean)).toEqual([]);
+    },
+    ROUTE_WALK_TIMEOUT_MS,
+  );
+
+  it(
+    'a pending (pre-MFA) token is rejected on every admin route except setup-mfa/verify-mfa',
+    async () => {
+      const routes = collectAdminRoutes().filter((route) => {
+        const isMfaPendingAllowed = MFA_PENDING_ALLOWED_ROUTES.some(
+          (p) => p.method === route.method && p.path === route.path,
+        );
+        const isPublic = PUBLIC_ADMIN_ROUTES.some(
+          (p) => p.method === route.method && p.path === route.path,
+        );
+        return !isMfaPendingAllowed && !isPublic;
       });
 
-      const res = await sendTo(route).send({});
+      const failures = (
+        await mapWithConcurrency(
+          routes,
+          ROUTE_WALK_CONCURRENCY,
+          async (route) => {
+            const res = await sendTo(route, pendingToken).send({});
+            if (res.status !== 401) {
+              return `${route.method} ${route.path} -> expected 401 for a pending token, got ${res.status}`;
+            }
+            return null;
+          },
+        )
+      ).filter((f): f is string => f !== null);
 
-      if (res.status !== 401) {
-        failures.push(
-          `${route.method} ${route.path} -> expected 401, got ${res.status}`,
-        );
-        continue;
-      }
-
-      const afterCount = await auditRepo.count({
-        where: { action, outcome: 'failure' },
-      });
-      if (afterCount <= beforeCount) {
-        unaudited.push(action);
-      }
-    }
-
-    expect(failures).toEqual([]);
-    expect(unaudited).toEqual([]);
-  });
-
-  it('a pending (pre-MFA) token is rejected on every admin route except setup-mfa/verify-mfa', async () => {
-    const routes = collectAdminRoutes();
-    const failures: string[] = [];
-
-    for (const route of routes) {
-      const isMfaPendingAllowed = MFA_PENDING_ALLOWED_ROUTES.some(
-        (p) => p.method === route.method && p.path === route.path,
-      );
-      const isPublic = PUBLIC_ADMIN_ROUTES.some(
-        (p) => p.method === route.method && p.path === route.path,
-      );
-      if (isMfaPendingAllowed || isPublic) {
-        continue;
-      }
-
-      const res = await sendTo(route, pendingToken).send({});
-      if (res.status !== 401) {
-        failures.push(
-          `${route.method} ${route.path} -> expected 401 for a pending token, got ${res.status}`,
-        );
-      }
-    }
-
-    expect(failures).toEqual([]);
-  });
+      expect(failures).toEqual([]);
+    },
+    ROUTE_WALK_TIMEOUT_MS,
+  );
 
   it('a pending token IS accepted by setup-mfa and verify-mfa (sanity check for the test above)', async () => {
     // verify-mfa first, while this admin still has no mfaSecret set —

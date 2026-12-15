@@ -2,11 +2,12 @@ import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuditLogService } from './audit-logs.service';
 import { QueryAuditLogDto } from './dto/query-audit-log.dto';
-import { WorkspaceType } from './entities/audit-log.entity';
+import { AuditLog, WorkspaceType } from './entities/audit-log.entity';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 import { BusinessRoleGuard } from 'src/common/access-control/business-role.guard';
 import { RequireBusinessRole } from 'src/common/access-control/business-roles.decorator';
+import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
 
 // Previously had NO guard at all on either route — any authenticated
 // user (a real bug found by tenant-route-guards.e2e-spec.ts: it returned
@@ -35,6 +36,7 @@ export class AuditLogController {
   // visible to any confirmed family member for now.
   @UseGuards(BusinessRoleGuard)
   @RequireBusinessRole('OWNER', 'ADMIN')
+  @ApiPaginatedResponse(AuditLog)
   @Get('businesses/:businessId/audit-logs')
   findForBusiness(
     @Param('businessId') businessId: string,
@@ -47,6 +49,7 @@ export class AuditLogController {
     );
   }
 
+  @ApiPaginatedResponse(AuditLog)
   @Get('families/:familyId/audit-logs')
   findForFamily(
     @Param('familyId') familyId: string,

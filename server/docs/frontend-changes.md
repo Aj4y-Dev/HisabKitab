@@ -2,6 +2,173 @@
 
 Running list of every backend API change the frontend needs to know about, from the audit-remediation work onward. Updated at the end of every phase — newest phase at the top.
 
+## Phase 12 (backend-gaps.md remediation, priority group 2 item 2 — unified invite flow)
+
+Closes gaps #30 and #34. **Breaking change** to gap #2's original
+staff-only invite contract — the frontend's `/invite/[token]` page
+needs updating to the shapes below, not just the new routes.
+
+**`GET /invite/:token`** — now returns `{ token, type: "staff" |
+"family_member", state, workspaceId, workspaceName, inviterName,
+role, invitedIdentity, expiresAt }` for literally any token, `200`
+every time:
+- `state` is one of `"pending" | "expired" | "accepted" | "declined" |
+  "invalid"`. `"invalid"` replaces the old blanket `400` for a
+  made-up/garbage token — there is no longer any `400` from this
+  route at all.
+- A second resolve of an already-accepted or already-declined link no
+  longer looks identical to an unknown one — it correctly reports
+  `state: "accepted"` / `"declined"`.
+- `invitedIdentity` is always `null` from this route (see accept,
+  below) — `workspaceId`/`workspaceName` are `businessId`/business
+  name for `type: "staff"`, `familyId`/family name for
+  `type: "family_member"`.
+
+**`POST /invite/:token/accept`** (still requires auth) — success
+response is now `{ type, workspaceId, workspaceName, role }`, **not**
+the full Staff/FamilyMember row the old draft returned (no `id`,
+`accountId`, `status` fields anymore — use `workspaceId` to know which
+business/family to land the user in). New failure modes:
+- `403 { message, code: "WRONG_IDENTITY", invitedIdentity }` — the
+  invite names an email/phone that doesn't match the authenticated
+  caller's own account. Show `invitedIdentity` in the explanation.
+- `409 { message, code: "ALREADY_MEMBER" }` — the caller already has a
+  separate membership in this exact business/family.
+- `400` — invalid, expired, already accepted, or already declined
+  (message varies per case, no stable `code` for these four).
+
+**`POST /invite/:token/decline`** — new, no auth required, `201 {
+message }` on success, `400` for the same four non-pending reasons
+accept rejects on.
+
+**`POST /families/:familyId/members/:id/invite`** (gap #30) — new,
+body-less, `{ message: string }`. `400` if the member has neither
+email nor phone on file, or already has a linked account. Uses the
+exact same token/state machine as staff invites above — the
+`/invite/[token]` page's existing `type` handling for `"family_member"`
+needs no further change beyond the `GET`/`accept`/`decline` shape
+updates already listed.
+
+## Phase 11 (backend-gaps.md remediation, priority group 2 item 1 — family privacy enforcement)
+
+Closes gap #28 for real: every family sub-resource endpoint now
+privacy-filters its response server-side, not just the dashboard
+aggregate (gap #29, Phase 10).
+
+**No new routes, but response bodies now change shape for a non-admin viewer:**
+- `GET /families/:familyId/incomes` (list) — a `child` viewer now gets
+  `[]` instead of every row. An `adult` viewer still gets every row,
+  but another member's `amount` is `null` with `amountHidden: true`
+  added when the family's `privacyMode` is `PRIVATE`.
+- `GET .../incomes/summary` — same redaction applied to each member's
+  aggregate `total` (`total: null`, new `totalHidden: true` field)
+  instead of just the row-level amount.
+- `GET .../expenses`, `.../budgets`, `.../loans` (list) — a `child`
+  gets `[]`; an `adult` only gets shared items (`isShared`, or no
+  `memberId`) plus their own — another member's personal item is
+  dropped from the array entirely, not flagged.
+- `GET .../expenses/summary` — category totals are now computed only
+  from the rows the caller could already see in the list endpoint,
+  not every expense in the family.
+- `GET .../bills`, `.../allowances` (list) — `[]` for a child except
+  allowances, where a child instead gets only their own allowance row
+  (everyone else still gets the full list either way).
+- `GET .../savings-goals` (list) — a child gets shared goals + their
+  own only, same as the dashboard's `sharedGoals`/`ownGoals` split.
+- `GET .../savings-goals/:id` — its embedded `contributions` array is
+  `[]` for a child even on a shared goal they can otherwise see in
+  full.
+- `GET /goals/:goalId/contributions` — `[]` for a child.
+- `GET .../members` — never drops a row, but `monthly_income` is
+  `null` with a new `incomeHidden: true` field for another member
+  under `PRIVATE`.
+- **Any detail endpoint above (`GET .../:id`, `.../:id/progress`) now
+  404s** instead of 403ing or returning data, if the specific row/id
+  isn't one this viewer is allowed to see at all (e.g. a child
+  requesting another member's personal savings goal by id, or an
+  adult requesting another member's budget progress).
+- **Every mutating request (POST/PUT/PATCH/DELETE) on any of the
+  above, plus `families/:familyId/members` and
+  `goals/:goalId/contributions`, now 403s for a `child` viewer.** No
+  exceptions currently exist (nothing is on the `@AllowChildWrite()`
+  allowlist).
+
+Not done in this pass: global search (gap #35) doesn't exist yet, so
+there's nothing to apply this to — it'll reuse the same filters once
+built.
+
+## Post-Phase-10 fixes (pagination contract bug + test reliability)
+
+**`GET /businesses/:businessId/audit-logs` and `GET /families/:familyId/audit-logs` — pagination envelope fixed (breaking, but matches what was always documented)**
+- These two routes were actually returning `{ data, total, page, limit }` (flat) — never the standard `{ data, meta: { page, limit, total } }` envelope every other paginated list endpoint uses, which is also what `client/src/api/manual-types.ts`'s `PaginatedAuditLog` already assumed. If anything in the frontend was reading `res.total`/`res.page`/`res.limit` directly off this response, it was silently getting `undefined` — switch to `res.meta.total` etc.
+
+**Internal-only, no contract impact:**
+- The global `ValidationPipe` (whitelist/forbidNonWhitelisted/transform/enableImplicitConversion) is now registered via an `APP_PIPE` provider in `AppModule` itself, not just imperatively in `main.ts`'s `bootstrap()`. Production behavior is unchanged (main.ts already applied it); this only affects how the app boots in tests. Root-caused a real bug: `GET /businesses/:businessId/products` (and any other list endpoint) 500'd with "Provided skip value is not a number" when called with **no** query params at all, because pagination defaults (`page=1`, `limit=20`) were never applied without this pipe active.
+
+## Phase 10 (backend-gaps.md remediation, priority group 1 — integration blockers)
+
+Closes the remaining priority-1 integration blockers: confirms #23 was
+already real, adds #29 (family dashboard aggregate) and the real
+server-side start of #28 (family privacy enforcement), and adds #36
+(`isCurrent` on sessions). Everything else in that priority group
+(#19–22, #13, #3, #1, #17) was already done per Phase 9 — see
+`client/docs/backend-gaps.md` for the full per-gap status table.
+
+**Purchase line items (#23) — confirmed already real, no code change**
+- `CreatePurchaseDto.items` (`{productId, quantity, unitCost}[]`,
+  `ArrayMinSize(1)`) already existed; `PurchaseService.create()` already
+  builds the `PurchaseItem` rows, computes totals, writes stock, and
+  records the initial supplier-ledger entry in one transaction. The gap
+  doc was stale — corrected, not re-implemented.
+
+**Family dashboard aggregate (#29)**
+- New: `GET /families/:familyId/dashboard?month=` (`"YYYY-MM"`, AD,
+  defaults to the current month). Matches the gap's contract exactly,
+  with one correction: `budgetHealth[].pace` is `"on_pace" | "over_pace"`
+  (underscore) — the doc's inline snippet had a stale typo; the real
+  frontend type already used the underscore form.
+- A child viewer (`FamilyMember.role === "child"`) gets the smaller
+  `{ viewerRole: "child", allowance, ownGoals, sharedGoals }` shape —
+  never the full admin/adult shape with fields blanked out.
+- `budgetHealth[].spent`/`percent` reflect the TRUE total against each
+  budget's scope (same semantics as the existing `GET
+  .../budgets/:id/progress`) regardless of viewer — a shared budget's
+  progress must stay accurate no matter who's looking. Only
+  `daysLeft`/`pace` resolve a recurring budget's current cycle when it
+  has no fixed `endDate`; this doesn't change `spent`'s query at all.
+- `budgetHealth` (and the KPIs it rolls up into) always use whichever
+  budgets the caller's `Viewer` can see (see #28) — an adult-role
+  caller's `budgetRemaining`/`budgetLimitTotal` can legitimately differ
+  from the admin's if a budget is scoped to a different member.
+
+**Family privacy enforcement (#28) — started, not finished**
+- `FamilyMember.role` is now a real enum (`FamilyMemberRole`: `admin` |
+  `adult` | `child`), validated on create/update (previously free text,
+  unvalidated).
+- New: `FamilyAccessService.resolveViewer(familyId, userId)` — resolves
+  `{ role, memberId }` server-side from the caller's own session,
+  mirroring `assertAccess()`'s existing membership check. Never trust a
+  role from a request param.
+- New: `src/common/access-control/family-privacy.util.ts` — the real
+  implementation of `client/src/mocks/family-privacy.ts`'s
+  `visibleIncomes`/`visibleExpenses`/`visibleBudgets`/`visibleBills`/
+  `visibleLoans`/`visibleSavingsGoals`/`visibleAllowances`/
+  `visibleMembers` filters.
+- Only the new family dashboard endpoint runs its data through these
+  filters so far. `family-income`, `family-expense`, `budgets`, `bills`,
+  `loans`, `savings-goals`, `allowances`, and the members list
+  endpoints still return everything to every member regardless of
+  role — that's the rest of this gap, left for the next pass.
+
+**Account sessions (#36)**
+- `GET /auth/sessions` rows now include `isCurrent: boolean` — true for
+  the session the request itself is using (compared against the access
+  token's own `sid` claim, already minted on every token — no new
+  lookup).
+- `DELETE /auth/sessions/:id` now `400`s ("use Logout instead") if `id`
+  is the caller's own current session, instead of silently revoking the
+  very session making the request.
+
 ## Phase 9 (backend-gaps.md remediation — POS core, permissions, catalog/invite/ledger gaps)
 
 Closes most of `client/docs/backend-gaps.md` (#1–#7, #13, #16, #17, #19–#22; see that file for the per-gap DONE markers and any contract differences). Nothing here is a breaking change to what already existed — every item below is new surface area, except the invoice/khata changes which add fields/behavior to existing responses.

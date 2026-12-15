@@ -17,6 +17,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { FamilyPrivacyResource } from 'src/common/access-control/family-privacy-resource.decorator';
 
 // Previously a flat /family-members/:id route with family_id taken from
 // the request body and no ownership check of any kind — any caller could
@@ -45,11 +46,13 @@ export class FamilyMembersController {
     return this.familyMembersService.create(familyId, createFamilyMemberDto);
   }
 
+  @FamilyPrivacyResource('member')
   @Get()
   findAll(@Param('familyId') familyId: string) {
     return this.familyMembersService.findAll(familyId);
   }
 
+  @FamilyPrivacyResource('member')
   @Get(':id')
   findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
     return this.familyMembersService.findOne(id, familyId);
@@ -71,5 +74,17 @@ export class FamilyMembersController {
   @Delete(':id')
   remove(@Param('id') id: string, @Param('familyId') familyId: string) {
     return this.familyMembersService.remove(id, familyId);
+  }
+
+  @ApiResponse({
+    status: 400,
+    description: 'Already has an account, or no email/phone on file',
+  })
+  @Post(':id/invite')
+  inviteToClaimAccount(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+  ) {
+    return this.familyMembersService.inviteToClaimAccount(id, familyId);
   }
 }

@@ -34,6 +34,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import type { AuthUser } from './types/auth-user.type';
 import { ResendOtpDto } from './dto/resed-otp.dto';
+import { AccountSessionDto } from './dto/account-session.dto';
 import { extractRequestMeta } from 'src/common/utils/request-meta.util';
 
 const REFRESH_COOKIE_OPTS = {
@@ -216,9 +217,10 @@ export class AuthController {
 
   @ApiBearerAuth()
   @ApiOperation({ summary: "List the current user's active sessions" })
+  @ApiResponse({ status: 200, type: AccountSessionDto, isArray: true })
   @Get('sessions')
   listSessions(@CurrentUser() user: AuthUser) {
-    return this.authService.listSessions(user.id);
+    return this.authService.listSessions(user.id, user.sid);
   }
 
   @ApiBearerAuth()
@@ -226,13 +228,23 @@ export class AuthController {
     summary:
       "Revoke one of the current user's sessions (e.g. sign out another device)",
   })
+  @ApiResponse({
+    status: 400,
+    description:
+      "Can't revoke the session making this request — use Logout instead",
+  })
   @Delete('sessions/:id')
   async revokeSession(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Req() req: Request,
   ) {
-    await this.authService.revokeSession(user.id, id, requestMeta(req));
+    await this.authService.revokeSession(
+      user.id,
+      id,
+      requestMeta(req),
+      user.sid,
+    );
     return { message: 'Session revoked.' };
   }
 

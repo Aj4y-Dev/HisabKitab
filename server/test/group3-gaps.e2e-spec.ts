@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module';
 import { User } from '../src/auth/entities/auth.entity';
 import { RegistrationStatus } from '../src/auth/enums';
 import { Business } from '../src/businesses/entities/business.entity';
+import { Staff } from '../src/staff/entities/staff.entity';
 import { Family } from '../src/families/entities/family.entity';
 import { Plan } from '../src/plans/entities/plan.entity';
 import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
@@ -178,7 +179,11 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
     const productRes = await request(app.getHttpServer())
       .post(`/businesses/${businessId}/products`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'No explicit tax rate', sellingPrice: 100 })
+      .send({
+        name: 'No explicit tax rate',
+        sellingPrice: 100,
+        currentStock: 10,
+      })
       .expect(201);
     expect((productRes.body as { taxRate: number }).taxRate).toBe(13);
 
@@ -187,7 +192,9 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
       .set('Authorization', `Bearer ${token}`)
       .send({
         paymentMethod: 'CASH',
-        items: [{ productId: (productRes.body as { id: string }).id, quantity: 1 }],
+        items: [
+          { productId: (productRes.body as { id: string }).id, quantity: 1 },
+        ],
       })
       .expect(201);
     expect((invoiceRes.body as { invoiceNumber: string }).invoiceNumber).toBe(
@@ -255,8 +262,16 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
     // ties between them — assert by type rather than position.
     const purchaseEntry = entries.find((e) => e.type === 'purchase');
     const paymentEntry = entries.find((e) => e.type === 'payment');
-    expect(purchaseEntry).toMatchObject({ debit: 100, credit: 0, runningBalance: 100 });
-    expect(paymentEntry).toMatchObject({ debit: 0, credit: 40, runningBalance: 60 });
+    expect(purchaseEntry).toMatchObject({
+      debit: 100,
+      credit: 0,
+      runningBalance: 100,
+    });
+    expect(paymentEntry).toMatchObject({
+      debit: 0,
+      credit: 40,
+      runningBalance: 60,
+    });
   });
 
   it('flat GET /businesses/:businessId/stock-transactions lists stock-in across products, filterable by type', async () => {
@@ -276,7 +291,9 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
     const productId = (productRes.body as { id: string }).id;
 
     await request(app.getHttpServer())
-      .post(`/businesses/${businessId}/products/${productId}/stock-transactions/stock-in`)
+      .post(
+        `/businesses/${businessId}/products/${productId}/stock-transactions/stock-in`,
+      )
       .set('Authorization', `Bearer ${token}`)
       .send({ quantity: 20, reason: 'Restock' })
       .expect(201);
@@ -347,7 +364,9 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
       .get(`/businesses/${businessId}/customers/${customerId}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    expect((beforeRes.body as { lastActivityAt: string | null }).lastActivityAt).toBeNull();
+    expect(
+      (beforeRes.body as { lastActivityAt: string | null }).lastActivityAt,
+    ).toBeNull();
 
     const productRes = await request(app.getHttpServer())
       .post(`/businesses/${businessId}/products`)
@@ -361,7 +380,9 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
       .send({
         paymentMethod: 'CASH',
         customerId,
-        items: [{ productId: (productRes.body as { id: string }).id, quantity: 1 }],
+        items: [
+          { productId: (productRes.body as { id: string }).id, quantity: 1 },
+        ],
       })
       .expect(201);
 
@@ -397,33 +418,72 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
     const staffId = (inviteRes.body as { id: string }).id;
 
     expect(sendSpy).toHaveBeenCalledTimes(1);
-    const acceptUrl = sendSpy.mock.calls[0][1] as string;
+    const acceptUrl = sendSpy.mock.calls[0][1];
     const rawToken = acceptUrl.split('/').pop()!;
 
     const resolveRes = await request(app.getHttpServer())
       .get(`/invite/${rawToken}`)
       .expect(200);
     expect(resolveRes.body).toMatchObject({
-      businessName: 'Invite Flow Biz',
+      type: 'staff',
+      state: 'pending',
+      workspaceName: 'Invite Flow Biz',
       role: 'CASHIER',
     });
 
+    // This invitee's own account doesn't match the invite's recorded
+    // email — backend-gaps.md #34's wrong-identity check should reject.
     const inviteeUser = await createUser('Invitee');
     const inviteeToken = await mintAccessToken(inviteeUser.id);
+    const wrongIdentityRes = await request(app.getHttpServer())
+      .post(`/invite/${rawToken}/accept`)
+      .set('Authorization', `Bearer ${inviteeToken}`)
+      .expect(403);
+    expect((wrongIdentityRes.body as { code: string }).code).toBe(
+      'WRONG_IDENTITY',
+    );
+
+    // The real invitee (matching email) accepts successfully.
+    const realInvitee = await dataSource.getRepository(User).save(
+      dataSource.getRepository(User).create({
+        email: 'invitee@example.com',
+        fullName: 'Real Invitee',
+        passwordHash: await bcrypt.hash('Test1234!', 10),
+        isVerified: true,
+        isActive: true,
+        registrationStatus: RegistrationStatus.COMPLETED,
+      }),
+    );
+    const realInviteeToken = await mintAccessToken(realInvitee.id);
 
     const acceptRes = await request(app.getHttpServer())
       .post(`/invite/${rawToken}/accept`)
-      .set('Authorization', `Bearer ${inviteeToken}`)
+      .set('Authorization', `Bearer ${realInviteeToken}`)
       .expect(201);
     expect(acceptRes.body).toMatchObject({
-      id: staffId,
-      accountId: inviteeUser.id,
-      status: 'ACTIVE',
+      type: 'staff',
+      workspaceId: businessId,
+      role: 'CASHIER',
     });
 
-    // The token is single-use.
-    await request(app.getHttpServer())
+    const staffRow = await dataSource
+      .getRepository(Staff)
+      .findOneOrFail({ where: { id: staffId } });
+    expect(staffRow.accountId).toBe(realInvitee.id);
+    expect(staffRow.status).toBe('ACTIVE');
+
+    // The token stays resolvable (not single-use in the old 400 sense)
+    // but now reports state: "accepted" instead of looking identical
+    // to an unknown token.
+    const afterAcceptRes = await request(app.getHttpServer())
       .get(`/invite/${rawToken}`)
+      .expect(200);
+    expect((afterAcceptRes.body as { state: string }).state).toBe('accepted');
+
+    // And a second accept attempt is rejected outright.
+    await request(app.getHttpServer())
+      .post(`/invite/${rawToken}/accept`)
+      .set('Authorization', `Bearer ${realInviteeToken}`)
       .expect(400);
 
     sendSpy.mockRestore();
@@ -443,10 +503,11 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
       .spyOn(mailService, 'sendStaffInvite')
       .mockResolvedValue(undefined);
 
+    const inviteEmail = `resend-${Date.now()}@example.com`;
     const inviteRes = await request(app.getHttpServer())
       .post(`/businesses/${businessId}/staff/invite`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ email: 'resend@example.com', role: 'CASHIER' })
+      .send({ email: inviteEmail, role: 'CASHIER' })
       .expect(201);
     const staffId = (inviteRes.body as { id: string }).id;
 
@@ -456,8 +517,18 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
       .expect(201);
     expect(sendSpy).toHaveBeenCalledTimes(2);
 
-    const rawToken = (sendSpy.mock.calls[1][1] as string).split('/').pop()!;
-    const inviteeUser = await createUser('ResendInvitee');
+    const rawToken = sendSpy.mock.calls[1][1].split('/').pop()!;
+    // Must match inviteEmail — accept now checks identity (backend-gaps.md #34).
+    const inviteeUser = await dataSource.getRepository(User).save(
+      dataSource.getRepository(User).create({
+        email: inviteEmail,
+        fullName: 'Resend Invitee',
+        passwordHash: await bcrypt.hash('Test1234!', 10),
+        isVerified: true,
+        isActive: true,
+        registrationStatus: RegistrationStatus.COMPLETED,
+      }),
+    );
     const inviteeToken = await mintAccessToken(inviteeUser.id);
     await request(app.getHttpServer())
       .post(`/invite/${rawToken}/accept`)

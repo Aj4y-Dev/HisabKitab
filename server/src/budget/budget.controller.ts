@@ -18,6 +18,9 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { FamilyPrivacyResource } from 'src/common/access-control/family-privacy-resource.decorator';
+import { CurrentFamilyViewer } from 'src/common/access-control/current-family-viewer.decorator';
+import type { FamilyViewer } from 'src/common/access-control/family-access.service';
 
 @RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Budgets')
@@ -38,19 +41,25 @@ export class BudgetController {
     return this.budgetService.create(familyId, dto);
   }
 
+  @FamilyPrivacyResource('budget')
   @Get()
   findAll(@Param('familyId') familyId: string) {
     return this.budgetService.findAllForFamily(familyId);
   }
 
+  @FamilyPrivacyResource('budget')
   @Get(':id')
   findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
     return this.budgetService.findOne(id, familyId);
   }
 
   @Get(':id/progress')
-  getProgress(@Param('id') id: string, @Param('familyId') familyId: string) {
-    return this.budgetService.getProgress(id, familyId);
+  getProgress(
+    @Param('id') id: string,
+    @Param('familyId') familyId: string,
+    @CurrentFamilyViewer() viewer: FamilyViewer,
+  ) {
+    return this.budgetService.getProgress(id, familyId, viewer);
   }
 
   @Patch(':id')

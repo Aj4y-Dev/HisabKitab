@@ -9,6 +9,8 @@ import { FamilyIncome } from './entities/family-income.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
 import { CreateFamilyIncomeDto } from './dto/create-family-income.dto';
 import { UpdateFamilyIncomeDto } from './dto/update-family-income.dto';
+import { FamilyViewer } from 'src/common/access-control/family-access.service';
+import { PrivacyMode } from 'src/families/entities/family.entity';
 
 @Injectable()
 export class FamilyIncomeService {
@@ -92,12 +94,32 @@ export class FamilyIncomeService {
   /**
    * Per-member income totals for a date range — feeds a "who contributes
    * what" breakdown for family budgeting views.
+   *
+   * backend-gaps.md #28: a child never sees income at all. An adult
+   * sees every member's row but another member's `total` is redacted
+   * the same way `visibleIncomes` redacts an individual row's `amount`
+   * under PRIVATE — this is an aggregate, not a single record, but the
+   * same "whose money is this" sensitivity applies, so it follows the
+   * same rule rather than inventing a different one for the summary.
    */
   async getMemberSummary(
     familyId: string,
+    viewer: FamilyViewer,
+    privacyMode: PrivacyMode,
     from?: string,
     to?: string,
-  ): Promise<{ memberId: string; memberName: string; total: number }[]> {
+  ): Promise<
+    {
+      memberId: string;
+      memberName: string;
+      total: number | null;
+      totalHidden: boolean;
+    }[]
+  > {
+    if (viewer.role === 'child') {
+      return [];
+    }
+
     const qb = this.familyIncomeRepo
       .createQueryBuilder('income')
       .innerJoin('income.member', 'member')
@@ -112,11 +134,20 @@ export class FamilyIncomeService {
     if (from) qb.andWhere('income.date >= :from', { from });
     if (to) qb.andWhere('income.date <= :to', { to });
 
-    const raw = await qb.getRawMany();
-    return raw.map((r) => ({
-      memberId: r.memberId,
-      memberName: r.memberName,
-      total: Number(r.total),
-    }));
+    const raw = await qb.getRawMany<{
+      memberId: string;
+      memberName: string;
+      total: string;
+    }>();
+    return raw.map((r) => {
+      const isOwn = viewer.role === 'admin' || r.memberId === viewer.memberId;
+      const hidden = !isOwn && privacyMode === PrivacyMode.PRIVATE;
+      return {
+        memberId: r.memberId,
+        memberName: r.memberName,
+        total: hidden ? null : Number(r.total),
+        totalHidden: hidden,
+      };
+    });
   }
 }

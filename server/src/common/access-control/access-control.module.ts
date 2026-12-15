@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { Staff } from 'src/staff/entities/staff.entity';
@@ -12,6 +13,7 @@ import { BusinessRoleGuard } from './business-role.guard';
 import { FamilyAccessService } from './family-access.service';
 import { FamilyAccessGuard } from './family-access.guard';
 import { GoalAccessGuard } from './goal-access.guard';
+import { FamilyPrivacyInterceptor } from './family-privacy.interceptor';
 
 /**
  * Shared by every feature module nested under businesses/:businessId (via
@@ -66,6 +68,12 @@ import { GoalAccessGuard } from './goal-access.guard';
     FamilyAccessService,
     FamilyAccessGuard,
     GoalAccessGuard,
+    // Global (APP_INTERCEPTOR, not just a provider here) so
+    // @FamilyPrivacyResource(...) works on any controller without that
+    // controller's own module needing to import/register anything —
+    // same registration pattern as APP_GUARD/APP_PIPE in AppModule. A
+    // genuine no-op on every route that isn't decorated with it.
+    { provide: APP_INTERCEPTOR, useClass: FamilyPrivacyInterceptor },
   ],
   exports: [
     TypeOrmModule,

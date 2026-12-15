@@ -3,6 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditLog, WorkspaceType } from './entities/audit-log.entity';
 import { QueryAuditLogDto } from './dto/query-audit-log.dto';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
 
 interface LogParams {
   // Optional as of Phase 2 — account-level security events (login,
@@ -54,7 +58,7 @@ export class AuditLogService {
     workspaceType: WorkspaceType,
     workspaceId: string,
     query: QueryAuditLogDto,
-  ): Promise<{ data: AuditLog[]; total: number; page: number; limit: number }> {
+  ): Promise<PaginatedResult<AuditLog>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
 
@@ -81,7 +85,7 @@ export class AuditLogService {
     if (query.to) qb.andWhere('log.created_at <= :to', { to: query.to });
 
     const [data, total] = await qb.getManyAndCount();
-    return { data, total, page, limit };
+    return paginate(data, total, page, limit);
   }
 
   async findForEntity(

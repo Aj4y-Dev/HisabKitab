@@ -67,10 +67,7 @@ export class StaffController {
     description: 'Neither email nor phone was given',
   })
   @Post('invite')
-  invite(
-    @Param('businessId') businessId: string,
-    @Body() dto: InviteStaffDto,
-  ) {
+  invite(@Param('businessId') businessId: string, @Body() dto: InviteStaffDto) {
     return this.staffService.invite(businessId, dto);
   }
 

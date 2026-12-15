@@ -18,6 +18,7 @@ import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { FamilyPrivacyResource } from 'src/common/access-control/family-privacy-resource.decorator';
 
 @RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Allowances')
@@ -38,11 +39,13 @@ export class AllowanceController {
     return this.allowanceService.create(familyId, dto);
   }
 
+  @FamilyPrivacyResource('allowance')
   @Get()
   findAll(@Param('familyId') familyId: string) {
     return this.allowanceService.findAllForFamily(familyId);
   }
 
+  @FamilyPrivacyResource('allowance')
   @Get(':id')
   findOne(@Param('id') id: string, @Param('familyId') familyId: string) {
     return this.allowanceService.findOne(id, familyId);

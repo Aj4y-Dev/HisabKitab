@@ -5,10 +5,3 @@ export class StaffInviteCreatedDto {
   status!: 'pending';
   invitedAt!: string;
 }
-
-export class InviteTokenInfoDto {
-  businessName!: string;
-  role!: string;
-  inviterName!: string;
-  expiresAt!: string;
-}

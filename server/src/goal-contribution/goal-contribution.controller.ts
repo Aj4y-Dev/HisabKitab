@@ -16,6 +16,7 @@ import { GoalAccessGuard } from 'src/common/access-control/goal-access.guard';
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
 import { FeatureKey } from 'src/plans/enums';
+import { FamilyPrivacyResource } from 'src/common/access-control/family-privacy-resource.decorator';
 
 @RequiresFeature(FeatureKey.FAMILY_MODULE)
 @ApiTags('Goal Contributions')
@@ -31,6 +32,7 @@ import { FeatureKey } from 'src/plans/enums';
 export class GoalContributionController {
   constructor(private readonly contributionService: GoalContributionService) {}
 
+  @FamilyPrivacyResource('goalContribution')
   @Get()
   findAll(@Param('goalId') goalId: string) {
     return this.contributionService.findAllForGoal(goalId);

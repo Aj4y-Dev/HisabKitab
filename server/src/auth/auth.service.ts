@@ -698,12 +698,23 @@ export class AuthService {
     return { message: 'Logged out successfully.' };
   }
 
-  /** Every currently active (non-revoked) session for this user. */
-  async listSessions(userId: string): Promise<AccountSession[]> {
-    return this.sessionRepository.find({
+  /**
+   * Every currently active (non-revoked) session for this user.
+   * `currentSessionId` (the `sid` of the access token making this
+   * request) flags which row is `isCurrent` — see backend-gaps.md #36.
+   */
+  async listSessions(
+    userId: string,
+    currentSessionId?: string,
+  ): Promise<(AccountSession & { isCurrent: boolean })[]> {
+    const sessions = await this.sessionRepository.find({
       where: { userId, revokedAt: IsNull() },
       order: { lastActiveAt: 'DESC' },
     });
+    return sessions.map((session) => ({
+      ...session,
+      isCurrent: session.id === currentSessionId,
+    }));
   }
 
   /**
@@ -711,13 +722,22 @@ export class AuthService {
    * device" from a sessions list UI. Fires the SESSION_REVOKED
    * security event (unlike plain self-logout, which doesn't — revoking
    * a *different* session than the one making the request is the
-   * alert-worthy case).
+   * alert-worthy case). `currentSessionId` is the caller's own session
+   * (the access token's `sid`) — revoking it through this generic
+   * endpoint is rejected; Logout is the correct action for that.
    */
   async revokeSession(
     userId: string,
     sessionId: string,
     meta: AuthRequestMeta,
+    currentSessionId?: string,
   ): Promise<void> {
+    if (sessionId === currentSessionId) {
+      throw new BadRequestException(
+        "You can't revoke your own current session this way — use Logout instead.",
+      );
+    }
+
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId, userId, revokedAt: IsNull() },
     });

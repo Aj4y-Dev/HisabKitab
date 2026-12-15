@@ -472,20 +472,18 @@ a reasonable behavior but a product decision, not something read off any
 existing spec — worth confirming with whoever owns the real invoice
 lifecycle before relying on it.
 
-## 23. CreatePurchaseDto has no line items at all
+## 23. CreatePurchaseDto has no line items at all — DONE (already real; stale gap)
 
-The same shape of gap invoices' #19 used to be before the backend added
-`items` there. `CreatePurchaseDto` (`supplierId`, `purchaseDate`, `tax?`,
-`discount?`, `initialPaymentAmount?`) has no line-items field at all, and
-there's no separate "add item to a purchase" endpoint — `purchase-items`
-only exposes a GET. As written, there's no documented way to create a
-multi-line purchase, which the Phase 6 new-purchase page needs. The
-mock's `POST /businesses/:businessId/purchases` accepts a superset body:
-`{ supplierId, purchaseDate?, tax?, discount?, initialPaymentAmount?,
-items: { productId, quantity, unitCost }[], status?: "ORDERED"|"RECEIVED"
-}` — `items` and `status` are the two fields with no real equivalent.
-The real `CreatePurchaseDto` needs an `items` array added, mirroring
-whatever shape `CreateInvoiceDto.items` ended up with.
+Turned out this was already fully built when this pass started, same
+shape as gap #19's "already real" finding — `CreatePurchaseDto` already
+had `items: {productId, quantity, unitCost}[]` (`ArrayMinSize(1)`), and
+`PurchaseService.create()` already builds `PurchaseItem` rows from it,
+computes totals, writes stock, and records the supplier-ledger entry in
+one transaction. Covered by the existing e2e suite (`group3-gaps.e2e-
+spec.ts`'s supplier-ledger test creates a purchase via `items`). Not
+built (not requested): a `status: "ORDERED"|"RECEIVED"` field on create
+— purchases are always created `ORDERED` and transition via the real,
+separate `PATCH .../purchases/:id/status` endpoint instead.
 
 Separately: `PATCH .../purchases/:id/status` and `POST
 .../purchases/:id/payments` are both real and already match what the
@@ -569,30 +567,71 @@ invoice numbering (`INV-00001`, global sequence) and the print templates
 prototype, but a real compliance pass should revisit both before this is
 used for actual tax filing.
 
-## 28. Family member role permissions + `privacyMode` enforcement
+## 28. Family member role permissions + `privacyMode` enforcement — DONE (2026-12-15)
 
-`FamilyMember.role` is typed as a bare `string` and `Family.privacyMode`
-(`FamilyPrivacyMode`: `PRIVATE` | `SHARED` | `PUBLIC`) exists on the entity,
-but nothing on the real backend reads either field — `family-members`,
-`family-income`, `family-expense`, and the budgets/bills/loans/savings-goals/
-allowances services all return the full dataset to any caller regardless of
-who they are. The Phase 7 spec's privacy model (admin sees everything;
-adult sees shared items + their own income/expenses/loans, other members'
-personal income redacted under `PRIVATE`; child sees only their own
-allowance, their own goals, and shared goals — never income/expenses/loans)
-is currently enforced **only** in the mock, in `src/mocks/family-privacy.ts`,
-and applied before every `HttpResponse.json(...)` in the family handlers so
-nothing hidden ever reaches the browser. That's deliberate — the spec
-requires hidden data to never render, not just be CSS-hidden — but it means
-today it's enforced in exactly one place that isn't the server.
+`FamilyMember.role` is now a real enum (`FamilyMemberRole`: `admin` |
+`adult` | `child`, `src/family-members/entities/family-member.entity.ts`),
+validated on create/update. The caller's own `Viewer` (`{ role,
+memberId }`) is resolved server-side, never from a request param, by
+`FamilyAccessService.resolveAccessContext()` — never trusting
+`family.accountId === userId` vs. a `FamilyMember` row's own
+`account_id` — and is now centralized rather than re-derived per
+controller: `FamilyAccessGuard`/`GoalAccessGuard` resolve it once per
+request and stash both the viewer and `family.privacyMode` on
+`request.familyViewer`/`request.familyPrivacyMode`. A globally
+registered `FamilyPrivacyInterceptor` then runs any response from a
+route decorated `@FamilyPrivacyResource(...)` through the matching
+`visible*` filter in `family-privacy.util.ts` automatically — a
+controller added later without this decorator fails safe (nothing
+filtered because nothing was asked for) rather than silently shipping
+unfiltered.
 
-Target contract: `role` should be a real enum (`admin` | `adult` | `child`,
-matching `src/mocks/family-role.ts`'s `FamilyViewRole`), and every family
-resource endpoint (list and detail) should apply viewer-scoped filtering
-server-side, keyed off the **authenticated caller's own** `FamilyMember` row
-for that family (not a request param — a non-admin must not be able to pass
-`?role=admin`). The exact per-resource rule, mirrored from
-`family-privacy.ts`:
+**Every family sub-resource now enforces this**, not just the
+dashboard aggregate (gap #29):
+- `family-income`, `family-expense`, `budgets`, `bills`, `loans`,
+  `savings-goals`, `allowances`, `family-members` — list and detail
+  endpoints all run through `@FamilyPrivacyResource(...)`; a detail
+  endpoint filtered down to nothing 404s rather than confirming the
+  row exists.
+- `goals/:goalId/contributions` — `GoalAccessGuard` resolves the
+  viewer via the goal's own `familyId` and 404s outright if the goal
+  itself isn't visible to this viewer at all; the contribution list
+  itself is hidden entirely from a child (a contribution reveals a
+  specific member's amount/date — the same sensitivity income/expenses
+  redact-or-drop for a child). New: `visibleGoalContributions`.
+- A savings goal's embedded `contributions` (only present on
+  `GET .../savings-goals/:id`) are stripped to `[]` for a child viewer
+  even when the parent goal itself is a visible shared goal — the
+  generic row filter can't reach nested data, so this one case is
+  handled directly in `SavingsGoalController.findOne`.
+- The two report/summary endpoints (`family-income`'s
+  `getMemberSummary`, `family-expense`'s `getCategorySummary`) are
+  aggregates, not rows — `FamilyPrivacyInterceptor` can't filter a
+  number — so each now takes the viewer directly and applies the
+  equivalent rule before summing: income's per-member total follows
+  the same PRIVATE-mode redaction as an individual income row; expense
+  totals are computed only from the rows `visibleExpenses` would
+  already show that viewer, never from every row in the family.
+  `budget.getProgress`'s `{limitAmount, spent, ...}` (also not a row)
+  404s up front if the specific budget isn't visible to the caller,
+  but its `spent` figure still sums the TRUE total once visibility
+  passes — a shared budget's progress must stay accurate regardless of
+  who's looking, same rule the dashboard's `budgetHealth` already
+  follows.
+- **Child write access: none except where explicitly allowed.**
+  `FamilyAccessGuard`/`GoalAccessGuard` reject every mutating request
+  (POST/PUT/PATCH/DELETE) from a `child` viewer by default, on every
+  controller either guards — an `@AllowChildWrite()` decorator exists
+  to opt a specific route back in, but nothing uses it yet.
+- Global search (gap #35) will reuse these exact same filters once it
+  exists — it doesn't yet, so there's nothing to enforce on today.
+
+Covered by `server/test/family-privacy-enforcement.e2e-spec.ts`
+(privacy-filtered reads across every module + a full child-mutation
+403 sweep) and `server/test/family-dashboard-and-privacy.e2e-spec.ts`
+(the dashboard aggregate, gap #29). The exact per-resource rule,
+mirrored from `client/src/mocks/family-privacy.ts` and now also from
+`server/src/common/access-control/family-privacy.util.ts`:
 
 ```ts
 // Resolving "who is the caller, for this family" — looked up server-side
@@ -615,19 +654,33 @@ type Viewer = { role: "admin" | "adult" | "child"; memberId: string | null }; //
 // follows the same redaction rule as income amounts.
 ```
 
-Mocked in `src/mocks/family-privacy.ts` (the filter functions) and applied
-in every `src/mocks/handlers-family-*.ts` / `handlers-{budgets,bills,loans,
-savings-goals,allowances}.ts` handler via `getFamilyViewer(dataset)`. The
-mock's "view as" toggle (dev-only, `src/mocks/family-role.ts`, exposed in
-the scenario toolbar as "View as adult member" / "View as child") stands
-in for "the authenticated caller happens to be a non-admin member" — a real
-backend has no equivalent toggle, it just always enforces this for whoever
-is actually logged in.
+Originally mocked in `src/mocks/family-privacy.ts`, applied via the
+dev-only "view as" toggle (`src/mocks/family-role.ts`) standing in for
+"the authenticated caller happens to be a non-admin member." The real
+backend has no equivalent toggle — it resolves who's actually logged
+in from the session every time, per above.
 
-## 29. Family overview dashboard aggregate — no endpoint exists
+## 29. Family overview dashboard aggregate — DONE (2026-12-15)
 
-`GET /families/:familyId/dashboard?month=` doesn't exist on the real
-backend. The Phase 7 overview page intentionally does **not** compose its
+`GET /families/:familyId/dashboard?month=` is live, matching the
+contract below with one correction: `budgetHealth[].pace` is
+`"on_pace" | "over_pace"` (underscore) — the real frontend type
+(`client/src/features/family-dashboard/hooks.ts`) already used the
+underscore form; this doc's inline snippet had a stale `"on pace" |
+"over pace"` typo that was never what shipped. Everything is
+privacy-filtered server-side per gap #28's rules, which this pass also
+implemented as real enforcement (`src/common/access-control/family-
+privacy.util.ts` + `FamilyAccessService.resolveViewer()`) rather than
+leaving it mock-only — see gap #28's own entry for what's now covered
+vs. still outstanding. `budgetHealth`'s `spent`/`percent` reflect the
+TRUE total against each budget's scope (same semantics as the real
+`GET .../budgets/:id/progress`), never the viewer-filtered expense
+list — a shared budget's progress must stay accurate regardless of who's
+looking. `daysLeft`/`pace` resolve a recurring budget's *current* cycle
+(weekly/monthly/yearly) when it has no fixed `endDate`. See
+`server/docs/frontend-changes.md` Phase 10.
+
+The Phase 7 overview page intentionally does **not** compose its
 KPIs/due-soon/budget-health/recent-transactions sections client-side from
 6+ separate income/expense/budget/bill/loan/savings-goal calls (same
 "single endpoint, not client composition" rule as gap #13's business
@@ -682,18 +735,17 @@ the client never re-derives them. Mocked in
 dataset backing income/expenses/budgets/bills/loans/savings-goals, and
 privacy-filtered per gap #28 before any aggregation happens.
 
-## 30. "Invite to link account" has no real endpoint
+## 30. "Invite to link account" has no real endpoint — DONE (2026-12-15)
 
-The Members page's "Invite to link account" action (for a member created
-without an `account_id` — gap #6) has nothing to call on the real backend.
-Target: `POST /families/:familyId/members/:id/invite`, no body, 400 with a
-field error if the member has neither `email` nor `phone` on file ("Add an
-email or phone number before inviting."), otherwise `{ message: string }`
-and (in a real implementation) an email/SMS invite that lets that person
-claim the member row by creating or linking an account. Mocked as a
-superset action in `src/mocks/handlers-family-members.ts`. Phase 8 extends
-this into the same generic token/accept flow staff invites use — see
-gap #34.
+`POST /families/:familyId/members/:id/invite` is live exactly as
+specified: no body, `400` ("Add an email or phone number before
+inviting.") if the member has neither `email` nor `phone` on file, also
+`400` if the member already has an `account_id`, otherwise `{ message:
+string }`. If the member has an email, a real invite email is sent
+(`MailService.sendFamilyMemberInvite`) — same "no SMS provider exists"
+caveat as the staff flow for a phone-only member. Built on the same
+unified token flow staff invites use (gap #2) — see gap #34 for the
+shared contract. See `server/docs/frontend-changes.md` Phase 11.
 
 ## 31. "Add every month" recurring-income reminder has no real endpoint
 
@@ -778,13 +830,37 @@ the full Phase 8 usage row set: `family`, `invoicesThisMonth`,
 `storageMb`. Mocked in `src/mocks/handlers-billing.ts` and `src/mocks/
 handlers.ts`'s `GET /subscription/me`.
 
-## 34. Family member invite should use the same token flow as staff invites
+## 34. Family member invite should use the same token flow as staff invites — DONE (2026-12-15)
 
-Gap #2's real `GET /invite/:token` / `POST /invite/:token/accept` only
-covers staff invites. Phase 8's `/invite/[token]` page handles both staff
-and family-member link invites (gap #30) behind one page, so the target
-contract generalizes those two real routes with a `type` discriminant
-rather than building a second, parallel invite system:
+`GET /invite/:token`, `POST /invite/:token/accept`, and the new `POST
+/invite/:token/decline` are all live on one unified `InviteController`
+(`src/invite`), matching the contract below with two real differences
+from the original draft:
+- `state` is always present in `GET /invite/:token`'s `200` response —
+  including `"invalid"` for a token that was never real and
+  `"expired"`/`"accepted"`/`"declined"` for one that was. There's no
+  more blanket `400` for "bad, expired, or already-used" the way gap
+  #2's original draft had it; a `400` from `GET` simply never happens
+  now. (`wrong-identity`/`already-member` are never states `GET`
+  itself reports, below.)
+- `wrong-identity` and `already-member` are only ever surfaced by
+  `POST /invite/:token/accept` failing — `403` with `{ message, code:
+  "WRONG_IDENTITY", invitedIdentity }` or `409` with `{ message, code:
+  "ALREADY_MEMBER" }` respectively — not by `GET /invite/:token`
+  itself, since resolving a token is public/anonymous and can't know
+  who's asking. `invitedIdentity` therefore only ever appears in that
+  `403` body, not in `GET`'s response (always `null` there).
+
+`POST /invite/:token/accept`'s success response is `{ type,
+workspaceId, workspaceName, role }` — not the full linked Staff/
+FamilyMember row the old staff-only draft returned. The token itself
+lives on whichever row it was issued for (`Staff.inviteTokenHash` /
+`FamilyMember.inviteTokenHash`) and is never cleared on accept/decline
+(only `status` changes) — a second `GET` on the same link correctly
+reports `"accepted"`/`"declined"` instead of looking identical to an
+unknown token. See `server/docs/frontend-changes.md` Phase 11 for the
+full contract, including the breaking change to gap #2's original
+staff-only `GET`/`POST accept` shapes.
 
 ```ts
 type InviteDetails = {
@@ -800,15 +876,13 @@ type InviteDetails = {
 };
 ```
 
-`POST /invite/:token/decline` is also new — the original gap #2 draft only
-specified accept. `invitedIdentity` lets the accept page explain *why* a
-logged-in user can't accept ("this invite is for someone@else.com") instead
-of a generic 403. Mocked in `src/mocks/handlers-invites.ts`;
-`handlers-staff.ts`/`handlers-family-members.ts`'s invite-creation handlers
-register a token there and return it as a mock-only `inviteUrl` field (a
-real backend would only ever deliver the token via email/SMS, never in the
-API response — this exists purely so the mock's invite flow is reachable
-without a real inbox).
+`invitedIdentity` lets the accept page explain *why* a logged-in user
+can't accept ("this invite is for someone@else.com") instead of a
+generic 403 — now real, via the `403 WRONG_IDENTITY` body above.
+Originally mocked in `src/mocks/handlers-invites.ts`, with
+`handlers-staff.ts`/`handlers-family-members.ts`'s invite-creation
+handlers returning the token as a mock-only `inviteUrl` field — the
+real backend never does that (delivered only via email, gap #2/#30).
 
 ## 35. Global search has no endpoint
 
@@ -824,20 +898,19 @@ privacy as every other family resource (`family-privacy.ts`) — a child
 querying anything gets no `member` group at all and only their own/shared
 savings goals, not a redacted row. Mocked in `src/mocks/handlers-search.ts`.
 
-## 36. `GET /auth/sessions` doesn't flag the caller's own session
+## 36. `GET /auth/sessions` doesn't flag the caller's own session — DONE (2026-12-15)
 
-Real and already covers the Security page's session list, but nothing in
-the response says which row is the session the request itself is using —
-the UI has no way to show a "This device" badge or stop someone from
-"signing out" their own current session via the generic revoke button.
-Target: add `isCurrent: boolean` to each row (`AccountSessionRow`'s
-existing fields — `id`, `device`, `ipAddress`, `lastActiveAt`,
-`createdAt` — are all real `AccountSession` entity columns already).
-`DELETE /auth/sessions/:id` should 400 if `id` resolves to the caller's
-own session, with a message pointing at Logout instead. No bulk "revoke
-all other sessions" endpoint is needed — the Security page already gets
-the same result by calling the existing single-revoke endpoint once per
-non-current row. Mocked in `src/mocks/handlers-security.ts`.
+`isCurrent` is now on every row (`src/auth/dto/account-session.dto.ts`),
+set by comparing each session's id against the access token's own `sid`
+claim (already embedded on every token, used elsewhere by
+`AccountStatusGuard`) — no new lookup needed. `DELETE
+/auth/sessions/:id` now `400`s with a message pointing at Logout if
+`id` is the caller's own current session. See
+`server/docs/frontend-changes.md` Phase 10.
+
+No bulk "revoke all other sessions" endpoint was needed — the Security
+page gets the same result by calling the existing single-revoke
+endpoint once per non-current row.
 
 ## 37. No account-level security/activity-log endpoint
 

@@ -12,6 +12,7 @@ import { RegistrationStatus } from '../src/auth/enums';
 import { EmalOtp } from '../src/auth/entities/email-otp.entity';
 import { Business } from '../src/businesses/entities/business.entity';
 import { Staff, StaffStatus } from '../src/staff/entities/staff.entity';
+import { Permission } from '../src/permissions/entities/permission.entity';
 import { Plan } from '../src/plans/entities/plan.entity';
 import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
 import {
@@ -356,12 +357,25 @@ describe('Plans, entitlements, and subscription trial (e2e)', () => {
     );
     createdUserIds.push(staffUser.id);
 
-    await dataSource.getRepository(Staff).save(
+    const staff = await dataSource.getRepository(Staff).save(
       dataSource.getRepository(Staff).create({
         businessId: business.id,
         accountId: staffUser.id,
         name: 'Staff User',
         status: StaffStatus.ACTIVE,
+      }),
+    );
+
+    // This test is about EntitlementGuard checking the OWNER's plan, not
+    // PermissionGuard — grant the one permission this flow actually
+    // needs so PermissionGuard's own (unrelated, always-enforced) check
+    // doesn't mask the entitlement behavior under test.
+    await dataSource.getRepository(Permission).save(
+      dataSource.getRepository(Permission).create({
+        staffId: staff.id,
+        resource: 'products',
+        action: 'create',
+        granted: true,
       }),
     );
 

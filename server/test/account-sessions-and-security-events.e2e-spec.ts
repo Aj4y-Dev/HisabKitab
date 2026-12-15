@@ -134,6 +134,55 @@ describe('Account sessions and security events (e2e)', () => {
     expect((afterList.body as unknown[]).length).toBe(1);
   });
 
+  it('flags isCurrent on the session making the request, and refuses to let it revoke itself', async () => {
+    const user = await createCompletedUser();
+
+    const sessionA = await login(user.email, UA_CHROME_WINDOWS);
+    const sessionB = await login(user.email, UA_FIREFOX_MAC);
+
+    const listAsA = await request(app.getHttpServer())
+      .get('/auth/sessions')
+      .set('Authorization', `Bearer ${sessionA.accessToken}`)
+      .expect(200);
+    const rowsAsA = listAsA.body as Array<{
+      id: string;
+      userAgent?: string;
+      isCurrent: boolean;
+    }>;
+    expect(rowsAsA.filter((r) => r.isCurrent).length).toBe(1);
+
+    const sessionRepo = dataSource.getRepository(AccountSession);
+    const dbSessions = await sessionRepo.find({ where: { userId: user.id } });
+    const sessionARow = dbSessions.find(
+      (s) => s.userAgent === UA_CHROME_WINDOWS,
+    );
+    const sessionBRow = dbSessions.find((s) => s.userAgent === UA_FIREFOX_MAC);
+    const currentRow = rowsAsA.find((r) => r.isCurrent);
+    expect(currentRow?.id).toBe(sessionARow!.id);
+
+    // The same row, viewed from session B's own token, flags B instead.
+    const listAsB = await request(app.getHttpServer())
+      .get('/auth/sessions')
+      .set('Authorization', `Bearer ${sessionB.accessToken}`)
+      .expect(200);
+    const currentAsB = (
+      listAsB.body as Array<{ id: string; isCurrent: boolean }>
+    ).find((r) => r.isCurrent);
+    expect(currentAsB?.id).toBe(sessionBRow!.id);
+
+    // Trying to revoke your own current session via the generic revoke
+    // endpoint is rejected — Logout is the correct action for that.
+    await request(app.getHttpServer())
+      .delete(`/auth/sessions/${sessionARow!.id}`)
+      .set('Authorization', `Bearer ${sessionA.accessToken}`)
+      .expect(400);
+
+    const stillActive = await sessionRepo.findOne({
+      where: { id: sessionARow!.id },
+    });
+    expect(stillActive?.revokedAt).toBeNull();
+  });
+
   it("404s revoking a session that doesn't belong to the caller", async () => {
     const userA = await createCompletedUser();
     const userB = await createCompletedUser();
