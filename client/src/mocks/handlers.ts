@@ -45,6 +45,10 @@ import { billingHandlers, getScheduledDowngrade } from "./handlers-billing";
 import { invitesHandlers } from "./handlers-invites";
 import { searchHandlers } from "./handlers-search";
 import { securityHandlers, revokeOtherSessionsForPasswordChange } from "./handlers-security";
+import { adminAuthHandlers } from "./handlers-admin-auth";
+import { adminAccountsHandlers } from "./handlers-admin-accounts";
+import { adminDashboardHandlers } from "./handlers-admin-dashboard";
+import { adminAuditLogHandlers } from "./handlers-admin-audit";
 import { WORKSPACES_KEY, NOTIFICATIONS_KEY, loadJSON, debouncedSave } from "./mock-db";
 import {
   BUSINESS_TYPES,
@@ -74,6 +78,17 @@ const nextId = (prefix: string) => `${prefix}-${seq++}`;
 
 const MOCK_USER = MOCK_AUTH_USER;
 
+// Tenant API origin — customInstance's baseURL (src/api/axios-instance.ts),
+// so every real browser request to a tenant /auth/* endpoint resolves to
+// exactly this absolute URL. Auth handlers below match that exact string
+// rather than a "*/auth/login"-style wildcard: a bare wildcard also
+// matches "/admin/v1/auth/login" under MSW's glob rules (it did — see
+// handlers-admin-auth.ts's comment on registration order), so correctness
+// for these specific routes no longer depends on handlers-admin-auth()
+// being registered first in the `handlers` array below.
+const TENANT_API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
+const tenantAuth = (path: string) => `${TENANT_API_BASE}/auth/${path}`;
+
 /**
  * The backend's own /auth/* responses have no declared Swagger
  * response type (orval generates `void` for every one of them — see
@@ -92,7 +107,7 @@ function authHandlers(): RequestHandler[] {
     // global scenario toggle, since they need to trigger on what the user
     // actually typed: email/phone containing "taken@"/"9800000000" ->
     // already-registered conflict; "deleted@" -> ACCOUNT_DELETED_CONTACT_SUPPORT.
-    http.post("*/auth/register", async ({ request }) => {
+    http.post(tenantAuth("register"), async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ email: "This email is already registered." });
@@ -124,7 +139,7 @@ function authHandlers(): RequestHandler[] {
         { status: 201 },
       );
     }),
-    http.post("*/auth/verify-otp", async () => {
+    http.post(tenantAuth("verify-otp"), async () => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ otp: "That code is incorrect or expired." });
@@ -135,7 +150,7 @@ function authHandlers(): RequestHandler[] {
         nextStep: "choose-plan",
       });
     }),
-    http.post("*/auth/resend-otp", async () => {
+    http.post(tenantAuth("resend-otp"), async () => {
       await applySlowScenario();
       return HttpResponse.json({
         message: "A new code has been sent.",
@@ -143,7 +158,7 @@ function authHandlers(): RequestHandler[] {
         nextStep: "verify-otp",
       });
     }),
-    http.post("*/auth/choose-plan", async () => {
+    http.post(tenantAuth("choose-plan"), async () => {
       await applySlowScenario();
       return HttpResponse.json({
         message: "Plan selected.",
@@ -151,7 +166,7 @@ function authHandlers(): RequestHandler[] {
         nextStep: "set-password",
       });
     }),
-    http.post("*/auth/set-password", async () => {
+    http.post(tenantAuth("set-password"), async () => {
       await applySlowScenario();
       return HttpResponse.json({
         accessToken: "mock-access-token",
@@ -159,7 +174,7 @@ function authHandlers(): RequestHandler[] {
       });
     }),
 
-    http.post("*/auth/login", async ({ request }) => {
+    http.post(tenantAuth("login"), async ({ request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") {
@@ -195,11 +210,11 @@ function authHandlers(): RequestHandler[] {
         user: MOCK_USER,
       });
     }),
-    http.post("*/auth/refresh", async () => {
+    http.post(tenantAuth("refresh"), async () => {
       await applySlowScenario();
       return HttpResponse.json({ accessToken: "mock-access-token" });
     }),
-    http.post("*/auth/forgot-password", async () => {
+    http.post(tenantAuth("forgot-password"), async () => {
       await applySlowScenario();
       return HttpResponse.json({
         message:
@@ -209,7 +224,7 @@ function authHandlers(): RequestHandler[] {
     // ?token=expired / ?token=invalid are sentinels for exercising the
     // invalid/expired states directly from the URL, without the global
     // scenario toggle.
-    http.post("*/auth/reset-password", async ({ request }) => {
+    http.post(tenantAuth("reset-password"), async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ token: "This reset link has expired." });
@@ -225,7 +240,7 @@ function authHandlers(): RequestHandler[] {
       }
       return HttpResponse.json({ message: "Password reset successfully." });
     }),
-    http.post("*/auth/change-password", async ({ request }) => {
+    http.post(tenantAuth("change-password"), async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return HttpResponse.json({ statusCode: 401, message: "Current password is incorrect." }, { status: 401 });
@@ -243,7 +258,7 @@ function authHandlers(): RequestHandler[] {
       revokeOtherSessionsForPasswordChange();
       return HttpResponse.json({ message: "Password changed successfully." });
     }),
-    http.post("*/auth/logout", async () => {
+    http.post(tenantAuth("logout"), async () => {
       await applySlowScenario();
       return HttpResponse.json({ message: "Logged out successfully." });
     }),
@@ -1016,6 +1031,15 @@ function globalSuspensionGate(): RequestHandler[] {
 }
 
 export const handlers: RequestHandler[] = [
+  // Admin handlers go first: several tenant handlers below use a bare
+  // wildcard path (e.g. "*/auth/login") that also matches the admin
+  // namespace ("/admin/v1/auth/login") under MSW's glob matching, and
+  // MSW resolves the first registered handler that matches — admin
+  // routes must win that race before any tenant handler gets a look.
+  ...adminAuthHandlers(),
+  ...adminAccountsHandlers(),
+  ...adminDashboardHandlers(),
+  ...adminAuditLogHandlers(),
   ...workspaceSwitcherHandlers(),
   ...globalSuspensionGate(),
   ...authHandlers(),

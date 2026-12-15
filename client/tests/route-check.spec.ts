@@ -586,3 +586,206 @@ test.describe("Phase 8 global search privacy", () => {
     }
   });
 });
+
+// Admin panel Phase 1 — hosted inside this same app at /admin/** (not a
+// separate app), same mock plumbing. Credentials: handlers-admin-auth.ts's
+// one mock identity accepts password "password" for any email; an email
+// containing "new-admin@" simulates a first-time admin with MFA not yet
+// set up, and one containing "locked@" simulates an already-locked
+// account. 123456 is the fixed demo TOTP code.
+test.describe("Admin panel Phase 1 — auth pages", () => {
+  test("login page loads cleanly", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/login", "Admin sign in");
+  });
+
+  test("returning admin: login -> verify MFA -> dashboard", async ({ page }) => {
+    await page.goto("/admin/login", { waitUntil: "networkidle" });
+    await page.getByLabel("Email").fill("sita.admin@hisabkitab.app");
+    await page.getByLabel("Password", { exact: true }).fill("password");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL("**/admin/mfa");
+    await expect(page.getByRole("heading", { name: "Enter your verification code" })).toBeVisible();
+
+    const otpInputs = page.locator('input[inputmode="numeric"], input[maxlength="1"]');
+    const code = "123456";
+    for (let i = 0; i < code.length; i++) {
+      await otpInputs.nth(i).fill(code[i]);
+    }
+    await page.getByRole("button", { name: "Verify", exact: true }).click();
+    await page.waitForURL("**/admin");
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  });
+
+  test("first-time admin: login -> MFA setup (QR placeholder + secret) -> verify -> dashboard", async ({ page }) => {
+    await page.goto("/admin/login", { waitUntil: "networkidle" });
+    await page.getByLabel("Email").fill("new-admin@hisabkitab.app");
+    await page.getByLabel("Password", { exact: true }).fill("password");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL("**/admin/mfa/setup");
+    await expect(page.getByRole("heading", { name: "Set up two-factor authentication" })).toBeVisible();
+    await expect(page.getByRole("img", { name: /QR code placeholder/i })).toBeVisible();
+    await expect(page.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+
+    const otpInputs = page.locator('input[inputmode="numeric"], input[maxlength="1"]');
+    const code = "123456";
+    for (let i = 0; i < code.length; i++) {
+      await otpInputs.nth(i).fill(code[i]);
+    }
+    await page.getByRole("button", { name: "Verify and finish setup" }).click();
+    await page.waitForURL("**/admin");
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  });
+
+  test("account lockout shows a locked message instead of logging in", async ({ page }) => {
+    await page.goto("/admin/login", { waitUntil: "networkidle" });
+    await page.getByLabel("Email").fill("locked@hisabkitab.app");
+    await page.getByLabel("Password", { exact: true }).fill("password");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText(/too many failed attempts/i)).toBeVisible();
+    expect(page.url()).toContain("/admin/login");
+  });
+
+  test("visiting /admin/mfa with no pending token shows an expired-session message, not a crash", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/mfa", "Your sign-in session expired");
+  });
+
+  test("visiting /admin/mfa/setup with no pending token shows an expired-session message, not a crash", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/mfa/setup", "Your sign-in session expired");
+  });
+
+  const ADMIN_INVITE_CASES: { token: string; heading: string }[] = [
+    { token: "demo-admin-invite-pending", heading: "Set up your admin account" },
+    { token: "demo-admin-invite-expired", heading: "This invite has expired" },
+    { token: "demo-admin-invite-accepted", heading: "Already accepted" },
+    { token: "does-not-exist", heading: "This invite isn't valid" },
+  ];
+  for (const c of ADMIN_INVITE_CASES) {
+    test(`admin invite token "${c.token}" shows "${c.heading}"`, async ({ page }) => {
+      await assertRouteLoads(
+        page,
+        `/admin/invite/${c.token}`,
+        c.heading,
+        undefined,
+        c.token === "does-not-exist" ? /Failed to load resource.*404/ : undefined,
+      );
+    });
+  }
+
+  test("admin invite accept flow continues into MFA setup", async ({ page }) => {
+    await page.goto("/admin/invite/demo-admin-invite-pending", { waitUntil: "networkidle" });
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    await page.getByLabel("Confirm password").fill("supersecret1");
+    await page.getByRole("button", { name: "Continue to two-factor setup" }).click();
+    await page.waitForURL("**/admin/mfa/setup");
+    await expect(page.getByRole("heading", { name: "Set up two-factor authentication" })).toBeVisible();
+  });
+});
+
+// Admin panel Phase 1 — nav visibility must match the real seeded RBAC
+// matrix (server/scripts/seed-admin-rbac.ts, mirrored client-side in
+// features/admin-permissions/matrix.ts) exactly, and a hidden item must be
+// absent from the DOM, not merely styled away — same bar the Phase 7/8
+// family-privacy and global-search-privacy tests above hold. Only
+// "Dashboard" has a built page in Phase 1; the rest are nav-presence-only
+// checks since their pages land in Phases 2-4.
+test.describe("Admin panel Phase 1 — role-gated navigation", () => {
+  const EXPECTED_BY_ROLE: Record<string, string[]> = {
+    SUPER_ADMIN: ["Dashboard", "Accounts", "Workspaces", "Subscriptions", "Plans", "Payments", "Admins", "Audit Log", "System"],
+    SUPPORT: ["Dashboard", "Accounts", "Workspaces", "Audit Log"],
+    BILLING: ["Dashboard", "Accounts", "Subscriptions", "Plans", "Payments"],
+    MODERATOR: ["Accounts", "Workspaces", "Audit Log"],
+    ANALYST: ["Dashboard", "Accounts", "Workspaces", "Audit Log", "System"],
+  };
+  const ALL_LABELS = ["Dashboard", "Accounts", "Workspaces", "Subscriptions", "Plans", "Payments", "Admins", "Audit Log", "System"];
+
+  for (const [role, expected] of Object.entries(EXPECTED_BY_ROLE)) {
+    test(`${role} sees exactly its permitted nav items`, async ({ page }) => {
+      await page.addInitScript((r) => window.localStorage.setItem("hisabkitab-admin-view-role", r), role);
+      await page.goto("/admin", { waitUntil: "networkidle" });
+
+      const navTexts = await page.locator("nav a").evaluateAll((els) => els.map((e) => e.textContent?.trim() ?? ""));
+      for (const label of ALL_LABELS) {
+        const shouldShow = expected.includes(label);
+        expect(navTexts.includes(label), `${role}: "${label}" should ${shouldShow ? "" : "NOT "}be in the DOM, found=${navTexts.includes(label)}`).toBe(shouldShow);
+      }
+    });
+  }
+});
+
+// Admin panel Phase 2 — Dashboard + Accounts. acct-3/acct-10 seed as
+// "suspended" and acct-6 as "deleted" (fixtures/admin-accounts.ts seeds
+// indices 2, 9, 5 respectively — 1-based ids), so these are referenced
+// directly rather than looked up live, same reasoning as fam-1/biz-1
+// elsewhere in this file.
+test.describe("Admin panel Phase 2 — Dashboard", () => {
+  test("Dashboard loads with KPI cards, charts, and system health for SUPER_ADMIN", async ({ page }) => {
+    await assertRouteLoads(page, "/admin", "Dashboard");
+    await expect(page.getByText("Total accounts")).toBeVisible();
+    await expect(page.getByText("System health", { exact: true })).toBeVisible();
+  });
+
+  test("MODERATOR has no dashboard:read — direct navigation shows a no-access state, not the real numbers", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "MODERATOR"));
+    await page.goto("/admin", { waitUntil: "networkidle" });
+    await expect(page.getByText(/don.t have access to the dashboard/i)).toBeVisible();
+    await expect(page.getByText("Total accounts")).toHaveCount(0);
+  });
+});
+
+test.describe("Admin panel Phase 2 — Accounts", () => {
+  test("Accounts list loads, searches, and filters", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/accounts", "Accounts");
+    await expect(page.getByText("1–24 of 24")).toBeVisible();
+
+    await page.getByPlaceholder(/Search by name, email, or phone/).fill("acct-does-not-match-anything-zzz");
+    await expect(page.getByText("No accounts found")).toBeVisible();
+  });
+
+  test("MODERATOR can view an account but has no action buttons (accounts:suspend etc. are SUPPORT/SUPER_ADMIN only)", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "MODERATOR"));
+    const response = await page.goto("/admin/accounts/acct-1", { waitUntil: "networkidle" });
+    expect(response?.status()).toBeLessThan(400);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Suspend" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Force logout" })).toHaveCount(0);
+  });
+
+  test("BILLING sees the account but not the Audit tab", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "BILLING"));
+    await page.goto("/admin/accounts/acct-1", { waitUntil: "networkidle" });
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Audit" })).toHaveCount(0);
+  });
+
+  test("SUPPORT sees the Audit tab and action buttons", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "SUPPORT"));
+    await page.goto("/admin/accounts/acct-1", { waitUntil: "networkidle" });
+    await expect(page.getByRole("tab", { name: "Audit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Suspend" })).toBeVisible();
+  });
+
+  test("suspended account (acct-3) shows the suspension banner and a Reactivate action, not Suspend", async ({ page }) => {
+    await page.goto("/admin/accounts/acct-3", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Suspended by/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reactivate" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Suspend" })).toHaveCount(0);
+  });
+
+  test("deleted account (acct-6) shows the deletion banner and a Restore action", async ({ page }) => {
+    await page.goto("/admin/accounts/acct-6", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Deleted by/)).toBeVisible();
+    await expect(page.getByText(/Scheduled for permanent deletion/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
+  });
+
+  test("the reason-confirm dialog keeps its confirm button disabled under 10 characters", async ({ page }) => {
+    await page.goto("/admin/accounts/acct-1", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Suspend" }).click();
+    const confirmButton = page.getByRole("button", { name: "Suspend", exact: true }).last();
+    await expect(confirmButton).toBeDisabled();
+    await page.getByPlaceholder(/Explain why/).fill("too short");
+    await expect(confirmButton).toBeDisabled();
+    await page.getByPlaceholder(/Explain why/).fill("This is a long enough reason.");
+    await expect(confirmButton).toBeEnabled();
+  });
+});

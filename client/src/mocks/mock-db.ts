@@ -19,6 +19,11 @@ export const BILLING_KEY = `hisabkitab-mock-billing-v${DB_VERSION}`;
 export const INVITES_KEY = `hisabkitab-mock-invites-v${DB_VERSION}`;
 export const SESSIONS_KEY = `hisabkitab-mock-sessions-v${DB_VERSION}`;
 export const NOTIFICATIONS_KEY = `hisabkitab-mock-notifications-v${DB_VERSION}`;
+// Admin-panel mock state — versioned on its own counter (not DB_VERSION)
+// since it was added well after the tenant datasets above and has no
+// shape dependency on them.
+export const ADMIN_ACCOUNTS_KEY = "hisabkitab-mock-admin-accounts-v1";
+export const ADMIN_AUDIT_KEY = "hisabkitab-mock-admin-audit-v1";
 
 const ALL_KEYS = [
   DATASETS_KEY,
@@ -28,6 +33,8 @@ const ALL_KEYS = [
   INVITES_KEY,
   SESSIONS_KEY,
   NOTIFICATIONS_KEY,
+  ADMIN_ACCOUNTS_KEY,
+  ADMIN_AUDIT_KEY,
 ];
 
 export function loadJSON<T>(key: string): T | null {
