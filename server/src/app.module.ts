@@ -118,7 +118,20 @@ import { AdminSystemModule } from './admin-system/admin-system.module';
         // own default — every timestamp column is timestamptz now (so
         // this isn't needed for correctness), but keeps raw SQL/debug
         // output unambiguous. Confirmed accepted by Neon's pooler.
-        extra: { options: '-c timezone=UTC' },
+        //
+        // max/connectionTimeoutMillis/idleTimeoutMillis made explicit
+        // (rather than relying on node-postgres's own defaults) after an
+        // e2e run saw a "Connection terminated unexpectedly" mid-query —
+        // runInBand never needs more than a couple of connections, and a
+        // small, explicit pool makes it easy to confirm this isn't a
+        // pool-exhaustion/timeout issue the next time a connection drop
+        // like that comes up.
+        extra: {
+          options: '-c timezone=UTC',
+          max: process.env.NODE_ENV === 'test' ? 5 : 10,
+          connectionTimeoutMillis: 10_000,
+          idleTimeoutMillis: 30_000,
+        },
         migrations: [__dirname + '/migrations/*{.ts,.js}'],
         migrationsRun: false,
       }),

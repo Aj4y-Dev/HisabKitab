@@ -7,6 +7,7 @@ process.env.TZ = 'UTC';
 import { execFileSync } from 'child_process';
 import { Client } from 'pg';
 import { truncateTestData } from './utils/db-cleanup';
+import { acquireLock } from './utils/e2e-lock';
 
 /**
  * Jest globalSetup for the e2e suite — runs once, before any test file,
@@ -16,12 +17,15 @@ import { truncateTestData } from './utils/db-cleanup';
  *  1. Refuse to continue at all if anything suggests e2e is about to
  *     run against the wrong database (NODE_ENV, DATABASE_URL_TEST
  *     presence, host-vs-dev check).
- *  2. Bring the test branch's schema up to date via the real migration
+ *  2. Take the e2e test-run lock (test/utils/e2e-lock.ts) — fails fast,
+ *     before touching schema or data, if another run already holds it.
+ *     Released in test/global-teardown.ts.
+ *  3. Bring the test branch's schema up to date via the real migration
  *     CLI (migration:run) — never `synchronize`. The test branch was
  *     copied from dev, so it likely already has the schema, but running
  *     this is what makes the suite self-sufficient against a branch
  *     that's behind, freshly recreated, or empty.
- *  3. Truncate every table except the permanently-protected ones (see
+ *  4. Truncate every table except the permanently-protected ones (see
  *     test/utils/db-cleanup.ts) once, so the suite starts from a known
  *     empty-of-fixtures state regardless of what the branch was copied
  *     with. Each spec file's own afterAll additionally truncates again
@@ -80,6 +84,27 @@ export default async function globalSetup(): Promise<void> {
 
   console.log(`[e2e global setup] Target test DB host: ${testHost}`);
 
+  const client = new Client({ connectionString: testUrl });
+  await client.connect();
+
+  // Acquired first, before migrations/truncation even start — a second
+  // concurrent run (another terminal, CI job, etc.) must fail immediately
+  // without touching the schema or data at all, not after already having
+  // run migrations or wiped tables out from under the run that's really
+  // in progress. See test/utils/e2e-lock.ts for why this is a lock row
+  // (with expiry) rather than a Postgres advisory lock.
+  console.log('[e2e global setup] Acquiring the e2e test-run lock...');
+  const holder = await acquireLock(client);
+  if (!holder) {
+    await client.end();
+    throw new Error(
+      'Another e2e run is using the test database. Wait for it to finish ' +
+        '(or, if it crashed without releasing the lock, it will expire on ' +
+        'its own) before starting another.',
+    );
+  }
+  console.log(`[e2e global setup] Lock acquired (holder: ${holder}).`);
+
   console.log('[e2e global setup] Running migrations against the test DB...');
   execFileSync(
     process.execPath,
@@ -109,8 +134,6 @@ export default async function globalSetup(): Promise<void> {
   );
 
   console.log('[e2e global setup] Truncating test-data tables...');
-  const client = new Client({ connectionString: testUrl });
-  await client.connect();
   try {
     await truncateTestData(client);
   } finally {

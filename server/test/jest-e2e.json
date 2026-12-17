@@ -12,6 +12,7 @@
   ],
   "testTimeout": 20000,
   "globalSetup": "<rootDir>/global-setup.ts",
+  "globalTeardown": "<rootDir>/global-teardown.ts",
   "setupFiles": ["<rootDir>/setup-timezone.ts"],
   "maxWorkers": 1
 }
