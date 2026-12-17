@@ -12,12 +12,17 @@ import { Client } from 'pg';
  *  - admin_roles / admin_role_permissions: seeded reference data
  *    (pnpm run seed:admin-rbac), not suite-generated — several specs
  *    assume at least one role exists.
+ *  - test_run_lock: the cross-process mutex row (see test/utils/
+ *    e2e-lock.ts) that's supposed to stay held for the ENTIRE run —
+ *    truncating it mid-run would let a second concurrent run slip in
+ *    right after the first suite's own afterAll truncation.
  */
 const NEVER_TRUNCATE = new Set([
   'migrations',
   'admin_audit_logs',
   'admin_roles',
   'admin_role_permissions',
+  'test_run_lock',
 ]);
 
 /**
