@@ -15,8 +15,36 @@ import { AppModule } from './app.module';
 import type { NextFunction, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { AdminAccountsModule } from './admin-accounts/admin-accounts.module';
+import { AdminAuditModule } from './admin-audit/admin-audit.module';
+import { AdminAuthModule } from './admin-auth/admin-auth.module';
+import { AdminDashboardModule } from './admin-dashboard/admin-dashboard.module';
+import { AdminManagementModule } from './admin-management/admin-management.module';
+import { AdminPaymentsModule } from './admin-payments/admin-payments.module';
+import { AdminPlansModule } from './admin-plans/admin-plans.module';
+import { AdminSubscriptionsModule } from './admin-subscriptions/admin-subscriptions.module';
+import { AdminSystemModule } from './admin-system/admin-system.module';
+import { AdminWorkspacesModule } from './admin-workspaces/admin-workspaces.module';
 
 const SWAGGER_PATH = 'api/docs';
+// A separate document restricted (via SwaggerModule's `include`) to only
+// the admin-* feature modules — previously the admin API was just a
+// Swagger *tag* ("Admin Auth", "Admin Accounts", etc.) inside the one
+// shared /api/docs-json document, with no way to hand a platform-admin
+// client the admin surface on its own (see admin-backend-gaps.md).
+const ADMIN_SWAGGER_PATH = 'api/admin/docs';
+const ADMIN_MODULES = [
+  AdminAccountsModule,
+  AdminAuditModule,
+  AdminAuthModule,
+  AdminDashboardModule,
+  AdminManagementModule,
+  AdminPaymentsModule,
+  AdminPlansModule,
+  AdminSubscriptionsModule,
+  AdminSystemModule,
+  AdminWorkspacesModule,
+];
 
 /**
  * Basic-auth gate in front of the Swagger routes only — used when Swagger
@@ -60,9 +88,26 @@ async function bootstrap() {
   // APP_PIPE provider, so it's active for every bootstrap path (this one
   // AND every e2e spec's TestingModule, which never runs this function).
 
+  // Tenant and admin frontends are two separately-configurable origins
+  // (ADMIN_FRONTEND_URL defaults to FRONTEND_URL — they're the same Next
+  // app today, see admin-backend-gaps.md, but production may split them
+  // onto different subdomains/deployments later) — previously this was
+  // hardcoded to localhost:3000 only, which never actually allowed the
+  // admin frontend's origin once deployed anywhere else.
+  const tenantFrontendOrigin =
+    process.env.FRONTEND_URL ?? 'http://localhost:3000';
+  const adminFrontendOrigin =
+    process.env.ADMIN_FRONTEND_URL ?? tenantFrontendOrigin;
+  const allowedOrigins = Array.from(
+    new Set([tenantFrontendOrigin, adminFrontendOrigin]),
+  );
+
   app.enableCors({
-    origin: 'http://localhost:3000',
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    origin: allowedOrigins,
+    // PATCH added — both the tenant and admin APIs already use it (e.g.
+    // plan update, admin role change); without it a cross-origin PATCH
+    // preflight was rejected.
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true, // Allow cookies to be sent
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
@@ -83,6 +128,8 @@ async function bootstrap() {
       const auth = swaggerBasicAuth(swaggerUser, swaggerPassword);
       app.use(`/${SWAGGER_PATH}`, auth);
       app.use(`/${SWAGGER_PATH}-json`, auth);
+      app.use(`/${ADMIN_SWAGGER_PATH}`, auth);
+      app.use(`/${ADMIN_SWAGGER_PATH}-json`, auth);
     }
 
     const config = new DocumentBuilder()
@@ -97,6 +144,23 @@ async function bootstrap() {
 
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup(SWAGGER_PATH, app, document);
+
+    const adminConfig = new DocumentBuilder()
+      .setTitle('HisabKitab Admin API')
+      .setDescription(
+        'API documentation for the HisabKitab platform-admin backend (/api/admin/v1/**)',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .addCookieAuth('admin_refresh_token')
+      .build();
+    // `include` restricts this document to the admin-* feature modules
+    // only — a platform-admin client can be pointed at
+    // /api/admin/docs-json without ever seeing the tenant API surface.
+    const adminDocument = SwaggerModule.createDocument(app, adminConfig, {
+      include: ADMIN_MODULES,
+    });
+    SwaggerModule.setup(ADMIN_SWAGGER_PATH, app, adminDocument);
   }
 
   await app.listen(process.env.PORT ?? 4000);

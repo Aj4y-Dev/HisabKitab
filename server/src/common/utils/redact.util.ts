@@ -2,8 +2,17 @@
 // no matter which entity they came from. Matched case-insensitively
 // against the property name, not a fixed per-entity allowlist, so a new
 // sensitive field added anywhere later is covered by default.
+//
+// `mfa(?!enabled)` — bare `mfa` would otherwise also catch
+// PlatformAdmin.mfaEnabled, a plain boolean flag with nothing secret
+// about it (unlike mfaSecret, already caught by `secret` regardless).
+// Surfaced by @AdminAuditTarget's automatic entity snapshots, which run
+// this over every column on the row rather than a handful of
+// hand-picked fields — losing "was MFA on, before/after" for every
+// admin mutation that happened to touch a PlatformAdmin row was a real
+// drop in audit usefulness, not a hypothetical one.
 const SENSITIVE_KEY_PATTERN =
-  /password|secret|token|mfa|otp|refreshtoken|hashedrefreshtoken/i;
+  /password|secret|token|mfa(?!enabled)|otp|refreshtoken|hashedrefreshtoken/i;
 
 const REDACTED = '[REDACTED]';
 

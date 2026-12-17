@@ -20,6 +20,8 @@ interface LogParams {
   entityId?: string;
   ipAddress?: string | null;
   deviceInfo?: string | null;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
 }
 
 @Injectable()
@@ -49,6 +51,8 @@ export class AuditLogService {
       entityId: params.entityId ?? null,
       ipAddress: params.ipAddress ?? null,
       deviceInfo: params.deviceInfo ?? null,
+      before: params.before ?? null,
+      after: params.after ?? null,
     });
 
     await this.auditLogRepo.save(entry);
@@ -96,5 +100,34 @@ export class AuditLogService {
       where: { entityType, entityId },
       order: { createdAt: 'DESC' },
     });
+  }
+
+  /**
+   * Account-level security feed (gap #37) — TenantSecurityEventsService's
+   * writes, scoped to one account. `workspaceType IS NULL` excludes every
+   * ordinary CREATE/UPDATE/DELETE row (those always set a workspace and
+   * are a business/family's own audit log, not this account-wide one),
+   * even though both share the same `actor_id` index.
+   */
+  async findSecurityEventsForAccount(
+    accountId: string,
+    query: { page?: number; limit?: number; action?: string },
+  ): Promise<PaginatedResult<AuditLog>> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const qb = this.auditLogRepo
+      .createQueryBuilder('log')
+      .where('log.actor_id = :accountId', { accountId })
+      .andWhere('log.workspace_type IS NULL')
+      .orderBy('log.created_at', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    if (query.action)
+      qb.andWhere('log.action = :action', { action: query.action });
+
+    const [data, total] = await qb.getManyAndCount();
+    return paginate(data, total, page, limit);
   }
 }

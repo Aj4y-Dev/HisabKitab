@@ -50,3 +50,16 @@ export function canAny(role: AdminRoleName, resource: string): boolean {
   if (role === "SUPER_ADMIN") return true;
   return (BASE_MATRIX[role]?.[resource]?.length ?? 0) > 0;
 }
+
+/**
+ * Flattens this matrix to the same "resource:action" string list the
+ * real `GET /admin/v1/auth/me` now returns (gap #1, confirmed closed
+ * server-side) — used only by the mock `/me` handler so switching the
+ * dev "view as role" toolbar reshapes `permissions` the same way a real
+ * re-login under a different role would.
+ */
+export function effectivePermissions(role: AdminRoleName): string[] {
+  if (role === "SUPER_ADMIN") return ["*:*"];
+  const resources = BASE_MATRIX[role] ?? {};
+  return Object.entries(resources).flatMap(([resource, actions]) => actions.map((action) => `${resource}:${action}`));
+}

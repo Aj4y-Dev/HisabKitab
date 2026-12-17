@@ -165,6 +165,25 @@ export class TenantSecurityEventsService {
     });
   }
 
+  /**
+   * No notification — there's no one left to show it to (sessions are
+   * already revoked by the time this is called) and the account itself
+   * is now locked out like a soft-deleted one; the audit row alone is
+   * what GET /auth/security-events would have surfaced had the caller
+   * not just deleted the account that reads it.
+   */
+  async recordAccountDeletion(
+    userId: string,
+    meta: SecurityEventMeta,
+  ): Promise<void> {
+    await this.auditLogService.log({
+      actorId: userId,
+      action: AuditAction.ACCOUNT_DELETED,
+      ipAddress: meta.ipAddress,
+      deviceInfo: meta.deviceInfo,
+    });
+  }
+
   private async isNewDevice(
     userId: string,
     deviceInfo: string | null,

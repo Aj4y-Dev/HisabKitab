@@ -3,6 +3,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InviteService } from './invite.service';
 import { InviteDetailsDto } from './dto/invite-details.dto';
 import { InviteAcceptedDto } from './dto/invite-accepted.dto';
+import { MessageResponseDto } from 'src/common/dto/message-response.dto';
 import { Public } from 'src/auth/decorators/public.decorator';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { AuthUser } from 'src/auth/types/auth-user.type';
@@ -67,6 +68,7 @@ export class InviteController {
     status: 400,
     description: 'Invalid, expired, already accepted, or already declined',
   })
+  @ApiResponse({ status: 201, type: MessageResponseDto })
   @Post(':token/decline')
   decline(@Param('token') token: string) {
     return this.inviteService.decline(token);

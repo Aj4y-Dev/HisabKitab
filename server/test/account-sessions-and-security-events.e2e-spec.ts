@@ -332,4 +332,69 @@ describe('Account sessions and security events (e2e)', () => {
     });
     expect(changeRow).toBeDefined();
   });
+
+  // backend-gaps.md #37
+  it("GET /auth/security-events lists only the caller's own events, newest first, filterable by action", async () => {
+    const user = await createCompletedUser();
+    const other = await createCompletedUser();
+
+    const session = await login(user.email, UA_CHROME_WINDOWS);
+    await login(other.email, UA_FIREFOX_MAC);
+
+    await request(app.getHttpServer())
+      .post('/auth/change-password')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .set('User-Agent', UA_CHROME_WINDOWS)
+      .send({ currentPassword: PASSWORD, newPassword: 'ChangedPass456!' })
+      .expect(201);
+
+    const res = await request(app.getHttpServer())
+      .get('/auth/security-events')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .expect(200);
+
+    const body = res.body as {
+      data: Array<{
+        id: string;
+        action: string;
+        ipAddress: string | null;
+        device: string | null;
+        createdAt: string;
+      }>;
+      meta: { page: number; limit: number; total: number };
+    };
+
+    // A brand-new user's first-ever login has no prior session to
+    // compare against, so it also counts as a new device (LOGIN_NEW_
+    // DEVICE alongside LOGIN) — see TenantSecurityEventsService.isNewDevice.
+    // Then PASSWORD_CHANGE, newest first, and never the other user's own
+    // LOGIN row.
+    expect(body.data.map((e) => e.action)).toEqual([
+      AuditAction.PASSWORD_CHANGE,
+      AuditAction.LOGIN_NEW_DEVICE,
+      AuditAction.LOGIN,
+    ]);
+    expect(body.meta.total).toBe(3);
+    expect(body.data[0].device).toContain('Chrome');
+
+    const filtered = await request(app.getHttpServer())
+      .get('/auth/security-events')
+      .query({ action: AuditAction.PASSWORD_CHANGE })
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .expect(200);
+    const filteredBody = filtered.body as { data: Array<{ action: string }> };
+    expect(filteredBody.data).toHaveLength(1);
+    expect(filteredBody.data[0].action).toBe(AuditAction.PASSWORD_CHANGE);
+  });
+
+  it('GET /auth/security-events rejects an action outside the security-event subset', async () => {
+    const user = await createCompletedUser();
+    const session = await login(user.email, UA_CHROME_WINDOWS);
+
+    await request(app.getHttpServer())
+      .get('/auth/security-events')
+      .query({ action: AuditAction.DELETE })
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .expect(400);
+  });
 });

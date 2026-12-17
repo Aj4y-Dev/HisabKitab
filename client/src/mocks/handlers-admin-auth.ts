@@ -15,6 +15,7 @@ import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError, validationError } from "./scenario-responses";
 import { getAdminViewRole } from "./admin-role";
+import { effectivePermissions } from "@/features/admin-permissions/matrix";
 import { MOCK_ADMIN_PROFILE } from "./mock-session";
 import type { AdminLoginResponse, AdminSetupMfaResponse, AdminVerifyMfaResponse, AdminInviteDetails } from "@/api/admin-types";
 
@@ -104,9 +105,10 @@ export function adminAuthHandlers(): RequestHandler[] {
         return HttpResponse.json({ statusCode: 401, message: "Incorrect verification code." }, { status: 401 });
       }
       mfaSecretSet = true;
+      const role = getAdminViewRole();
       const response: AdminVerifyMfaResponse = {
         accessToken: `admin-session-${Date.now()}`,
-        admin: { ...MOCK_ADMIN_PROFILE, roleName: getAdminViewRole() },
+        admin: { ...MOCK_ADMIN_PROFILE, roleName: role, permissions: effectivePermissions(role) },
       };
       return HttpResponse.json(response);
     }),
@@ -125,7 +127,8 @@ export function adminAuthHandlers(): RequestHandler[] {
     http.get("*/admin/v1/auth/me", async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-me");
-      return HttpResponse.json({ ...MOCK_ADMIN_PROFILE, roleName: getAdminViewRole() });
+      const role = getAdminViewRole();
+      return HttpResponse.json({ ...MOCK_ADMIN_PROFILE, roleName: role, permissions: effectivePermissions(role) });
     }),
 
     http.post("*/admin/v1/auth/change-password", async ({ request }) => {

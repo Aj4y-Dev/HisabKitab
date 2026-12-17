@@ -116,6 +116,7 @@ export class SupplierController {
   @RequireBusinessRole('OWNER', 'ADMIN')
   @RequiresPermission('suppliers', 'edit')
   @Post(':id/adjustment')
+  @HttpCode(HttpStatus.NO_CONTENT)
   recordAdjustment(
     @Param('id') id: string,
     @Param('businessId') businessId: string,

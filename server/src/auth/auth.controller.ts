@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -35,7 +36,16 @@ import { Public } from './decorators/public.decorator';
 import type { AuthUser } from './types/auth-user.type';
 import { ResendOtpDto } from './dto/resed-otp.dto';
 import { AccountSessionDto } from './dto/account-session.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
+import { SecurityEventQueryDto } from './dto/security-event-query.dto';
+import { SecurityEventDto } from './dto/security-event.dto';
 import { extractRequestMeta } from 'src/common/utils/request-meta.util';
+import { AuditLogService } from 'src/audit-logs/audit-logs.service';
+import { ApiPaginatedResponse } from 'src/common/pagination/api-paginated-response.decorator';
+import { MessageResponseDto } from 'src/common/dto/message-response.dto';
+import { RegistrationStepResponseDto } from './dto/registration-step-response.dto';
+import { AuthSessionResponseDto } from './dto/auth-session-response.dto';
+import { RefreshResponseDto } from './dto/refresh-response.dto';
 
 const REFRESH_COOKIE_OPTS = {
   httpOnly: true,
@@ -59,11 +69,18 @@ function requestMeta(req: Request): AuthRequestMeta {
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly auditLogService: AuditLogService,
+  ) {}
 
   @Public()
   @ApiOperation({ summary: 'Register a new user' })
-  @ApiResponse({ status: 201, description: 'User registered successfully' })
+  @ApiResponse({
+    status: 201,
+    description: 'User registered successfully',
+    type: RegistrationStepResponseDto,
+  })
   @Post('register')
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
@@ -71,7 +88,11 @@ export class AuthController {
 
   @Public()
   @ApiOperation({ summary: 'Login and receive access token + refresh cookie' })
-  @ApiResponse({ status: 200, description: 'Login successful' })
+  @ApiResponse({
+    status: 200,
+    description: 'Login successful',
+    type: AuthSessionResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   @Post('login')
   async login(
@@ -94,7 +115,11 @@ export class AuthController {
 
   @Public()
   @ApiOperation({ summary: 'Verify OTP sent during registration' })
-  @ApiResponse({ status: 200, description: 'OTP verified successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP verified successfully',
+    type: RegistrationStepResponseDto,
+  })
   @Post('verify-otp')
   verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
     return this.authService.verifyOtp(verifyOtpDto);
@@ -102,7 +127,11 @@ export class AuthController {
 
   @Public()
   @ApiOperation({ summary: 'Choose a plan after registration' })
-  @ApiResponse({ status: 200, description: 'Plan selected successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Plan selected successfully',
+    type: RegistrationStepResponseDto,
+  })
   @Post('choose-plan')
   choosePlan(@Body() choosePlanDto: ChoosePlanDto) {
     return this.authService.chooseplan(choosePlanDto);
@@ -112,7 +141,11 @@ export class AuthController {
   @ApiOperation({
     summary: 'Set password and receive access token + refresh cookie',
   })
-  @ApiResponse({ status: 200, description: 'Password set successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Password set successfully',
+    type: AuthSessionResponseDto,
+  })
   @Post('set-password')
   async setPassword(
     @Body() setPasswordDto: SetPasswordDto,
@@ -138,7 +171,11 @@ export class AuthController {
   @Public()
   @ApiCookieAuth('refreshToken')
   @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
-  @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Token refreshed successfully',
+    type: RefreshResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing refresh token' })
   @Post('refresh')
   @UseGuards(RefreshTokenGuard)
@@ -160,7 +197,11 @@ export class AuthController {
 
   @Public()
   @ApiOperation({ summary: 'Request a password reset OTP' })
-  @ApiResponse({ status: 200, description: 'Reset OTP sent successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Reset OTP sent successfully',
+    type: MessageResponseDto,
+  })
   @Post('forgot-password')
   forgetPassword(@Body() forgetPasswordDto: ForgetPasswordDto) {
     return this.authService.forgetPassword(forgetPasswordDto);
@@ -168,7 +209,11 @@ export class AuthController {
 
   @Public()
   @ApiOperation({ summary: 'Reset password using OTP' })
-  @ApiResponse({ status: 200, description: 'Password reset successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset successfully',
+    type: MessageResponseDto,
+  })
   @Post('reset-password')
   resetPassword(
     @Body() updatePasswordDto: UpdatePasswordDto,
@@ -181,7 +226,11 @@ export class AuthController {
   // guard needed.
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Change password (while logged in)' })
-  @ApiResponse({ status: 200, description: 'Password changed successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Password changed successfully',
+    type: MessageResponseDto,
+  })
   @Post('change-password')
   changePassword(
     @CurrentUser() user: AuthUser,
@@ -198,7 +247,11 @@ export class AuthController {
 
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Logout current user' })
-  @ApiResponse({ status: 200, description: 'Logged out successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Logged out successfully',
+    type: MessageResponseDto,
+  })
   @Post('logout')
   async logout(
     @CurrentUser() user: AuthUser,
@@ -233,6 +286,7 @@ export class AuthController {
     description:
       "Can't revoke the session making this request — use Logout instead",
   })
+  @ApiResponse({ status: 200, type: MessageResponseDto })
   @Delete('sessions/:id')
   async revokeSession(
     @CurrentUser() user: AuthUser,
@@ -250,9 +304,60 @@ export class AuthController {
 
   @Public()
   @ApiOperation({ summary: 'Resend OTP code' })
-  @ApiResponse({ status: 200, description: 'OTP resent successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP resent successfully',
+    type: RegistrationStepResponseDto,
+  })
   @Post('resend-otp')
   resendCode(@Body() resendOtpDto: ResendOtpDto) {
     return this.authService.resendCode(resendOtpDto);
+  }
+
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Delete your own account — starts a 30-day grace period, suspends every business/family you own immediately (members notified), revokes all sessions. Reversible only via support within the grace period.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: "Email doesn't match the caller's own account",
+  })
+  @ApiResponse({ status: 401, description: 'Password is incorrect' })
+  @ApiResponse({ status: 201, type: MessageResponseDto })
+  @Post('delete-account')
+  deleteAccount(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DeleteAccountDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.deleteOwnAccount(user.id, dto, requestMeta(req));
+  }
+
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Account-level security activity: logins, password changes/resets, sessions revoked, email changes — own account only',
+  })
+  @ApiPaginatedResponse(SecurityEventDto)
+  @Get('security-events')
+  async securityEvents(
+    @CurrentUser() user: AuthUser,
+    @Query() query: SecurityEventQueryDto,
+  ) {
+    const result = await this.auditLogService.findSecurityEventsForAccount(
+      user.id,
+      query,
+    );
+    return {
+      data: result.data.map((log) => ({
+        id: log.id,
+        action: log.action,
+        ipAddress: log.ipAddress,
+        device: log.deviceInfo,
+        createdAt: log.createdAt,
+      })),
+      meta: result.meta,
+    };
   }
 }

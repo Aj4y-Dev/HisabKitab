@@ -4,6 +4,7 @@ import {
   IsEmail,
   IsUrl,
   IsNumber,
+  IsBoolean,
   Min,
   Max,
   MaxLength,
@@ -21,6 +22,10 @@ export class CreateBusinessDto {
   @IsOptional()
   @IsString()
   vatNumber?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  vatRegistered?: boolean;
 
   @IsOptional()
   @IsString()

@@ -23,6 +23,7 @@ import { AdminIpAllowlistGuard } from 'src/admin-auth/guards/admin-ip-allowlist.
 import { CurrentAdmin } from 'src/admin-auth/decorators/current-admin.decorator';
 import type { AdminUser } from 'src/admin-auth/types/admin-user.type';
 import { AdminAuditTarget } from 'src/admin-audit/decorators/admin-audit-target.decorator';
+import { PlatformAdmin } from 'src/admin-auth/entities/platform-admin.entity';
 import { AdminManagementService } from './admin-management.service';
 import { InviteAdminDto } from './dto/invite-admin.dto';
 import { AcceptAdminInviteDto } from './dto/accept-admin-invite.dto';
@@ -37,7 +38,7 @@ import { AdminListQueryDto } from './dto/admin-list-query.dto';
 // SUPER_ADMIN's '*':'*' wildcard — see scripts/seed-admin-rbac.ts.
 @AdminRoute()
 @UseGuards(AdminIpAllowlistGuard)
-@AdminAuditTarget('PlatformAdmin')
+@AdminAuditTarget({ entity: PlatformAdmin })
 @ApiTags('Admin Management')
 @Controller('api/admin/v1/admins')
 export class AdminManagementController {

@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyIncomeService } from './family-income.service';
 import { CreateFamilyIncomeDto } from './dto/create-family-income.dto';
 import { UpdateFamilyIncomeDto } from './dto/update-family-income.dto';
+import { MemberSummaryRowDto } from './dto/member-summary-row.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
@@ -60,6 +61,7 @@ export class FamilyIncomeController {
   }
 
   @RequiresFeature(FeatureKey.REPORTS)
+  @ApiResponse({ status: 200, type: MemberSummaryRowDto, isArray: true })
   @Get('summary')
   getMemberSummary(
     @Param('familyId') familyId: string,

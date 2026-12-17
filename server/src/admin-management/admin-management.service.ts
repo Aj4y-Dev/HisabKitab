@@ -17,6 +17,7 @@ import {
 } from 'src/admin-auth/admin-auth.service';
 import { MailService } from 'src/common/mail/mail.service';
 import { generateForgetToken } from 'src/common/utils/generate-forgetToken';
+import { setRelation } from 'src/common/utils/relation.util';
 import { paginate } from 'src/common/pagination/paginated-result.interface';
 import { InviteAdminDto } from './dto/invite-admin.dto';
 import { AcceptAdminInviteDto } from './dto/accept-admin-invite.dto';
@@ -275,10 +276,17 @@ export class AdminManagementService {
       }
     }
 
-    target.roleId = newRole.id;
+    // See docs/backend-overview.md's "Changing a relation" convention
+    // — `target.role` was eager-loaded above (needed for the
+    // SUPER_ADMIN guard check), so a scalar-only `roleId` write would
+    // be silently ignored by save() in favor of the stale `target
+    // .role`, while the response would've looked correct only because
+    // toSafeProfile was handed `newRole` directly rather than
+    // re-reading what was actually saved.
+    setRelation(target, 'role', 'roleId', newRole);
     const saved = await this.adminRepo.save(target);
 
-    return this.adminAuthService.toSafeProfile({ ...saved, role: newRole });
+    return this.adminAuthService.toSafeProfile(saved);
   }
 
   /** Revokes every active session for the target — same immediate-cutover reasoning as suspendAccount/resetMfa. */

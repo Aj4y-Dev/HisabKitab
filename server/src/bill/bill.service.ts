@@ -7,9 +7,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Bill, BillFrequency, BillStatus } from './entities/bill.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
+import { FamilyExpense } from 'src/family-expense/entities/family-expense.entity';
 import { CreateBillDto } from './dto/create-bill.dto';
 import { UpdateBillDto } from './dto/update-bill.dto';
 import { MarkBillPaidDto } from './dto/mark-bill-paid.dto';
+import { setRelation } from 'src/common/utils/relation.util';
 
 @Injectable()
 export class BillService {
@@ -18,6 +20,8 @@ export class BillService {
     private readonly billRepo: Repository<Bill>,
     @InjectRepository(FamilyMember)
     private readonly familyMemberRepo: Repository<FamilyMember>,
+    @InjectRepository(FamilyExpense)
+    private readonly familyExpenseRepo: Repository<FamilyExpense>,
   ) {}
 
   async create(familyId: string, dto: CreateBillDto): Promise<Bill> {
@@ -67,6 +71,14 @@ export class BillService {
    * resets to PENDING against that new date so the same bill keeps cycling
    * rather than needing a fresh row created every period. ONE_TIME bills
    * stay PAID with no next_due.
+   *
+   * backend-gaps.md #32: also records the payment as a FamilyExpense —
+   * `amount`/`date`/`method` default to the bill's own amount/today/null
+   * when the mark-paid dialog doesn't override them. `category` is the
+   * bill's `name` (Bill has no separate category column of its own).
+   * `isShared: true` because a household bill is family-wide spending by
+   * nature (see family-privacy.util.ts's own comment on `visibleBills`),
+   * not personal to whoever happened to click "mark paid."
    */
   async markAsPaid(
     id: string,
@@ -79,9 +91,17 @@ export class BillService {
       throw new BadRequestException('Cancelled bills cannot be marked paid');
     }
 
-    await this.assertMemberBelongsToFamily(dto.paidBy, familyId);
+    const payer = await this.getMemberBelongingToFamily(dto.paidBy, familyId);
 
-    bill.paidBy = dto.paidBy;
+    const paidAmount = dto.amount ?? bill.amount;
+    const paidDate = dto.date ? new Date(dto.date) : new Date();
+
+    // See docs/backend-overview.md's "Changing a relation" convention
+    // — `bill` was fetched above with `relations: { payer: true }` for
+    // display purposes, so a scalar-only `paidBy` write would be
+    // silently ignored by save() in favor of the (here, still-null)
+    // stale `payer` relation.
+    setRelation(bill, 'payer', 'paidBy', payer);
 
     if (bill.frequency === BillFrequency.ONE_TIME) {
       bill.status = BillStatus.PAID;
@@ -93,7 +113,21 @@ export class BillService {
       bill.status = BillStatus.PENDING;
     }
 
-    return this.billRepo.save(bill);
+    const saved = await this.billRepo.save(bill);
+
+    await this.familyExpenseRepo.save(
+      this.familyExpenseRepo.create({
+        familyId,
+        memberId: dto.paidBy,
+        amount: paidAmount,
+        category: bill.name,
+        date: paidDate,
+        paymentMethod: dto.method,
+        isShared: true,
+      }),
+    );
+
+    return saved;
   }
 
   /**
@@ -133,17 +167,18 @@ export class BillService {
     return next;
   }
 
-  private async assertMemberBelongsToFamily(
+  private async getMemberBelongingToFamily(
     memberId: string,
     familyId: string,
-  ): Promise<void> {
-    const exists = await this.familyMemberRepo.exists({
+  ): Promise<FamilyMember> {
+    const member = await this.familyMemberRepo.findOne({
       where: { id: memberId, family_id: familyId },
     });
-    if (!exists) {
+    if (!member) {
       throw new BadRequestException(
         `Member ${memberId} does not belong to this family`,
       );
     }
+    return member;
   }
 }

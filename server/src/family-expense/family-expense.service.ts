@@ -11,6 +11,7 @@ import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
 import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
 import { FamilyViewer } from 'src/common/access-control/family-access.service';
 import { visibleExpenses } from 'src/common/access-control/family-privacy.util';
+import { setRelation } from 'src/common/utils/relation.util';
 
 @Injectable()
 export class FamilyExpenseService {
@@ -74,9 +75,6 @@ export class FamilyExpenseService {
   ): Promise<FamilyExpense> {
     const expense = await this.findOne(id, familyId);
 
-    if (dto.memberId) {
-      await this.assertMemberBelongsToFamily(dto.memberId, familyId);
-    }
     if (dto.sharedWith?.length) {
       for (const memberId of dto.sharedWith) {
         await this.assertMemberBelongsToFamily(memberId, familyId);
@@ -84,6 +82,17 @@ export class FamilyExpenseService {
     }
 
     Object.assign(expense, dto);
+    // See docs/backend-overview.md's "Changing a relation" convention
+    // — `expense` was fetched above with `relations: { member: true }`,
+    // so Object.assign's scalar-only `memberId` write must be paired
+    // with this or it's silently ignored by save().
+    if (dto.memberId) {
+      const member = await this.getMemberBelongingToFamily(
+        dto.memberId,
+        familyId,
+      );
+      setRelation(expense, 'member', 'memberId', member);
+    }
     return this.familyExpenseRepo.save(expense);
   }
 
@@ -141,5 +150,23 @@ export class FamilyExpenseService {
         `Member ${memberId} does not belong to this family`,
       );
     }
+  }
+
+  // Entity-returning counterpart of assertMemberBelongsToFamily, used
+  // only where the caller needs the actual FamilyMember to assign onto
+  // a relation (see update() above) rather than a bare existence check.
+  private async getMemberBelongingToFamily(
+    memberId: string,
+    familyId: string,
+  ): Promise<FamilyMember> {
+    const member = await this.familyMemberRepo.findOne({
+      where: { id: memberId, family_id: familyId },
+    });
+    if (!member) {
+      throw new BadRequestException(
+        `Member ${memberId} does not belong to this family`,
+      );
+    }
+    return member;
   }
 }

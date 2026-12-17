@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InvoiceItemService } from './invoice-item.service';
+import { ProductSalesSummaryRowDto } from './dto/product-sales-summary-row.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
@@ -35,6 +36,7 @@ export class InvoiceItemController {
   @RequiresFeature(FeatureKey.REPORTS)
   @RequiresPermission('reports', 'view')
   @ApiResponse({ status: 400, description: 'Invalid from/to date' })
+  @ApiResponse({ status: 200, type: ProductSalesSummaryRowDto, isArray: true })
   @Get('reports/product-sales')
   getProductSalesSummary(
     @Param('businessId') businessId: string,

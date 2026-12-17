@@ -207,6 +207,20 @@ describe('Family privacy enforcement across all sub-resources (e2e)', () => {
         category: 'Salary',
       }),
     );
+    // A second adult's own income row — needed to prove PRIVATE-mode
+    // redaction actually happens (amount: null, amountHidden: true) on
+    // ANOTHER member's row, not just that the viewer's own row looks
+    // right. income1 alone can't tell "redacted" apart from "there was
+    // nothing else to redact."
+    const income2 = await dataSource.getRepository(FamilyIncome).save(
+      dataSource.getRepository(FamilyIncome).create({
+        familyId: family.id,
+        memberId: adult2.id,
+        amount: 30000,
+        date: today,
+        category: 'Salary',
+      }),
+    );
 
     const sharedExpense = await dataSource.getRepository(FamilyExpense).save(
       dataSource.getRepository(FamilyExpense).create({
@@ -218,16 +232,18 @@ describe('Family privacy enforcement across all sub-resources (e2e)', () => {
         isShared: true,
       }),
     );
-    await dataSource.getRepository(FamilyExpense).save(
-      dataSource.getRepository(FamilyExpense).create({
-        familyId: family.id,
-        memberId: adult2.id,
-        amount: 2000,
-        category: 'Personal',
-        date: today,
-        isShared: false,
-      }),
-    );
+    const adult2PersonalExpense = await dataSource
+      .getRepository(FamilyExpense)
+      .save(
+        dataSource.getRepository(FamilyExpense).create({
+          familyId: family.id,
+          memberId: adult2.id,
+          amount: 2000,
+          category: 'Personal',
+          date: today,
+          isShared: false,
+        }),
+      );
 
     const budget = await dataSource.getRepository(Budget).save(
       dataSource.getRepository(Budget).create({
@@ -322,7 +338,9 @@ describe('Family privacy enforcement across all sub-resources (e2e)', () => {
       adult2,
       child,
       income1,
+      income2,
       sharedExpense,
+      adult2PersonalExpense,
       budget,
       bill,
       loan,
@@ -567,5 +585,94 @@ describe('Family privacy enforcement across all sub-resources (e2e)', () => {
       (sharedGoalAsOwner.body as { contributions: unknown[] }).contributions
         .length,
     ).toBe(1);
+  });
+
+  /**
+   * Explicit confirmation (requested alongside group-2 follow-up work)
+   * that an ADULT viewer under PRIVATE mode gets another member's
+   * personal income/expenses redacted-or-excluded on every family GET
+   * that surfaces them — not just the dashboard aggregate (gap #29) or
+   * the child-viewer sweep above. Income is redacted-in-place (row kept,
+   * amount nulled); expenses are dropped outright — both per
+   * family-privacy.util.ts's documented contract.
+   */
+  it("an adult viewer never sees another adult's actual income/expense amounts anywhere — list, detail, dashboard, or the members list — under PRIVATE mode", async () => {
+    const f = await buildFamily();
+    const adult1Token = await mintAccessToken(f.adult1User.id);
+    const fid = f.family.id;
+    const auth = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${adult1Token}`);
+
+    // Incomes list: adult2's row is present (not dropped) but redacted;
+    // adult1's own row is untouched.
+    const incomeList = await auth(`/families/${fid}/incomes`).expect(200);
+    const rows = incomeList.body as Array<{
+      id: string;
+      memberId: string;
+      amount: number | null;
+      amountHidden: boolean;
+    }>;
+    const ownRow = rows.find((r) => r.memberId === f.adult1.id);
+    const otherRow = rows.find((r) => r.memberId === f.adult2.id);
+    expect(ownRow).toMatchObject({ amount: 50000, amountHidden: false });
+    expect(otherRow).toMatchObject({ amount: null, amountHidden: true });
+
+    // Income detail: same redaction, not a 404 — the record is still
+    // "listed," per family-privacy.util.ts's contract for income
+    // specifically (unlike expenses, below).
+    const otherIncomeDetail = await auth(
+      `/families/${fid}/incomes/${f.income2.id}`,
+    ).expect(200);
+    expect(otherIncomeDetail.body).toMatchObject({
+      amount: null,
+      amountHidden: true,
+    });
+
+    // Expense detail: adult2's PERSONAL expense 404s for adult1 — dropped
+    // entirely, consistent with the list already dropping it (tested
+    // above), now confirmed for the single-record route too.
+    await auth(
+      `/families/${fid}/expenses/${f.adult2PersonalExpense.id}`,
+    ).expect(404);
+    // The SHARED expense (also written by adult1) is still visible to adult1.
+    await auth(`/families/${fid}/expenses/${f.sharedExpense.id}`).expect(200);
+
+    // Dashboard: flags that some income was hidden, and the redacted
+    // transaction in the recent-activity feed never carries the real
+    // amount.
+    const dashboard = await auth(`/families/${fid}/dashboard`).expect(200);
+    const dashboardBody = dashboard.body as {
+      kpis: { incomeHidden: boolean };
+      recentTransactions: Array<{
+        memberId: string;
+        type: string;
+        amount: number | null;
+        amountHidden: boolean;
+      }>;
+    };
+    expect(dashboardBody.kpis.incomeHidden).toBe(true);
+    const otherTransaction = dashboardBody.recentTransactions.find(
+      (t) => t.type === 'income' && t.memberId === f.adult2.id,
+    );
+    expect(otherTransaction).toMatchObject({
+      amount: null,
+      amountHidden: true,
+    });
+
+    // Members list: adult2's monthly_income is redacted the same way.
+    const membersRes = await auth(`/families/${fid}/members`).expect(200);
+    const adult2Row = (
+      membersRes.body as Array<{
+        id: string;
+        monthly_income: number | null;
+        incomeHidden: boolean;
+      }>
+    ).find((m) => m.id === f.adult2.id);
+    expect(adult2Row).toMatchObject({
+      monthly_income: null,
+      incomeHidden: true,
+    });
   });
 });

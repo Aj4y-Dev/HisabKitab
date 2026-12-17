@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
+import type { AuditableRequest } from 'src/admin-audit/types/auditable-request.type';
 import { User } from 'src/auth/entities/auth.entity';
 import { AccountSession } from 'src/auth/entities/account-session.entity';
 import {
@@ -26,15 +27,49 @@ import {
   SYSTEM_SUSPENSION_REASON_ACCOUNT_DELETED,
 } from 'src/common/constants/system-actor.const';
 import { getAccountPurgeDays } from 'src/jobs/account-purge.config';
-import {
-  findActiveStaffAccountIds,
-  findLinkedFamilyMemberAccountIds,
-} from 'src/common/utils/affected-workspace-users.util';
+import { suspendOwnedWorkspacesAndNotify } from 'src/common/utils/suspend-owned-workspaces.util';
 import {
   AdminAccountQueryDto,
   AdminAccountStatusFilter,
 } from './dto/admin-account-query.dto';
 import { paginate } from 'src/common/pagination/paginated-result.interface';
+
+/**
+ * The account's point-in-time status, computed rather than stored — a
+ * deleted account is always also suspended at the DB level (see
+ * softDelete), so deletedAt must be checked first. Mirrors
+ * AdminAccountStatusFilter's own values so a before/after audit
+ * snapshot's `status` is directly comparable to the `?status=` list
+ * filter.
+ */
+function accountStatus(
+  user: Pick<User, 'suspendedAt' | 'deletedAt'>,
+): AdminAccountStatusFilter {
+  if (user.deletedAt) {
+    return AdminAccountStatusFilter.DELETED;
+  }
+  if (user.suspendedAt) {
+    return AdminAccountStatusFilter.SUSPENDED;
+  }
+  return AdminAccountStatusFilter.ACTIVE;
+}
+
+/**
+ * Deliberately NOT the full User row — an audit before/after diff only
+ * needs the fields this module's mutations actually change, and keeping
+ * email/phone/fullName out of it is the "redacted" half of "load the
+ * entity before the action, redacted" (gap: admin audit before was
+ * always null). redactSensitive() in AdminAuditService.log() still runs
+ * on top of this as a second, generic layer.
+ */
+function accountAuditSnapshot(user: User): Record<string, unknown> {
+  return {
+    id: user.id,
+    status: accountStatus(user),
+    suspendedReason: user.suspendedReason,
+    deletedReason: user.deletedReason,
+  };
+}
 
 @Injectable()
 export class AdminAccountsService {
@@ -94,10 +129,14 @@ export class AdminAccountsService {
     id: string,
     adminId: string,
     reason: string,
+    req?: AuditableRequest,
   ): Promise<User> {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) {
       throw new NotFoundException('Account not found');
+    }
+    if (req) {
+      req.auditBefore = accountAuditSnapshot(user);
     }
 
     user.suspendedAt = new Date();
@@ -110,19 +149,30 @@ export class AdminAccountsService {
       { revokedAt: new Date() },
     );
 
+    if (req) {
+      req.auditAfter = accountAuditSnapshot(user);
+    }
     return user;
   }
 
-  async reactivateAccount(id: string): Promise<User> {
+  async reactivateAccount(id: string, req?: AuditableRequest): Promise<User> {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) {
       throw new NotFoundException('Account not found');
+    }
+    if (req) {
+      req.auditBefore = accountAuditSnapshot(user);
     }
 
     user.suspendedAt = null;
     user.suspendedReason = null;
     user.suspendedBy = null;
-    return this.userRepo.save(user);
+    const saved = await this.userRepo.save(user);
+
+    if (req) {
+      req.auditAfter = accountAuditSnapshot(saved);
+    }
+    return saved;
   }
 
   async findAll(query: AdminAccountQueryDto) {
@@ -353,6 +403,7 @@ export class AdminAccountsService {
     id: string,
     adminId: string,
     reason: string | undefined,
+    req?: AuditableRequest,
   ): Promise<User> {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) {
@@ -360,6 +411,9 @@ export class AdminAccountsService {
     }
     if (user.deletedAt) {
       throw new BadRequestException('Account is already deleted');
+    }
+    if (req) {
+      req.auditBefore = accountAuditSnapshot(user);
     }
 
     const now = new Date();
@@ -377,84 +431,28 @@ export class AdminAccountsService {
       { revokedAt: now },
     );
 
-    await this.suspendOwnedWorkspacesAndNotify(id, purgeDate);
+    await suspendOwnedWorkspacesAndNotify(
+      this.workspaceSuspendDeps(),
+      id,
+      purgeDate,
+    );
 
+    if (req) {
+      req.auditAfter = accountAuditSnapshot(user);
+    }
     return user;
   }
 
-  /**
-   * Shared by softDelete (immediate) and PurgeDeletedAccountsJob's
-   * 7-day-before-purge reminder (same audience, notified again) —
-   * never includes WHY the account was deleted or any admin note.
-   */
-  private async suspendOwnedWorkspacesAndNotify(
-    accountId: string,
-    purgeDate: Date,
-    notifyOnly = false,
-  ): Promise<void> {
-    const purgeDateLabel = purgeDate.toISOString().slice(0, 10);
-
-    const businesses = await this.businessRepo.find({
-      where: notifyOnly
-        ? { accountId }
-        : { accountId, status: Not(BusinessStatus.SUSPENDED) },
-    });
-    for (const business of businesses) {
-      if (!notifyOnly) {
-        business.status = BusinessStatus.SUSPENDED;
-        business.suspendedAt = new Date();
-        business.suspendedReason = SYSTEM_SUSPENSION_REASON_ACCOUNT_DELETED;
-        business.suspendedBy = SYSTEM_ACTOR_ID;
-        await this.businessRepo.save(business);
-      }
-
-      const staffAccountIds = await findActiveStaffAccountIds(
-        this.staffRepo,
-        business.id,
-      );
-      for (const staffAccountId of staffAccountIds) {
-        await this.notificationsService.create({
-          recipientId: staffAccountId,
-          eventType: 'WORKSPACE_SUSPENDED_ACCOUNT_DELETED',
-          title: 'Business suspended',
-          body: `This business is suspended and will be permanently deleted on ${purgeDateLabel} unless the owner's account is restored before then.`,
-          workspaceType: 'BUSINESS',
-          workspaceId: business.id,
-        });
-      }
-    }
-
-    const families = await this.familyRepo.find({
-      where: notifyOnly
-        ? { accountId }
-        : { accountId, status: Not(FamilyStatus.SUSPENDED) },
-    });
-    for (const family of families) {
-      if (!notifyOnly) {
-        family.status = FamilyStatus.SUSPENDED;
-        family.suspendedAt = new Date();
-        family.suspendedReason = SYSTEM_SUSPENSION_REASON_ACCOUNT_DELETED;
-        family.suspendedBy = SYSTEM_ACTOR_ID;
-        await this.familyRepo.save(family);
-      }
-
-      const memberAccountIds = await findLinkedFamilyMemberAccountIds(
-        this.familyMemberRepo,
-        this.userRepo,
-        family.id,
-        accountId,
-      );
-      for (const memberAccountId of memberAccountIds) {
-        await this.notificationsService.create({
-          recipientId: memberAccountId,
-          eventType: 'WORKSPACE_SUSPENDED_ACCOUNT_DELETED',
-          title: 'Family suspended',
-          body: `This family is suspended and will be permanently deleted on ${purgeDateLabel} unless the owner's account is restored before then.`,
-          workspaceType: 'FAMILY',
-          workspaceId: family.id,
-        });
-      }
-    }
+  /** Groups the repos/service suspendOwnedWorkspacesAndNotify needs — this class and AuthService.deleteOwnAccount both call the same shared util. */
+  private workspaceSuspendDeps() {
+    return {
+      businessRepo: this.businessRepo,
+      familyRepo: this.familyRepo,
+      staffRepo: this.staffRepo,
+      familyMemberRepo: this.familyMemberRepo,
+      userRepo: this.userRepo,
+      notificationsService: this.notificationsService,
+    };
   }
 
   /** Re-sends the same notice as soft-delete, without re-suspending anything — used by the 7-day-before-purge reminder. */
@@ -462,16 +460,24 @@ export class AdminAccountsService {
     accountId: string,
     purgeDate: Date,
   ): Promise<void> {
-    await this.suspendOwnedWorkspacesAndNotify(accountId, purgeDate, true);
+    await suspendOwnedWorkspacesAndNotify(
+      this.workspaceSuspendDeps(),
+      accountId,
+      purgeDate,
+      true,
+    );
   }
 
-  async restoreAccount(id: string): Promise<User> {
+  async restoreAccount(id: string, req?: AuditableRequest): Promise<User> {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) {
       throw new NotFoundException('Account not found');
     }
     if (!user.deletedAt) {
       throw new BadRequestException('Account is not deleted');
+    }
+    if (req) {
+      req.auditBefore = accountAuditSnapshot(user);
     }
 
     user.deletedAt = null;
@@ -514,6 +520,9 @@ export class AdminAccountsService {
       .andWhere('suspended_by = :sysId', { sysId: SYSTEM_ACTOR_ID })
       .execute();
 
+    if (req) {
+      req.auditAfter = accountAuditSnapshot(user);
+    }
     return user;
   }
 }

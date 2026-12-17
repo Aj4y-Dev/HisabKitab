@@ -88,6 +88,12 @@ export class StaffService {
       throw new ConflictException('Staff member already linked to an account');
     }
 
+    // Safe: `staff` (above) is fetched with no `relations` option, and
+    // Staff doesn't even have an `account` relation loaded anywhere in
+    // this class — the `relations: { account: true }` the lint rule
+    // is seeing belongs to invite()'s unrelated Business.account
+    // lookup (a different entity entirely), not Staff.account.
+    // eslint-disable-next-line local/no-stale-relation-fk
     staff.accountId = accountId;
     staff.status = StaffStatus.ACTIVE;
     return this.staffRepo.save(staff);

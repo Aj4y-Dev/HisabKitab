@@ -19,6 +19,8 @@ import { AdminPermissionGuard } from 'src/admin-auth/guards/admin-permission.gua
 import { AdminPermission } from 'src/admin-auth/decorators/admin-permission.decorator';
 import { CurrentAdmin } from 'src/admin-auth/decorators/current-admin.decorator';
 import type { AdminUser } from 'src/admin-auth/types/admin-user.type';
+import { AdminAuditTarget } from 'src/admin-audit/decorators/admin-audit-target.decorator';
+import { Subscription } from 'src/subscription/entities/subscription.entity';
 import { AdminSubscriptionsService } from './admin-subscriptions.service';
 import { AdminSubscriptionQueryDto } from './dto/admin-subscription-query.dto';
 import { OverrideSubscriptionDto } from './dto/override-subscription.dto';
@@ -31,6 +33,7 @@ import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 // other role holds any subscriptions:* grant.
 @AdminRoute()
 @UseGuards(AdminJwtGuard, AdminPermissionGuard)
+@AdminAuditTarget({ entity: Subscription })
 @ApiTags('Admin Subscriptions')
 @Controller('api/admin/v1/subscriptions')
 export class AdminSubscriptionsController {

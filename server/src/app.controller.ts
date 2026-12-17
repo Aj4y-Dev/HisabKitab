@@ -13,7 +13,7 @@ export class AppController {
   // should not have started 401ing once the global JwtAuthGuard landed.
   @Public()
   @ApiOperation({ summary: 'Health check' })
-  @ApiResponse({ status: 200, description: 'Service is up' })
+  @ApiResponse({ status: 200, description: 'Service is up', type: String })
   @Get()
   getHello(): string {
     return this.appService.getHello();

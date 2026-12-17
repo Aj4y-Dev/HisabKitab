@@ -5,6 +5,7 @@ import {
   ManyToOne,
   JoinColumn,
   ValueTransformer,
+  Index,
 } from 'typeorm';
 import { Family } from 'src/families/entities/family.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
@@ -22,6 +23,7 @@ export enum LoanStatus {
 }
 
 @Entity('loans')
+@Index(['familyId'])
 export class Loan {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

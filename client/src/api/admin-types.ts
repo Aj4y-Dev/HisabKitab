@@ -29,6 +29,16 @@ export interface AdminProfile {
   mfaEnabled: boolean;
   isActive: boolean;
   lastLoginAt: string | null;
+  /**
+   * Effective "resource:action" grants for this admin's role — closes
+   * docs/admin-backend-gaps.md gap #1 (now server-confirmed real, not
+   * assumed): GET /admin/v1/auth/me returns this directly, so
+   * src/features/admin-permissions/matrix.ts's hand-maintained mirror
+   * is only a mock-layer stand-in, not a permanent client-side copy.
+   * SUPER_ADMIN reports a single `"*:*"` wildcard entry rather than
+   * every permission enumerated.
+   */
+  permissions: string[];
 }
 
 /** POST /admin/v1/auth/login — (assumed) exact response shape; real backend confirmed to return a 5-min pending-audience token only, never a session. */
@@ -62,7 +72,7 @@ export interface AdminInviteDetails {
   state: "pending" | "expired" | "accepted" | "invalid";
 }
 
-/** (assumed) gap — no real "list/revoke my own sessions" endpoint exists yet; see docs/admin-backend-gaps.md gap #2. */
+/** GET/DELETE /admin/v1/auth/sessions — real, confirmed server-side; mirrors the tenant AccountSessionDto shape exactly (see docs/admin-backend-gaps.md gap #2). */
 export interface AdminSessionRow {
   id: string;
   device: string | null;

@@ -4,6 +4,7 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { User } from 'src/auth/entities/auth.entity';
@@ -14,7 +15,10 @@ const decimalTransformer = {
     value === null || value === undefined ? value : parseFloat(value),
 };
 
+// backend-gaps.md #24 — the reports module's expenses-by-category and
+// profit-estimate aggregates filter/group on exactly this pair.
 @Entity('expenses')
+@Index(['businessId', 'date'])
 export class Expense {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

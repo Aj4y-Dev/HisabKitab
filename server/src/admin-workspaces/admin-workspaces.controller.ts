@@ -19,6 +19,9 @@ import { AdminPermissionGuard } from 'src/admin-auth/guards/admin-permission.gua
 import { AdminPermission } from 'src/admin-auth/decorators/admin-permission.decorator';
 import { CurrentAdmin } from 'src/admin-auth/decorators/current-admin.decorator';
 import type { AdminUser } from 'src/admin-auth/types/admin-user.type';
+import { AdminAuditTarget } from 'src/admin-audit/decorators/admin-audit-target.decorator';
+import { Business } from 'src/businesses/entities/business.entity';
+import { Family } from 'src/families/entities/family.entity';
 import { AdminWorkspacesService } from './admin-workspaces.service';
 import { SuspendWorkspaceDto } from './dto/suspend-workspace.dto';
 import { AdminWorkspaceQueryDto } from './dto/admin-workspace-query.dto';
@@ -83,6 +86,7 @@ export class AdminWorkspacesController {
 
   @ApiBearerAuth()
   @AdminPermission('workspaces:suspend')
+  @AdminAuditTarget({ entity: Business })
   @ApiOperation({
     summary: 'Suspend a business — locks out the owner and all staff',
   })
@@ -102,6 +106,7 @@ export class AdminWorkspacesController {
 
   @ApiBearerAuth()
   @AdminPermission('workspaces:reactivate')
+  @AdminAuditTarget({ entity: Business })
   @ApiOperation({ summary: 'Reactivate a suspended business' })
   @ApiResponse({ status: 200, description: 'Business reactivated' })
   @Post('businesses/:id/reactivate')
@@ -111,6 +116,7 @@ export class AdminWorkspacesController {
 
   @ApiBearerAuth()
   @AdminPermission('workspaces:suspend')
+  @AdminAuditTarget({ entity: Family })
   @ApiOperation({ summary: 'Suspend a family account' })
   @ApiResponse({ status: 200, description: 'Family suspended' })
   @Post('families/:id/suspend')
@@ -128,6 +134,7 @@ export class AdminWorkspacesController {
 
   @ApiBearerAuth()
   @AdminPermission('workspaces:reactivate')
+  @AdminAuditTarget({ entity: Family })
   @ApiOperation({ summary: 'Reactivate a suspended family account' })
   @ApiResponse({ status: 200, description: 'Family reactivated' })
   @Post('families/:id/reactivate')

@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BudgetService } from './budget.service';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
+import { BudgetProgressDto } from './dto/budget-progress.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
@@ -53,6 +54,7 @@ export class BudgetController {
     return this.budgetService.findOne(id, familyId);
   }
 
+  @ApiResponse({ status: 200, type: BudgetProgressDto })
   @Get(':id/progress')
   getProgress(
     @Param('id') id: string,

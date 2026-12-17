@@ -46,34 +46,42 @@ export class Business {
   name!: string;
 
   @Column({ name: 'pan_number', type: 'varchar', nullable: true })
-  panNumber!: string;
+  panNumber!: string | null;
 
   @Column({ name: 'vat_number', type: 'varchar', nullable: true })
-  vatNumber!: string;
+  vatNumber!: string | null;
+
+  // backend-gaps.md #26 — distinguishes "registered for VAT, number
+  // pending" from "not VAT-registered at all" explicitly, rather than
+  // inferring it from whether vatNumber happens to be set. Drives the
+  // Settings page's toggle and the print-invoice's "Tax Invoice" vs
+  // "Invoice" heading.
+  @Column({ name: 'vat_registered', type: 'boolean', default: false })
+  vatRegistered!: boolean;
 
   @Column({ name: 'reg_number', type: 'varchar', nullable: true })
-  regNumber!: string;
+  regNumber!: string | null;
 
   @Column({ name: 'logo_url', type: 'varchar', nullable: true })
-  logoUrl!: string;
+  logoUrl!: string | null;
 
   @Column({ name: 'business_type', type: 'varchar', nullable: true })
-  businessType!: string;
+  businessType!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  industry!: string;
+  industry!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  currency!: string;
+  currency!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  timezone!: string;
+  timezone!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  language!: string;
+  language!: string | null;
 
   @Column({ name: 'fiscal_year', type: 'varchar', nullable: true })
-  fiscalYear!: string;
+  fiscalYear!: string | null;
 
   // backend-gaps.md #7 — applied by InvoiceService.generateInvoiceNumber()
   // in place of the hardcoded 'INV-' prefix when set.
@@ -93,16 +101,16 @@ export class Business {
   defaultTaxRate!: number | null;
 
   @Column({ type: 'text', nullable: true })
-  address!: string;
+  address!: string | null;
 
   @Column({ name: 'contact_number', type: 'varchar', nullable: true })
-  contactNumber!: string;
+  contactNumber!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  email!: string;
+  email!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  website!: string;
+  website!: string | null;
 
   @Column({
     type: 'varchar',

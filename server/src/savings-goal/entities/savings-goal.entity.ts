@@ -6,6 +6,7 @@ import {
   OneToMany,
   JoinColumn,
   ValueTransformer,
+  Index,
 } from 'typeorm';
 import { Family } from 'src/families/entities/family.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
@@ -25,6 +26,7 @@ export enum SavingsGoalStatus {
 }
 
 @Entity('savings_goals')
+@Index(['familyId'])
 export class SavingsGoal {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

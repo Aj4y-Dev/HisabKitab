@@ -1,6 +1,7 @@
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PurchaseItemService } from './purchase-item.service';
+import { ProductCostSummaryRowDto } from './dto/product-cost-summary-row.dto';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
 import { BusinessRoleGuard } from 'src/common/access-control/business-role.guard';
 import { RequireBusinessRole } from 'src/common/access-control/business-roles.decorator';
@@ -44,6 +45,7 @@ export class PurchaseItemController {
   @RequireBusinessRole('OWNER', 'ADMIN')
   @RequiresFeature(FeatureKey.REPORTS)
   @RequiresPermission('reports', 'view')
+  @ApiResponse({ status: 200, type: ProductCostSummaryRowDto, isArray: true })
   @Get('reports/product-costs')
   getProductCostSummary(@Param('businessId') businessId: string) {
     return this.purchaseItemService.getProductCostSummary(businessId);

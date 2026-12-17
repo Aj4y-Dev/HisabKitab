@@ -5,6 +5,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/auth.entity';
 import { EmalOtp } from './entities/email-otp.entity';
 import { AccountSession } from './entities/account-session.entity';
+import { Business } from 'src/businesses/entities/business.entity';
+import { Family } from 'src/families/entities/family.entity';
+import { Staff } from 'src/staff/entities/staff.entity';
+import { FamilyMember } from 'src/family-members/entities/family-member.entity';
 import { AuthController } from './auth.controller';
 import { AccessTokenStrategy } from './strategies/access-token.strategy';
 import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
@@ -21,7 +25,15 @@ import jwtConfig from 'src/config/jwt.config';
 import { TenantSecurityEventsService } from './tenant-security-events.service';
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, EmalOtp, AccountSession]),
+    TypeOrmModule.forFeature([
+      User,
+      EmalOtp,
+      AccountSession,
+      Business,
+      Family,
+      Staff,
+      FamilyMember,
+    ]),
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

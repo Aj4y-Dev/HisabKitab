@@ -25,6 +25,7 @@ export enum AuditAction {
   PASSWORD_RESET = 'PASSWORD_RESET',
   SESSION_REVOKED = 'SESSION_REVOKED',
   EMAIL_CHANGE = 'EMAIL_CHANGE',
+  ACCOUNT_DELETED = 'ACCOUNT_DELETED',
   // No tenant 2FA feature exists yet (only platform admins have MFA) —
   // kept here so AuthService has somewhere to log it the moment one
   // ships, instead of needing another migration just for this.
@@ -67,6 +68,19 @@ export class AuditLog {
 
   @Column({ name: 'device_info', type: 'varchar', nullable: true })
   deviceInfo!: string | null;
+
+  // Mirrors AdminAuditLog's before/after (admin-audit/entities/
+  // admin-audit-log.entity.ts) — optional, populated by services that
+  // call AuditLogService.log() with a before/after snapshot (e.g.
+  // StaffService's permission-change routes) rather than by every
+  // caller. Still redacted the same way sensitive admin snapshots are
+  // (src/common/utils/redact.util.ts) wherever a caller might pass
+  // through a field that shouldn't be persisted.
+  @Column({ type: 'jsonb', nullable: true })
+  before!: Record<string, unknown> | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  after!: Record<string, unknown> | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

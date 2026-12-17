@@ -14,9 +14,21 @@ import {
 import { BillingCycle, SubscriptionStatus } from './enums';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { ScheduleDowngradeDto } from './dto/schedule-downgrade.dto';
 import { PlansService } from 'src/plans/plans.service';
 import { PlanType } from './enums';
 import { NotificationsService } from 'src/notifications/notifications.service';
+import { setRelation } from 'src/common/utils/relation.util';
+
+// backend-gaps.md #33: the `scheduledDowngrade` field on GET
+// /subscription/me, and the response of POST /subscription/downgrade.
+export interface ScheduledDowngradeView {
+  planId: string;
+  planType: PlanType;
+  planName: string;
+  billingCycle: BillingCycle;
+  effectiveAt: Date;
+}
 
 @Injectable()
 export class SubscriptionService {
@@ -178,7 +190,12 @@ export class SubscriptionService {
 
     if (planType) {
       const plan = await this.plansService.findByType(planType);
-      subscription.planId = plan.id;
+      // See docs/backend-overview.md's "Changing a relation" convention
+      // — `subscription` was fetched above (findByAccount) with
+      // `relations: { plan: true }`, so a scalar-only `planId` write
+      // would be silently ignored by save() in favor of the stale
+      // `plan` relation.
+      setRelation(subscription, 'plan', 'planId', plan);
     }
     if (billingCycle) subscription.billingCycle = billingCycle;
     if (startsAt) subscription.startsAt = new Date(startsAt);
@@ -218,6 +235,110 @@ export class SubscriptionService {
     });
 
     return saved;
+  }
+
+  /**
+   * backend-gaps.md #33: POST /subscription/downgrade — schedules a
+   * plan change for the CURRENT period's end rather than charging
+   * immediately. Reuses the exact `pendingPlanId`/`pendingBillingCycle`
+   * fields `activateFromPayment`'s own downgrade branch and
+   * `processExpiredSubscription` already read/apply at natural expiry
+   * (see those methods and the entity's own comment) — this is just a
+   * direct, no-payment-needed entry point into the same mechanism,
+   * since going to a cheaper plan has nothing to charge for up front.
+   * Refuses a same-or-pricier target (that's what checkout/upgrade is
+   * for) — this endpoint exists specifically so a downgrade never
+   * requires a gateway round trip.
+   */
+  async scheduleDowngrade(
+    accountId: string,
+    dto: ScheduleDowngradeDto,
+  ): Promise<{
+    message: string;
+    scheduledDowngrade: ScheduledDowngradeView;
+  }> {
+    const subscription = await this.findByAccount(accountId);
+    const newPlan = await this.plansService.findById(dto.planId);
+
+    const changeType = await this.classifyPlanChange(
+      subscription.planId,
+      newPlan.id,
+    );
+    if (changeType !== 'downgrade') {
+      throw new BadRequestException(
+        'This plan is not cheaper than your current one — use checkout to upgrade or renew instead.',
+      );
+    }
+
+    subscription.pendingPlanId = newPlan.id;
+    subscription.pendingBillingCycle = dto.billingCycle;
+    const saved = await this.subscriptionRepository.save(subscription);
+
+    await this.recordEvent({
+      subscriptionId: saved.id,
+      accountId,
+      eventType: SubscriptionEventType.PLAN_CHANGED,
+      fromPlanId: subscription.planId,
+      toPlanId: newPlan.id,
+      metadata: { reason: 'downgrade_scheduled' },
+    });
+
+    return {
+      message: `Your plan will change to ${newPlan.name} on ${saved.expiresAt.toISOString().slice(0, 10)}.`,
+      scheduledDowngrade: {
+        planId: newPlan.id,
+        planType: newPlan.type,
+        planName: newPlan.name,
+        billingCycle: dto.billingCycle,
+        effectiveAt: saved.expiresAt,
+      },
+    };
+  }
+
+  /** backend-gaps.md #33: POST /subscription/downgrade/cancel — undoes a scheduled downgrade. */
+  async cancelScheduledDowngrade(
+    accountId: string,
+  ): Promise<{ message: string }> {
+    const subscription = await this.findByAccount(accountId);
+
+    if (!subscription.pendingPlanId) {
+      throw new BadRequestException(
+        'There is no scheduled downgrade to cancel.',
+      );
+    }
+
+    const previousPendingPlanId = subscription.pendingPlanId;
+    subscription.pendingPlanId = null;
+    subscription.pendingBillingCycle = null;
+    const saved = await this.subscriptionRepository.save(subscription);
+
+    await this.recordEvent({
+      subscriptionId: saved.id,
+      accountId,
+      eventType: SubscriptionEventType.PLAN_CHANGED,
+      fromPlanId: previousPendingPlanId,
+      toPlanId: subscription.planId,
+      metadata: { reason: 'downgrade_cancelled' },
+    });
+
+    return { message: 'Scheduled downgrade cancelled.' };
+  }
+
+  /** backend-gaps.md #33: the `scheduledDowngrade` field on GET /subscription/me. */
+  async getScheduledDowngrade(
+    subscription: Subscription,
+  ): Promise<ScheduledDowngradeView | null> {
+    if (!subscription.pendingPlanId || !subscription.pendingBillingCycle) {
+      return null;
+    }
+    const plan = await this.plansService.findById(subscription.pendingPlanId);
+    return {
+      planId: plan.id,
+      planType: plan.type,
+      planName: plan.name,
+      billingCycle: subscription.pendingBillingCycle,
+      effectiveAt: subscription.expiresAt,
+    };
   }
 
   /**

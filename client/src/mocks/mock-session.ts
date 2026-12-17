@@ -31,4 +31,5 @@ export const MOCK_ADMIN_PROFILE = {
   mfaEnabled: true,
   isActive: true,
   lastLoginAt: new Date().toISOString(),
+  permissions: ["*:*"],
 };

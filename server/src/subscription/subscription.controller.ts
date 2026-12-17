@@ -17,6 +17,7 @@ import {
 import { SubscriptionService } from './subscription.service';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { Subscription } from './entities/subscription.entity';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthUser } from '../auth/types/auth-user.type';
@@ -36,7 +37,11 @@ export class SubscriptionController {
   constructor(private readonly subscriptionService: SubscriptionService) {}
 
   @ApiOperation({ summary: "Get the current user's subscription" })
-  @ApiResponse({ status: 200, description: 'Subscription found' })
+  @ApiResponse({
+    status: 200,
+    description: 'Subscription found',
+    type: Subscription,
+  })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Get()
   findMine(@CurrentUser() user: AuthUser) {
@@ -50,6 +55,7 @@ export class SubscriptionController {
   @ApiResponse({
     status: 201,
     description: 'Subscription created successfully',
+    type: Subscription,
   })
   @ApiResponse({ status: 403, description: 'Platform admin access required' })
   @ApiResponse({
@@ -68,6 +74,7 @@ export class SubscriptionController {
   @ApiResponse({
     status: 200,
     description: 'Subscription upgraded successfully',
+    type: Subscription,
   })
   @ApiResponse({ status: 403, description: 'Platform admin access required' })
   @ApiResponse({ status: 404, description: 'No subscription found' })
@@ -80,6 +87,7 @@ export class SubscriptionController {
   @ApiResponse({
     status: 200,
     description: 'Subscription cancelled successfully',
+    type: Subscription,
   })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Delete()

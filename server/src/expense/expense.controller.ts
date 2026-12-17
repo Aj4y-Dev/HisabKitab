@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ExpenseService } from './expense.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { CategorySummaryRowDto } from './dto/category-summary.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { AuthUser } from 'src/auth/types/auth-user.type';
 import { BusinessAccessGuard } from 'src/common/access-control/business-access.guard';
@@ -50,6 +51,7 @@ export class ExpenseController {
     return this.expenseService.findAll(businessId, from, to);
   }
 
+  @ApiResponse({ status: 200, type: CategorySummaryRowDto, isArray: true })
   @Get('summary')
   getCategorySummary(
     @Param('businessId') businessId: string,

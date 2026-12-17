@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
+  Param,
   Post,
   Get,
   Req,
@@ -20,6 +22,10 @@ import { AdminAuthService } from './admin-auth.service';
 import { AdminLoginDto } from './dto/admin-login.dto';
 import { AdminVerifyMfaDto } from './dto/admin-verify-mfa.dto';
 import { AdminChangePasswordDto } from './dto/admin-change-password.dto';
+import { AdminSessionDto } from './dto/admin-session.dto';
+import { AdminAuditTarget } from 'src/admin-audit/decorators/admin-audit-target.decorator';
+import { AdminAuditNoTarget } from 'src/admin-audit/decorators/admin-audit-no-target.decorator';
+import { AdminSession } from './entities/admin-session.entity';
 import { AdminRoute } from 'src/auth/decorators/admin-route.decorator';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { AdminRefreshGuard } from './guards/admin-refresh.guard';
@@ -64,6 +70,9 @@ export class AdminAuthController {
     description: 'Password accepted — MFA step required',
   })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
+  @AdminAuditNoTarget(
+    'Runs before any admin session/token exists, so there is no caller to attribute a before-load to, and the target is found by email, not a route :id.',
+  )
   @Post('login')
   login(@Body() dto: AdminLoginDto) {
     return this.adminAuthService.login(dto);
@@ -78,6 +87,9 @@ export class AdminAuthController {
     status: 200,
     description: 'Secret + otpauth URL for a QR code',
   })
+  @AdminAuditNoTarget(
+    "Mutates the calling admin's own record, keyed by the token's sub, not a route :id.",
+  )
   @Post('setup-mfa')
   setupMfa(@CurrentAdmin() admin: AdminUser) {
     return this.adminAuthService.setupMfa(admin.id);
@@ -98,6 +110,9 @@ export class AdminAuthController {
     description: 'MFA verified — access token + refresh cookie issued',
   })
   @ApiResponse({ status: 401, description: 'Invalid MFA code' })
+  @AdminAuditNoTarget(
+    "Mutates the calling admin's own record and creates their session, keyed by the token's sub, not a route :id.",
+  )
   @Post('verify-mfa')
   async verifyMfa(
     @CurrentAdmin() admin: AdminUser,
@@ -130,6 +145,9 @@ export class AdminAuthController {
     status: 401,
     description: 'Invalid, revoked, or idle-expired session',
   })
+  @AdminAuditNoTarget(
+    "Rotates the calling admin's own session, keyed by the refresh cookie, not a route :id.",
+  )
   @Post('refresh')
   async refresh(
     @Req()
@@ -157,6 +175,9 @@ export class AdminAuthController {
   @UseGuards(AdminJwtGuard)
   @ApiOperation({ summary: 'Log out the current admin session' })
   @ApiResponse({ status: 200, description: 'Logged out successfully' })
+  @AdminAuditNoTarget(
+    "Revokes the calling admin's own session, keyed by the refresh cookie, not a route :id.",
+  )
   @Post('logout')
   async logout(
     @CurrentAdmin() admin: AdminUser,
@@ -180,10 +201,41 @@ export class AdminAuthController {
 
   @ApiBearerAuth()
   @UseGuards(AdminJwtGuard)
-  @ApiOperation({ summary: 'Current admin profile' })
+  @ApiOperation({ summary: 'Current admin profile and effective permissions' })
   @Get('me')
   me(@CurrentAdmin() admin: AdminUser) {
     return this.adminAuthService.me(admin.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  @ApiOperation({ summary: "List the current admin's active sessions" })
+  @ApiResponse({ status: 200, type: AdminSessionDto, isArray: true })
+  @Get('sessions')
+  listSessions(@CurrentAdmin() admin: AdminUser) {
+    return this.adminAuthService.listSessions(admin.id, admin.sid);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  @ApiOperation({
+    summary:
+      "Revoke one of the current admin's sessions (e.g. sign out another device)",
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      "Can't revoke the session making this request — use Logout instead",
+  })
+  @ApiResponse({ status: 404, description: 'Session not found' })
+  @AdminAuditTarget({ entity: AdminSession })
+  @Delete('sessions/:id')
+  async revokeSession(
+    @CurrentAdmin() admin: AdminUser,
+    @Param('id') id: string,
+  ) {
+    await this.adminAuthService.revokeSession(admin.id, id, admin.sid);
+    return { message: 'Session revoked.' };
   }
 
   @ApiBearerAuth()
@@ -192,6 +244,9 @@ export class AdminAuthController {
     summary: 'Change the current admin password (revokes all other sessions)',
   })
   @ApiResponse({ status: 200, description: 'Password changed successfully' })
+  @AdminAuditNoTarget(
+    "Mutates the calling admin's own record, keyed by the token's sub, not a route :id.",
+  )
   @Post('change-password')
   async changePassword(
     @CurrentAdmin() admin: AdminUser,

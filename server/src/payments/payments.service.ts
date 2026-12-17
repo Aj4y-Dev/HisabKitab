@@ -21,6 +21,12 @@ import { NotificationsService } from 'src/notifications/notifications.service';
 import { User } from 'src/auth/entities/auth.entity';
 import { BillingCycle } from 'src/subscription/enums';
 import paymentGatewaysConfig from 'src/config/payment-gateways.config';
+import { PaymentHistoryQueryDto } from './dto/payment-history-query.dto';
+import { PaymentHistoryEntryDto } from './dto/payment-history-entry.dto';
+import {
+  PaginatedResult,
+  paginate,
+} from 'src/common/pagination/paginated-result.interface';
 
 const PENDING_EXPIRY_MS = 60 * 60 * 1000;
 
@@ -40,6 +46,29 @@ export interface CallbackOutcome {
   success: boolean;
   /** Short, non-sensitive code — safe to put in a redirect query string. */
   reason?: string;
+}
+
+// backend-gaps.md #33: GET /subscription/payments(/:id) view model — a
+// receipt/history row, never the raw entity (rawVerificationResponse is
+// never serialized, same rule AdminPaymentsService's own view follows).
+// Not tracked as its own column today — a real failureReason detail
+// only ever lives in rawVerificationResponse, which this view
+// deliberately never exposes. Always null until a dedicated column
+// exists.
+function toHistoryEntry(payment: Payment): PaymentHistoryEntryDto {
+  return {
+    id: payment.id,
+    orderId: payment.orderId,
+    planId: payment.planId,
+    planName: payment.plan?.name ?? '',
+    billingCycle: payment.billingCycle,
+    gateway: payment.gateway,
+    amount: Number(payment.amount),
+    status: payment.status,
+    failureReason: null,
+    createdAt: payment.createdAt,
+    completedAt: payment.verifiedAt,
+  };
 }
 
 @Injectable()
@@ -385,6 +414,40 @@ export class PaymentsService {
       where: { id: paymentId },
     });
     return { status: refreshed.status, success: outcome.success };
+  }
+
+  /** backend-gaps.md #33: GET /subscription/payments — paginated, own account only. */
+  async findHistoryForAccount(
+    accountId: string,
+    query: PaymentHistoryQueryDto,
+  ): Promise<PaginatedResult<PaymentHistoryEntryDto>> {
+    const { page, limit } = query;
+    const [rows, total] = await this.paymentRepo.findAndCount({
+      where: { accountId },
+      relations: { plan: true },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    const data = await Promise.all(
+      rows.map(async (row) => toHistoryEntry(await this.expireIfStale(row))),
+    );
+    return paginate(data, total, page, limit);
+  }
+
+  /** backend-gaps.md #33: GET /subscription/payments/:id — own account only. */
+  async findHistoryEntryForAccount(
+    accountId: string,
+    paymentId: string,
+  ): Promise<PaymentHistoryEntryDto> {
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId, accountId },
+      relations: { plan: true },
+    });
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+    return toHistoryEntry(await this.expireIfStale(payment));
   }
 
   /**

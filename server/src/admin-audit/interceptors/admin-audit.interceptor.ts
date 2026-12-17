@@ -7,14 +7,29 @@ import {
 } from '@nestjs/common';
 import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityTarget, ObjectLiteral } from 'typeorm';
 import { Observable } from 'rxjs';
 import { concatMap } from 'rxjs/operators';
 import { Request } from 'express';
 import { AdminAuditService } from '../admin-audit.service';
-import { ADMIN_AUDIT_TARGET_KEY } from '../decorators/admin-audit-target.decorator';
+import {
+  ADMIN_AUDIT_TARGET_KEY,
+  AdminAuditTargetOptions,
+} from '../decorators/admin-audit-target.decorator';
 import { ADMIN_NO_AUDIT_KEY } from '../decorators/admin-no-audit.decorator';
 import { IS_ADMIN_ROUTE_KEY } from 'src/auth/decorators/admin-route.decorator';
 import { extractRequestMeta } from 'src/common/utils/request-meta.util';
+import { redactSensitive } from 'src/common/utils/redact.util';
+import type { AuditableRequest } from '../types/auditable-request.type';
+
+function entityName(entity: EntityTarget<ObjectLiteral>): string {
+  if (typeof entity === 'function') {
+    return entity.name;
+  }
+  return typeof entity === 'string' ? entity : 'Entity';
+}
 
 /**
  * Registered globally (APP_INTERCEPTOR, see AdminAuditModule) rather than
@@ -31,10 +46,25 @@ import { extractRequestMeta } from 'src/common/utils/request-meta.util';
  * Skipped for GET/HEAD successes (routine reads aren't audit events) —
  * failures on those still get logged, just by the filter, not here.
  *
- * "before" state: a handler/service may set `request.auditBefore = {...}`
- * synchronously during its own execution — read once the handler's
- * Observable resolves. Nothing yet sets it (no account/workspace
- * mutations exist yet); later phases' mutations will.
+ * "before"/"after" state, two ways:
+ *
+ *  1. Automatic — a route carrying @AdminAuditTarget({ entity, idParam })
+ *     gets its target entity loaded (by primary key, then redacted) once
+ *     before the handler runs and again after it succeeds. This is the
+ *     default for every admin mutation now; no per-service snapshot code
+ *     needed.
+ *  2. Manual override — a handler/service may still set
+ *     `request.auditBefore`/`request.auditAfter` itself (synchronously
+ *     during its own execution, read once the handler's Observable
+ *     resolves), which wins over the automatic load every time.
+ *     AdminAccountsService does this because it needs a computed
+ *     `status` field the raw User row doesn't have — see
+ *     AuditableRequest's own doc comment.
+ *
+ * `auditAfter` (manual or automatic) is optional on top of both of the
+ * above; when neither applies, the raw response body is logged as
+ * `after` instead (the original behavior, still correct for a handler
+ * whose response is already the right shape to log).
  *
  * Not fire-and-forget: `concatMap` awaits AdminAuditService.log() (which
  * itself retries with backoff) before the response is allowed to
@@ -46,9 +76,37 @@ export class AdminAuditInterceptor implements NestInterceptor {
   constructor(
     private readonly reflector: Reflector,
     private readonly adminAuditService: AdminAuditService,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  /**
+   * Loads one row of `options.entity` by primary key and redacts it —
+   * used for both the before (pre-mutation) and after (post-mutation)
+   * automatic snapshots. Never throws: a lookup failure (bad id, entity
+   * renamed, whatever) degrades to a `null` snapshot rather than ever
+   * breaking the real request it's riding along with — same principle
+   * as AdminAuditService.log's own retry-then-swallow.
+   */
+  private async loadAuditSnapshot(
+    entity: EntityTarget<ObjectLiteral>,
+    id: string | undefined,
+  ): Promise<Record<string, unknown> | null> {
+    if (!id) {
+      return null;
+    }
+    try {
+      const repo = this.dataSource.getRepository(entity);
+      const row = await repo.findOne({ where: { id } });
+      return row ? redactSensitive(row) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Promise<Observable<any>> {
     const isAdminRoute = this.reflector.getAllAndOverride<boolean>(
       IS_ADMIN_ROUTE_KEY,
       [context.getHandler(), context.getClass()],
@@ -71,11 +129,13 @@ export class AdminAuditInterceptor implements NestInterceptor {
       return next.handle();
     }
 
+    const auditTarget = this.reflector.getAllAndOverride<
+      AdminAuditTargetOptions | undefined
+    >(ADMIN_AUDIT_TARGET_KEY, [context.getHandler(), context.getClass()]);
     const targetType =
-      this.reflector.getAllAndOverride<string>(ADMIN_AUDIT_TARGET_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]) ?? context.getClass().name.replace(/Controller$/, '');
+      auditTarget?.targetType ??
+      (auditTarget ? entityName(auditTarget.entity) : undefined) ??
+      context.getClass().name.replace(/Controller$/, '');
 
     const { ipAddress, deviceInfo } = extractRequestMeta(req);
     // adminUser is set by AdminJwtGuard/AdminMfaPendingGuard;
@@ -91,7 +151,8 @@ export class AdminAuditInterceptor implements NestInterceptor {
       typeof req.body === 'object' && req.body && 'reason' in req.body
         ? String((req.body as Record<string, unknown>).reason)
         : null;
-    const paramId = (req.params as Record<string, string>)?.id;
+    const idParamName = auditTarget?.idParam ?? 'id';
+    const paramId = (req.params as Record<string, string>)?.[idParamName];
 
     // Nest hasn't written the real HTTP status by the time a success
     // tap() fires (that happens in Nest's own subscriber, after every
@@ -101,6 +162,20 @@ export class AdminAuditInterceptor implements NestInterceptor {
     const successStatus =
       this.reflector.get<number>(HTTP_CODE_METADATA, context.getHandler()) ??
       (req.method === 'POST' ? HttpStatus.CREATED : HttpStatus.OK);
+
+    const auditableReq = req as AuditableRequest;
+
+    // Automatic "before" — loaded now, ahead of the handler running, so
+    // it reflects the row's state strictly pre-mutation. A no-op if the
+    // route carries no @AdminAuditTarget(), or if the handler/service
+    // already set auditBefore itself (manual wins — see this class's
+    // own doc comment).
+    if (auditTarget && paramId && auditableReq.auditBefore === undefined) {
+      auditableReq.auditBefore = await this.loadAuditSnapshot(
+        auditTarget.entity,
+        paramId,
+      );
+    }
 
     return next.handle().pipe(
       concatMap(async (responseBody: unknown) => {
@@ -114,13 +189,32 @@ export class AdminAuditInterceptor implements NestInterceptor {
             ? String(bodyId)
             : null);
 
+        // Automatic "after" — same entity, re-read post-mutation. Uses
+        // targetId (falls back to the response body's own `id` for a
+        // creation route with no :id param, e.g. admin invite) rather
+        // than paramId alone. Gated on targetId being resolvable at
+        // all: a route with neither a :id param nor an `id` in its
+        // response body (e.g. accept-invite) has nothing for this to
+        // key off, and must fall through to logging the raw response
+        // body instead — not silently claim `auditAfter` as `null`,
+        // which would erase that fallback.
+        if (auditTarget && targetId && auditableReq.auditAfter === undefined) {
+          auditableReq.auditAfter = await this.loadAuditSnapshot(
+            auditTarget.entity,
+            targetId,
+          );
+        }
+
         await this.adminAuditService.log({
           adminId,
           action,
           targetType,
           targetId,
-          before: (req as Request & { auditBefore?: unknown }).auditBefore,
-          after: responseBody,
+          before: auditableReq.auditBefore,
+          after:
+            'auditAfter' in auditableReq
+              ? auditableReq.auditAfter
+              : responseBody,
           reason,
           ipAddress,
           userAgent: deviceInfo,

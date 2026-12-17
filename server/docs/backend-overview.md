@@ -248,6 +248,86 @@ pnpm run test
 pnpm run test:e2e
 ```
 
+## Coding conventions
+
+**Changing a relation: never assign the scalar FK column alone on an
+entity that was loaded with that relation.** Most entities here map a
+`ManyToOne` both ways — a plain scalar column (`budget.memberId`) and
+the `@JoinColumn`-backed relation object (`budget.member`) pointing at
+the same underlying column. If a row was fetched with that relation
+included (`relations: { member: true }`, `leftJoinAndSelect`, or
+`eager: true`) and a handler then does `budget.memberId = newId` and
+calls `save()`, TypeORM resolves the FK column from the **relation**
+object at save time, not the scalar — so the reassignment silently
+no-ops and the old value stays in the database, even though the
+in-memory object (and therefore the HTTP response) looks correct. This
+bug shipped twice independently
+(`AdminManagementService.changeRole`, `BillService.markAsPaid`) and
+was then found by audit in four more places (`BudgetService`,
+`LoanService`, `FamilyExpenseService`, `SavingsGoalService`,
+`SubscriptionService.upgrade`) — see
+`test/typeorm-relation-fk-regression.e2e-spec.ts`. Three ways to avoid
+it, in order of preference:
+
+1. **Keep both in sync, using `setRelation` from
+   `src/common/utils/relation.util.ts`** —
+   `setRelation(budget, 'member', 'memberId', member)` sets both
+   `budget.member` and `budget.memberId` from one value in one call,
+   so there's no way to update one and forget the other. `related` is
+   either the full related entity if you already have it, or a
+   minimal `{ id }` reference when you don't (TypeORM only needs the
+   primary key to resolve the FK) — pass `null` to clear a nullable
+   relation. **Always use this helper, including on a plain
+   `entity.fooId = x` reassignment** (not just after
+   `Object.assign(entity, dto)`) — a hand-written
+   `entity.foo = x; entity.fooId = x.id;` pair is exactly the shape
+   that already regressed twice before this helper existed. This is
+   what every fix above does now.
+2. **Don't load the relation you're not displaying.** If the handler
+   never needs the related object, fetch the row with a plain
+   `findOne({ where })` — no `relations` — so there's nothing stale to
+   conflict with the scalar. Most `findOne()`s that back a simple PATCH
+   already do this; the risk is specifically a `findOne()` written for
+   a GET response (which legitimately wants the relation loaded) being
+   reused by an `update()` that also reassigns that FK.
+3. **Or skip entity hydration entirely for the FK change** — a
+   `repository.update(id, { memberId: newId })` or
+   `createQueryBuilder().update(Entity).set({ memberId: newId })`
+   writes the column directly with no entity/relation involved, so
+   there's nothing to go stale. Prefer option 1 when the handler
+   already has the full entity loaded for other reasons (validation,
+   returning it in the response); reach for this when it doesn't.
+
+Before merging any change that reassigns a `*Id` field on an entity
+variable: check whether that same variable's `find`/`findOne` call
+included the corresponding relation. If it did, confirm the relation
+object is also being kept in sync via `setRelation` (or deliberately
+isn't being loaded in the first place).
+
+**This is also checked automatically, two ways:**
+- `local/no-stale-relation-fk` (`eslint-rules/no-stale-relation-fk.js`,
+  warn-level) flags a plain `entity.fooId = x` reassignment when the
+  class also loads a `foo` relation somewhere and never reassigns
+  `foo` itself (directly, or via `setRelation(entity, 'foo', ...)`,
+  which it also recognizes). Syntactic and class-scoped, so it can
+  false-positive on two genuinely unrelated entities in one class that
+  happen to share a relation name — a finding is a prompt to go look,
+  not proof.
+- `src/common/utils/relation-safety.static-check.spec.ts` (runs with
+  `pnpm run test`, the unit suite) catches the shape the ESLint rule
+  can't: `Object.assign(entity, dto)`, which never names the field
+  it's about to reassign in the source text at all — only on `dto`'s
+  *type*. Using the real TypeScript checker (not a regex) to resolve
+  that type, it fails the build if any `Object.assign` call's DTO has
+  an FK-shaped field (`fooId`, or `paidBy`/`performedBy`/`createdBy`)
+  matching a real relation (`foo`) on the entity, with no
+  `setRelation(entity, 'foo', ...)` call covering it in the same
+  function. If a field genuinely should never be reassignable via
+  PATCH, remove it from the Update DTO instead (as
+  `UpdateAllowanceDto`/`UpdateFamilyIncomeDto` already do for
+  `childId`/`parentId`/`memberId`) rather than leaving it to silently
+  no-op.
+
 Every migration is checked for drift before being considered done:
 `pnpm run typeorm -- migration:generate -d src/data-source.ts --check src/migrations/DriftCheck`
 should print "No changes in database schema were found" against dev

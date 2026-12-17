@@ -36,6 +36,14 @@ import {
 } from './tenant-security-events.service';
 import { throwAccountSuspended } from './account-suspended.util';
 import { SubscriptionService } from 'src/subscription/subscription.service';
+import { Business } from 'src/businesses/entities/business.entity';
+import { Family } from 'src/families/entities/family.entity';
+import { Staff } from 'src/staff/entities/staff.entity';
+import { FamilyMember } from 'src/family-members/entities/family-member.entity';
+import { NotificationsService } from 'src/notifications/notifications.service';
+import { DeleteAccountDto } from './dto/delete-account.dto';
+import { getAccountPurgeDays } from 'src/jobs/account-purge.config';
+import { suspendOwnedWorkspacesAndNotify } from 'src/common/utils/suspend-owned-workspaces.util';
 
 export interface AuthRequestMeta extends SecurityEventMeta {
   userAgent: string | null;
@@ -58,6 +66,18 @@ export class AuthService {
     @InjectRepository(AccountSession)
     private readonly sessionRepository: Repository<AccountSession>,
 
+    @InjectRepository(Business)
+    private readonly businessRepository: Repository<Business>,
+
+    @InjectRepository(Family)
+    private readonly familyRepository: Repository<Family>,
+
+    @InjectRepository(Staff)
+    private readonly staffRepository: Repository<Staff>,
+
+    @InjectRepository(FamilyMember)
+    private readonly familyMemberRepository: Repository<FamilyMember>,
+
     private readonly jwtService: JwtService,
 
     private readonly mailService: MailService,
@@ -65,6 +85,8 @@ export class AuthService {
     private readonly securityEventsService: TenantSecurityEventsService,
 
     private readonly subscriptionService: SubscriptionService,
+
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   // Private Helper Methods
@@ -672,6 +694,81 @@ export class AuthService {
     await this.securityEventsService.recordPasswordChange(userId, meta);
 
     return { message: 'Password changed successfully.' };
+  }
+
+  /**
+   * backend-gaps.md #38 — tenant self-service "delete my account".
+   * Typed email + password re-entry is the two-factor confirmation for
+   * this (no separate "reason" field like the admin-triggered version
+   * takes). Reuses the exact same soft-delete mechanics as
+   * AdminAccountsService.softDelete: a 30-day grace period, every owned
+   * business/family suspended immediately (their other
+   * staff/family members notified), and every active session revoked
+   * right away rather than waiting for token expiry.
+   */
+  async deleteOwnAccount(
+    userId: string,
+    dto: DeleteAccountDto,
+    meta: SecurityEventMeta,
+  ): Promise<{ message: string }> {
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.id = :id', { id: userId })
+      .getOne();
+
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedException();
+    }
+    // Reachable despite every session being revoked on delete: the
+    // deleting session's own token stays valid for up to
+    // AccountStatusService's 30s positive-result cache window, so a
+    // repeat call on that same token within that window must still be
+    // rejected cleanly rather than re-running the whole deletion.
+    if (user.deletedAt) {
+      throw new BadRequestException('Account is already deleted');
+    }
+    if (user.email.toLowerCase() !== dto.email.toLowerCase()) {
+      throw new BadRequestException("Email doesn't match your account's email");
+    }
+    const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Password is incorrect');
+    }
+
+    const now = new Date();
+    const purgeDate = new Date(
+      now.getTime() + getAccountPurgeDays() * 24 * 60 * 60 * 1000,
+    );
+
+    user.deletedAt = now;
+    user.deletedReason = 'Self-service deletion requested by account holder';
+    user.deletedBy = userId;
+    await this.userRepository.save(user);
+
+    await this.sessionRepository.update(
+      { userId, revokedAt: IsNull() },
+      { revokedAt: now },
+    );
+
+    await suspendOwnedWorkspacesAndNotify(
+      {
+        businessRepo: this.businessRepository,
+        familyRepo: this.familyRepository,
+        staffRepo: this.staffRepository,
+        familyMemberRepo: this.familyMemberRepository,
+        userRepo: this.userRepository,
+        notificationsService: this.notificationsService,
+      },
+      userId,
+      purgeDate,
+    );
+
+    await this.securityEventsService.recordAccountDeletion(userId, meta);
+
+    return {
+      message: `Your account has been deleted. It will be permanently removed in ${getAccountPurgeDays()} days unless you contact support to restore it.`,
+    };
   }
 
   async logout(

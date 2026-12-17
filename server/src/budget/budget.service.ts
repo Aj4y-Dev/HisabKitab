@@ -12,6 +12,7 @@ import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { FamilyViewer } from 'src/common/access-control/family-access.service';
 import { visibleBudgets } from 'src/common/access-control/family-privacy.util';
+import { setRelation } from 'src/common/utils/relation.util';
 
 @Injectable()
 export class BudgetService {
@@ -26,7 +27,7 @@ export class BudgetService {
 
   async create(familyId: string, dto: CreateBudgetDto): Promise<Budget> {
     if (dto.memberId) {
-      await this.assertMemberBelongsToFamily(dto.memberId, familyId);
+      await this.getMemberBelongingToFamily(dto.memberId, familyId);
     }
 
     if (dto.endDate && dto.endDate < dto.startDate) {
@@ -64,11 +65,19 @@ export class BudgetService {
   ): Promise<Budget> {
     const budget = await this.findOne(id, familyId);
 
+    Object.assign(budget, dto);
+    // See docs/backend-overview.md's "Changing a relation" convention
+    // — `budget` was fetched above with `relations: { member: true }`,
+    // so Object.assign's scalar-only `memberId` write must be paired
+    // with this or it's silently ignored by save().
     if (dto.memberId) {
-      await this.assertMemberBelongsToFamily(dto.memberId, familyId);
+      const member = await this.getMemberBelongingToFamily(
+        dto.memberId,
+        familyId,
+      );
+      setRelation(budget, 'member', 'memberId', member);
     }
 
-    Object.assign(budget, dto);
     return this.budgetRepo.save(budget);
   }
 
@@ -143,17 +152,18 @@ export class BudgetService {
     };
   }
 
-  private async assertMemberBelongsToFamily(
+  private async getMemberBelongingToFamily(
     memberId: string,
     familyId: string,
-  ): Promise<void> {
-    const exists = await this.familyMemberRepo.exists({
+  ): Promise<FamilyMember> {
+    const member = await this.familyMemberRepo.findOne({
       where: { id: memberId, family_id: familyId },
     });
-    if (!exists) {
+    if (!member) {
       throw new BadRequestException(
         `Member ${memberId} does not belong to this family`,
       );
     }
+    return member;
   }
 }

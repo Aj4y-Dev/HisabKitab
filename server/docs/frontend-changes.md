@@ -2,6 +2,324 @@
 
 Running list of every backend API change the frontend needs to know about, from the audit-remediation work onward. Updated at the end of every phase — newest phase at the top.
 
+## Phase 24 (backend-gaps.md remediation, final group item 3 — full Swagger response typing)
+
+**`client/src/api/manual-types.ts` can be deleted once the client
+regenerates** — every tenant route now has a real, typed Swagger
+response (gap #10), and `Business`/`Family`'s nullable string fields
+are now typed `nullable: true` instead of forcing a `""` workaround
+for `null` (gap #11). See `client/docs/backend-gaps.md` #10/#11 for
+the full list of touched routes/fields — nothing here changes response
+*shapes*, only their documented types, except:
+
+- Several `void`-returning POST/DELETE routes (`suppliers/:id/
+  adjustment`, the customer purchase/credit-purchase/payment trio,
+  `staff/:staffId/permissions/:id` delete, `families/:familyId/
+  members/:id` delete) now correctly respond `204` instead of an
+  undocumented `200`/`201` with an empty body — if any client code
+  checks the exact status code on these (rather than just
+  success/failure), it needs updating to expect `204`.
+- `GET /businesses` and `GET /families` now have a real documented
+  response type (`BusinessWithMyRoleDto`/`FamilyWithMyRoleDto` —
+  the entity's own fields plus `myRole`) instead of an untyped list.
+
+## Phase 23 (backend-gaps.md remediation, final group item 2 — reports aggregate endpoints)
+
+New `GET` routes, one per Reports-page tab, replacing the single mock
+aggregate (`GET businesses/:businessId/reports?from=&to=`):
+
+- `businesses/:businessId/reports/sales-summary?from=&to=&groupBy=day|week|month`
+- `businesses/:businessId/reports/product-performance?from=&to=`
+- `businesses/:businessId/reports/profit-estimate?from=&to=` — **OWNER/ADMIN only**, unlike every other report here (margin-sensitive, same restriction as the existing product-costs report)
+- `businesses/:businessId/reports/receivables-aging` — aged from invoice **creation date**, not a due date (the real `Invoice` entity has none)
+- `businesses/:businessId/reports/payables-by-supplier`
+- `businesses/:businessId/reports/expenses-by-category?from=&to=`
+- `families/:familyId/reports/monthly-summary?from=&to=`
+- `families/:familyId/reports/income?from=&to=` — `{ bySource, byMember }`
+- `families/:familyId/reports/expenses-by-category?from=&to=`
+- `families/:familyId/reports/budget-vs-actual`
+- `families/:familyId/reports/debt-overview`
+
+All gated by `reports_enabled` (same `FeatureKey.REPORTS` flag);
+business routes also need `reports:view`; family routes also need
+`family_module_enabled`. Every family report follows the same
+privacy rules as the rest of the family workspace — a child gets
+empty/zero results on all five, an adult's numbers can differ from an
+admin's (see backend-gaps.md #24 for exactly how, especially the
+`monthly-summary` income figure under `PRIVATE` privacy mode).
+
+No single combined aggregate exists — the Reports page needs one
+fetch per tab now instead of one fetch for everything.
+
+## Phase 22 (backend-gaps.md remediation, final group item 1 — staff permission editing)
+
+**`PUT /staff/:staffId/permissions`** and **`POST /staff/:staffId/
+permissions/reset-to-role-defaults`** — new, both **OWNER-only**
+(a deliberate deviation from the original ask of "owner or a
+`staff:manage` grant" — see `client/docs/backend-gaps.md` #25 for the
+privilege-escalation reasoning; there's no `staff:manage` action in
+the real catalog either, just `staff:edit`, which is exactly the
+permission that can't safely be allowed to edit permissions).
+
+`PUT` takes the staff member's **full** grant list — anything omitted
+ends up ungranted, `400` on any resource:action pair the catalog
+doesn't recognize. `POST .../reset-to-role-defaults` replaces the
+whole set with the preset for the member's current `role` string,
+`400` if the role has no known preset. Both take effect immediately
+(no caching anywhere in this system) and write an audit log entry
+with a before/after snapshot of the granted set.
+
+One thing to reconcile with the client's own `role-presets.ts`: the
+server's presets only grant resource:action pairs that exist in the
+real `PERMISSION_CATALOG` — `expenses`/`settings` resources and
+`invoices:edit_price`/`invoices:cancel`/`khata:adjust`/
+`suppliers:adjust` actions the client file references don't exist on
+the backend yet, so a role preset applied server-side will look
+"smaller" than the client mock's version of the same role until the
+catalog itself grows those.
+
+## Phase 21 (backend-gaps.md remediation, priority group 2 item 6 — global search)
+
+**`GET /businesses/:businessId/search`** and **`GET /families/
+:familyId/search`** — new, `?q=`, `{ groups: [] }` for an empty/missing
+`q`, else `{ groups: { type, label, items: { id, type, title,
+subtitle, href }[] }[] }` with empty groups dropped from the array.
+
+Two things the client-side command palette needs to account for:
+
+1. **No `page`/`action` groups** — keep building those from the
+   existing nav/quick-action config client-side and merge them
+   alongside this endpoint's groups, exactly as before.
+2. **Family search also returns `income` and `loan` groups** that the
+   original mock didn't have. Render them if useful, or filter them
+   out client-side if not — they're privacy-filtered the same as
+   every other family resource either way (entirely absent from the
+   response for a child viewer).
+
+Business groups: `product`, `customer`, `invoice`, `supplier`,
+`purchase` (titled by **supplier name**, not a purchase number — the
+real `Purchase` entity has none). Family groups: `member`, `bill`,
+`goal`, `income`, `loan`.
+
+## Phase 20 (backend-gaps.md remediation, priority group 2 item 5 — tenant self-delete)
+
+**`POST /auth/delete-account`** — new, body `{ email, password }`.
+`400` if the email doesn't match the caller's own account, `401` if
+the password is wrong, else `201` with `{ message }`. Starts the same
+30-day grace period as the admin-triggered delete: every business/
+family the account owns is suspended immediately (their other staff/
+family members get a notification), every one of the account's
+sessions is revoked right away, and the account itself is locked out
+exactly like a non-existent one.
+
+One nuance for the Settings > Security "delete my account" flow: the
+token making this very call can still be used for one more request
+within ~30 seconds afterward (an existing, documented
+`AccountStatusGuard` caching behavior, not specific to this endpoint)
+— if the UI retries the delete call for any reason in that window, it
+gets `400` ("Account is already deleted"), not a second success. Treat
+that as "already done," not an error to surface. A fresh login attempt
+right after is rejected immediately with `401` either way.
+
+## Phase 19 (backend-gaps.md remediation, priority group 2 item 4 — account security events)
+
+**`GET /auth/security-events`** — new, paginated (`page`/`limit`),
+optional `action` filter (one of `LOGIN` / `LOGIN_FAILED` /
+`LOGIN_NEW_DEVICE` / `PASSWORD_CHANGE` / `PASSWORD_RESET` /
+`SESSION_REVOKED` / `EMAIL_CHANGE` — `400` for anything else). Own
+account only. `{ data: { id, action, ipAddress: string | null, device:
+string | null, createdAt }[]; meta: { page, limit, total } }`.
+
+Two things to know when wiring the Settings > Activity Log page:
+`LOGIN_FAILED` rows are written with no `actorId` (privacy — a failed
+attempt never records which account was targeted), so they'll never
+appear in any account's own feed despite being a valid filter value. And
+a brand-new account's very first login writes both `LOGIN` and
+`LOGIN_NEW_DEVICE` (nothing to compare the device against yet) — don't
+treat that as a bug if a fresh test account's feed has two rows for one
+login.
+
+## Phase 18 (backend-gaps.md remediation, priority group 2 item 3 — payment history + scheduled downgrade)
+
+Three new endpoints on `CheckoutController` (mounted at singular
+`subscription` — self-service billing, no payment required for these
+three):
+
+- **`GET /subscription/payments`** — paginated (`page`/`limit` query),
+  newest first, caller's own payments only. `{ data:
+  PaymentHistoryEntryDto[]; meta: { page, limit, total } }`. Each entry:
+  `{ id, orderId, planId, planName, billingCycle, gateway, amount,
+  status, failureReason: string | null, createdAt, completedAt: string |
+  null }` — `billingCycle`/`gateway`/`status` are the real **uppercase**
+  enum strings (e.g. `"COMPLETED"`, `"MONTHLY"`, `"ESEWA"`), not
+  lowercase as the original gap draft assumed.
+- **`GET /subscription/payments/:id`** — single entry, same shape;
+  `404` if the payment isn't the caller's own.
+- **`POST /subscription/downgrade`** (body `{ planId, billingCycle }`)
+  — schedules a plan change for the current period's end without
+  charging immediately. `400` if the target plan isn't cheaper than the
+  current one. Response `{ message, scheduledDowngrade: { planId,
+  planType, planName, billingCycle, effectiveAt } }`.
+- **`POST /subscription/downgrade/cancel`** — undoes a scheduled
+  downgrade. `400` if nothing is scheduled.
+- **`GET /subscription/me`** now also returns `scheduledDowngrade: {
+  planId, planType, planName, billingCycle, effectiveAt } | null` so
+  the billing page/account-state banner can read it in the same call.
+
+Reuses the pre-existing `Subscription.pendingPlanId`/
+`pendingBillingCycle` mechanism and natural-expiry application logic —
+no new scheduling infrastructure, just the first no-payment entry point
+into it. Covered by
+`test/payment-history-and-downgrade.e2e-spec.ts`.
+
+## Phase 17 (backend-gaps.md remediation, priority group 2 item 2 — myRole + leave workspace)
+
+**`GET /businesses`** and **`GET /families`** — **breaking in one real
+sense**: both now also return workspaces the caller is a non-owner
+member of, not just ones they own. Every row (owned or not) gains
+`myRole: string` — `"OWNER"` for the owner, else the caller's own
+`Staff.role` (business) or `FamilyMember.role` (family —
+`"admin"`/`"adult"`/`"child"`) exactly as stored, not a normalized
+Owner/Manager/Member enum. If the frontend was assuming "everything
+in this list is mine to fully manage," that assumption no longer
+holds — check `myRole` before showing owner-only actions (e.g. delete
+the business/family, change settings) on a non-owned row.
+
+**`POST /businesses/:id/leave`** and **`POST /families/:id/leave`** —
+new, `204` on success, bodyless. `400` for the owner (no
+transfer-ownership feature exists — delete the workspace instead), and
+for a family's `ADMIN`-role member if they're the only one holding
+that role (`400`, asking them to transfer it to another member
+first). `403` if the caller has no relationship to the workspace at
+all. A child family member can leave their own membership (one of the
+very few mutations a child viewer is allowed to make).
+
+## Phase 16 (systemic audit — TypeORM relation-vs-scalar FK bug, four more real fixes)
+
+No contract/response-shape changes — bug fixes only, same shape as
+Phase 14/15's admin-role-change and bill-paidBy fixes. Following up on
+those two, a full audit of the codebase for the same pattern (load an
+entity with a relation, reassign only the scalar FK, save — TypeORM
+persists the stale relation's value instead) found four more real,
+previously-silent cases:
+
+- **`PATCH /families/:familyId/budgets/:id`** — reassigning `memberId`
+  never persisted.
+- **`PATCH /families/:familyId/loans/:id`** — same, for `memberId`.
+- **`PATCH /families/:familyId/expenses/:id`** — same, for `memberId`.
+- **`PATCH /families/:familyId/savings-goals/:id`** — same, for
+  `ownerId`.
+- **`PATCH /subscriptions/upgrade`** (platform-admin-only) — same, for
+  `planId`. The core tenant upgrade path (`activateFromPayment`, driven
+  by a verified payment webhook) was already safe and unaffected.
+
+All five now persist correctly. Covered by
+`test/typeorm-relation-fk-regression.e2e-spec.ts`, which re-reads each
+row directly from the database (not the HTTP response) after the
+PATCH — the whole reason these went unnoticed is that the response
+body always looked right. See `docs/backend-overview.md`'s new
+"Changing a relation" coding convention, and the new
+`local/no-stale-relation-fk` ESLint rule (warn-level, heuristic —
+flags the shape for review, not a guaranteed bug).
+
+## Phase 15 (backend-gaps.md remediation, priority group 2 item 7 — VAT toggle + mark-paid dialog fields, and a real bug fix)
+
+**`POST /businesses`, `PATCH /businesses/:id`, `GET /businesses`/`:id`**
+— gain `vatRegistered: boolean` (new column, defaults `false`). Not
+inferred from `vatNumber` being set — an explicit toggle, per gap #26.
+
+**`POST /families/:familyId/bills/:id/mark-paid`** — body gains
+`amount?: number`, `date?: string`, `method?: FamilyExpensePaymentMethod`
+("CASH" | "CARD" | "BANK_TRANSFER" | "ESEWA" | "KHALTI" — note: **not**
+the lowercase `cash | esewa | khalti | bank | card` gap #32's draft
+assumed; this reuses the existing family-expense payment-method enum).
+All three optional — `amount` defaults to the bill's own amount, `date`
+to today, `method` to `null`. Paying a bill now also creates a matching
+`FamilyExpense` row (`isShared: true`, `category` = the bill's `name`)
+as a side effect — no new response field, just a new row that'll show
+up in the family's expense list/dashboard immediately.
+
+**Bug fix, not a contract change — but important, same shape as Phase
+14's admin one**: `POST /families/:familyId/bills/:id/mark-paid`
+previously never actually recorded who paid — `paidBy` silently stayed
+`null` in the database on every bill payment ever made, regardless of
+what was sent. The response always looked right only because the
+field being echoed was never re-read from what was actually
+persisted. Fixed; `paidBy` now genuinely persists.
+
+**No contract change, confirmation only**: supplier ledger (gap #4),
+the flat stock-transactions endpoint (gap #5), and `invoiceNumberPrefix`/
+`defaultTaxRate` (gap #7) were already real from an earlier phase —
+re-verified against the live code and test suite in this pass, nothing
+changed. Family privacy enforcement (gap #28) was also re-verified for
+an ADULT viewer specifically (not just the existing child-viewer
+coverage) across every surface that shows income/expense amounts —
+already correct, now has explicit test coverage proving it.
+
+## Phase 14 (admin-backend-gaps.md gap #3 follow-up — generic audit before/after, and a real bug fix)
+
+**Bug fix, not a contract change — but important**: `PATCH
+/admin/v1/admins/:id/role` previously returned `200` with the
+*requested* new role in the body while silently never persisting it —
+the admin's role in the database never actually changed. If anything
+on the admin panel cached or trusted that response body as proof the
+change took effect (rather than re-fetching), it was wrong. It now
+genuinely persists. No response shape change.
+
+**No other response shapes changed.** `admin_audit_logs.before`/`after`
+is now populated for every admin mutation (previously only accounts),
+via a new `@AdminAuditTarget()` decorator the backend applies per
+route — purely a backend/audit-log concern, nothing for the frontend
+to read differently.
+
+## Phase 13 (admin-backend-gaps.md remediation, after priority group 2 — admin panel gaps 1-5)
+
+Closes all five gaps in `client/docs/admin-backend-gaps.md` as it stood
+before this phase. Admin password recovery remains intentionally
+unsupported (see `docs/admin-overview.md`) — not a gap.
+
+**`GET /admin/v1/auth/me`** — response gains `permissions: string[]`,
+the admin's effective `"resource:action"` grants (e.g. `["accounts:list",
+"accounts:suspend", ...]`). SUPER_ADMIN reports a single `"*:*"` entry,
+not every permission enumerated — a consumer must treat `"*:*"` as
+"allow everything," same as `AdminPermissionGuard` does.
+`src/features/admin-permissions/matrix.ts`'s hand-maintained mirror can
+now be replaced by reading this field once a generated client exists for
+the admin API; it's kept for now as the mock layer's own source of truth.
+
+**`GET /admin/v1/auth/sessions`** and **`DELETE
+/admin/v1/auth/sessions/:id`** — new, mirror the tenant
+`GET/DELETE /auth/sessions` contract exactly: `{ id, device, ipAddress,
+lastActiveAt, createdAt, isCurrent }[]`, and revoking the session making
+the request itself is a 400 (use `POST /admin/v1/auth/logout` instead).
+No admin "My Account" page exists yet to consume this — backend-only so
+far.
+
+**Admin audit log `before`/`after`** — `AdminAccountsService`'s
+suspend/reactivate/soft-delete/restore now populate both. **Breaking in
+one narrow sense**: `before`/`after` are no longer always `{before:
+null, after: <full response body>}` for these four actions — `after` is
+now a small `{ id, status, suspendedReason, deletedReason }` snapshot
+(`status` is `active`/`suspended`/`deleted`, matching the accounts
+`?status=` filter values), not the full row the HTTP response itself
+still returns. The HTTP response shape of suspend/reactivate/soft-delete/
+restore is **unchanged** — only what lands in `admin_audit_logs` for
+those four actions changed shape. Every other admin mutation (subscriptions,
+plans, workspaces, admin-management, payments) is unchanged: still
+`before: null`, `after: <raw response body>`.
+
+**`GET /api/admin/docs-json`** (explorer at `/api/admin/docs`) — new,
+additive second Swagger document scoped to only the admin-* modules.
+`GET /api/docs-json` is unchanged.
+
+**CORS** — new `ADMIN_FRONTEND_URL` env var (defaults to `FRONTEND_URL`)
+is now also an allowed origin, and `PATCH` was added to the allowed
+methods list (previously missing — a cross-origin `PATCH`, e.g. plan
+update or admin role change, failed preflight even for the tenant API).
+No frontend code change needed unless the admin panel is ever deployed to
+a different origin than the tenant app, in which case set
+`ADMIN_FRONTEND_URL` on the server to that origin.
+
 ## Phase 12 (backend-gaps.md remediation, priority group 2 item 2 — unified invite flow)
 
 Closes gaps #30 and #34. **Breaking change** to gap #2's original
