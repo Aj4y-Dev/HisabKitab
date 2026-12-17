@@ -5,6 +5,7 @@ import {
   ManyToOne,
   JoinColumn,
   ValueTransformer,
+  Index,
 } from 'typeorm';
 import { Family } from 'src/families/entities/family.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
@@ -16,6 +17,7 @@ const decimalTransformer: ValueTransformer = {
 };
 
 @Entity('family_incomes')
+@Index(['familyId', 'date'])
 export class FamilyIncome {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

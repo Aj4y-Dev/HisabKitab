@@ -8,6 +8,7 @@ import { Repository, IsNull } from 'typeorm';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { setRelation } from 'src/common/utils/relation.util';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 import {
   PaginatedResult,
@@ -91,6 +92,20 @@ export class CategoryService {
     }
 
     Object.assign(category, dto);
+    // See docs/backend-overview.md's "Changing a relation" convention.
+    // findOne() above doesn't currently load the `parent` relation, so
+    // this is defensive rather than fixing a live bug today — but
+    // `parentId` is a real FK (Category.parent), and Object.assign
+    // alone would go stale silently the moment anything ever adds
+    // `relations: { parent: true }` to this entity's lookup.
+    if (dto.parentId !== undefined) {
+      setRelation(
+        category,
+        'parent',
+        'parentId',
+        dto.parentId ? { id: dto.parentId } : null,
+      );
+    }
     return this.categoryRepo.save(category);
   }
 

@@ -3,6 +3,10 @@
 /node_modules
 /build
 
+# Isolated per-run build output for test/openapi-response-schemas.e2e-spec.ts —
+# normally self-cleaned in afterAll, this is only a safety net for a crashed run.
+/.e2e-swagger-build-*
+
 # Logs
 logs
 *.log

@@ -9,6 +9,7 @@ import { Loan, LoanStatus } from './entities/loan.entity';
 import { FamilyMember } from 'src/family-members/entities/family-member.entity';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { UpdateLoanDto } from './dto/update-loan.dto';
+import { setRelation } from 'src/common/utils/relation.util';
 
 @Injectable()
 export class LoanService {
@@ -22,7 +23,7 @@ export class LoanService {
 
   async create(familyId: string, dto: CreateLoanDto): Promise<Loan> {
     if (dto.memberId) {
-      await this.assertMemberBelongsToFamily(dto.memberId, familyId);
+      await this.getMemberBelongingToFamily(dto.memberId, familyId);
     }
 
     const loan = this.loanRepo.create({
@@ -60,11 +61,19 @@ export class LoanService {
   ): Promise<Loan> {
     const loan = await this.findOne(id, familyId);
 
+    Object.assign(loan, dto);
+    // See docs/backend-overview.md's "Changing a relation" convention
+    // — `loan` was fetched above with `relations: { member: true }`,
+    // so Object.assign's scalar-only `memberId` write must be paired
+    // with this or it's silently ignored by save().
     if (dto.memberId) {
-      await this.assertMemberBelongsToFamily(dto.memberId, familyId);
+      const member = await this.getMemberBelongingToFamily(
+        dto.memberId,
+        familyId,
+      );
+      setRelation(loan, 'member', 'memberId', member);
     }
 
-    Object.assign(loan, dto);
     return this.loanRepo.save(loan);
   }
 
@@ -121,17 +130,18 @@ export class LoanService {
     });
   }
 
-  private async assertMemberBelongsToFamily(
+  private async getMemberBelongingToFamily(
     memberId: string,
     familyId: string,
-  ): Promise<void> {
-    const exists = await this.familyMemberRepo.exists({
+  ): Promise<FamilyMember> {
+    const member = await this.familyMemberRepo.findOne({
       where: { id: memberId, family_id: familyId },
     });
-    if (!exists) {
+    if (!member) {
       throw new BadRequestException(
         `Member ${memberId} does not belong to this family`,
       );
     }
+    return member;
   }
 }

@@ -6,6 +6,7 @@ import { MePermissionsController } from './me-permissions.controller';
 import { PermissionGuard } from './permission.guard';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Permission } from './entities/permission.entity';
+import { Staff } from 'src/staff/entities/staff.entity';
 import { AccessControlModule } from 'src/common/access-control/access-control.module';
 
 // @Global() so PermissionGuard (referenced by class in @UseGuards(...)
@@ -14,7 +15,7 @@ import { AccessControlModule } from 'src/common/access-control/access-control.mo
 // convention as AccessControlModule for BusinessAccessGuard.
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([Permission]), AccessControlModule],
+  imports: [TypeOrmModule.forFeature([Permission, Staff]), AccessControlModule],
   controllers: [
     PermissionController,
     PermissionCatalogController,

@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   Inject,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,6 +13,7 @@ import { generateSecret, generateURI, verify } from 'otplib';
 import { JwtService } from '@nestjs/jwt';
 import type { ConfigType } from '@nestjs/config';
 import adminJwtConfiguration from 'src/config/admin-jwt.config';
+import { AdminRbacService } from 'src/admin-rbac/admin-rbac.service';
 import { PlatformAdmin } from './entities/platform-admin.entity';
 import { AdminSession } from './entities/admin-session.entity';
 import { AdminLoginDto } from './dto/admin-login.dto';
@@ -49,6 +51,7 @@ export class AdminAuthService {
     private readonly sessionRepo: Repository<AdminSession>,
 
     private readonly jwtService: JwtService,
+    private readonly adminRbacService: AdminRbacService,
   ) {}
 
   // --- token helpers ---------------------------------------------------
@@ -394,6 +397,53 @@ export class AdminAuthService {
     }
   }
 
+  /**
+   * Mirrors the tenant side's AuthService.listSessions exactly —
+   * `isCurrent` lets the Sessions UI badge "this device" and refuse to
+   * let the caller revoke the session making the request via the
+   * generic revoke button below.
+   */
+  async listSessions(
+    adminId: string,
+    currentSessionId?: string,
+  ): Promise<(AdminSession & { isCurrent: boolean })[]> {
+    const sessions = await this.sessionRepo.find({
+      where: { adminId, revokedAt: IsNull() },
+      order: { lastActiveAt: 'DESC' },
+    });
+    return sessions.map((session) => ({
+      ...session,
+      isCurrent: session.id === currentSessionId,
+    }));
+  }
+
+  /**
+   * Revoke one specific session by id — e.g. "sign out that other
+   * device" from the Sessions UI. Revoking the session making THIS
+   * request is rejected, same as the tenant side — Logout is the
+   * correct action for that.
+   */
+  async revokeSession(
+    adminId: string,
+    sessionId: string,
+    currentSessionId?: string,
+  ): Promise<void> {
+    if (sessionId === currentSessionId) {
+      throw new BadRequestException(
+        "You can't revoke your own current session this way — use Logout instead.",
+      );
+    }
+
+    const session = await this.sessionRepo.findOne({
+      where: { id: sessionId, adminId, revokedAt: IsNull() },
+    });
+    if (!session) {
+      throw new NotFoundException('Session not found');
+    }
+    session.revokedAt = new Date();
+    await this.sessionRepo.save(session);
+  }
+
   async me(adminId: string) {
     const admin = await this.adminRepo.findOne({
       where: { id: adminId },
@@ -402,7 +452,14 @@ export class AdminAuthService {
     if (!admin) {
       throw new UnauthorizedException();
     }
-    return this.toSafeProfile(admin);
+    // Not folded into toSafeProfile() — that method is reused by
+    // AdminManagementService for responses about OTHER admins (list/
+    // invite/change-role/deactivate), where "this admin's own effective
+    // permissions" doesn't apply.
+    const permissions = await this.adminRbacService.getEffectivePermissions(
+      admin.roleId,
+    );
+    return { ...this.toSafeProfile(admin), permissions };
   }
 
   async changePassword(

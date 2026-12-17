@@ -17,6 +17,8 @@ import { AdminRoute } from 'src/auth/decorators/admin-route.decorator';
 import { AdminJwtGuard } from 'src/admin-auth/guards/admin-jwt.guard';
 import { AdminPermissionGuard } from 'src/admin-auth/guards/admin-permission.guard';
 import { AdminPermission } from 'src/admin-auth/decorators/admin-permission.decorator';
+import { AdminAuditTarget } from 'src/admin-audit/decorators/admin-audit-target.decorator';
+import { Plan } from 'src/plans/entities/plan.entity';
 import { AdminPlansService } from './admin-plans.service';
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
@@ -28,6 +30,7 @@ import { UpdatePlanDto } from './dto/update-plan.dto';
 // than day-to-day billing actions on individual subscriptions.
 @AdminRoute()
 @UseGuards(AdminJwtGuard, AdminPermissionGuard)
+@AdminAuditTarget({ entity: Plan })
 @ApiTags('Admin Plans')
 @Controller('api/admin/v1/plans')
 export class AdminPlansController {

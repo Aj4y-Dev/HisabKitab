@@ -20,6 +20,11 @@ import {
 } from '../src/subscription/enums';
 import { Subscription } from '../src/subscription/entities/subscription.entity';
 import { ResourceType } from '../src/plans/enums';
+import {
+  AuditLog,
+  AuditAction,
+  WorkspaceType,
+} from '../src/audit-logs/entities/audit-log.entity';
 import jwtConfiguration from '../src/config/jwt.config';
 import { truncateTestDataStandalone } from './utils/db-cleanup';
 
@@ -226,6 +231,185 @@ describe('Permission enforcement, product delete history, and subscription featu
       .get(`/staff/${staffId}/permissions`)
       .set('Authorization', `Bearer ${staffToken}`)
       .expect(403);
+  });
+
+  // backend-gaps.md #25
+  it('PUT /staff/:staffId/permissions replaces the whole grant set; the staff member can act immediately, and a re-read from the DB matches', async () => {
+    const { businessId, staffId, ownerToken, staffToken } =
+      await createOwnerBusinessAndStaff();
+
+    await request(app.getHttpServer())
+      .put(`/staff/${staffId}/permissions`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        permissions: [
+          { resource: 'products', action: 'view', granted: true },
+          { resource: 'products', action: 'create', granted: true },
+        ],
+      })
+      .expect(200);
+
+    // Takes effect immediately — no cache to invalidate, every
+    // PermissionGuard check already re-reads the DB on every request.
+    await request(app.getHttpServer())
+      .get(`/businesses/${businessId}/products`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/businesses/${businessId}/products`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ name: 'Granted via PUT' })
+      .expect(201);
+
+    const rows = await dataSource.getRepository(Staff).findOneOrFail({
+      where: { id: staffId },
+      relations: { permissions: true },
+    });
+    const granted = rows.permissions
+      .filter((p) => p.granted)
+      .map((p) => `${p.resource}:${p.action}`)
+      .sort();
+    expect(granted).toEqual(['products:create', 'products:view']);
+
+    // Revoking (PUT again without products:create) takes effect right
+    // away too — confirmed by both the HTTP response and a fresh DB read.
+    await request(app.getHttpServer())
+      .put(`/staff/${staffId}/permissions`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        permissions: [{ resource: 'products', action: 'view', granted: true }],
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/businesses/${businessId}/products`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ name: 'Should be denied now' })
+      .expect(403);
+
+    const reread = await dataSource.getRepository(Staff).findOneOrFail({
+      where: { id: staffId },
+      relations: { permissions: true },
+    });
+    const rereadGranted = reread.permissions
+      .filter((p) => p.granted)
+      .map((p) => `${p.resource}:${p.action}`);
+    expect(rereadGranted).toEqual(['products:view']);
+  });
+
+  it('PUT /staff/:staffId/permissions rejects an unknown resource:action pair with 400, and changes nothing', async () => {
+    const { staffId, ownerToken } = await createOwnerBusinessAndStaff();
+
+    await request(app.getHttpServer())
+      .put(`/staff/${staffId}/permissions`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        permissions: [
+          { resource: 'products', action: 'teleport', granted: true },
+        ],
+      })
+      .expect(400);
+
+    const rows = await dataSource.getRepository(Staff).findOneOrFail({
+      where: { id: staffId },
+      relations: { permissions: true },
+    });
+    expect(rows.permissions).toEqual([]);
+  });
+
+  it('PUT /staff/:staffId/permissions is still OWNER-only — a staff member with staff:edit cannot use it to escalate their own access', async () => {
+    const { staffId, ownerToken, staffToken } =
+      await createOwnerBusinessAndStaff();
+
+    // Grant the broadest plausible delegation first — even "staff:edit"
+    // must not open this specific route, since editing permissions IS
+    // the escalation path (see PermissionController's own guard comment).
+    await request(app.getHttpServer())
+      .put(`/staff/${staffId}/permissions`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        permissions: [{ resource: 'staff', action: 'edit', granted: true }],
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .put(`/staff/${staffId}/permissions`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        permissions: [{ resource: 'staff', action: 'delete', granted: true }],
+      })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(`/staff/${staffId}/permissions/reset-to-role-defaults`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(403);
+  });
+
+  it("POST /staff/:staffId/permissions/reset-to-role-defaults applies the preset for the staff member's role, with an audit entry recording the before/after diff", async () => {
+    const { businessId, staffId, ownerToken, staffToken } =
+      await createOwnerBusinessAndStaff();
+    await dataSource
+      .getRepository(Staff)
+      .update({ id: staffId }, { role: 'Cashier' });
+
+    const res = await request(app.getHttpServer())
+      .post(`/staff/${staffId}/permissions/reset-to-role-defaults`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(201);
+    const granted = (
+      res.body as Array<{ resource: string; action: string; granted: boolean }>
+    )
+      .filter((p) => p.granted)
+      .map((p) => `${p.resource}:${p.action}`)
+      .sort();
+    // Cashier preset: invoices view+create, products/categories/stock/
+    // khata view, customers view+create — never staff or purchases.
+    expect(granted).toEqual(
+      [
+        'customers:create',
+        'customers:view',
+        'invoices:create',
+        'invoices:view',
+        'khata:view',
+        'products:view',
+        'categories:view',
+        'stock:view',
+      ].sort(),
+    );
+
+    await request(app.getHttpServer())
+      .get(`/businesses/${businessId}/invoices`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get(`/businesses/${businessId}/staff`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(403);
+
+    const auditRow = await dataSource.getRepository(AuditLog).findOne({
+      where: {
+        workspaceType: WorkspaceType.BUSINESS,
+        workspaceId: businessId,
+        entityType: 'Staff',
+        entityId: staffId,
+        action: AuditAction.PERMISSION_CHANGE,
+      },
+      order: { createdAt: 'DESC' },
+    });
+    expect(auditRow).toBeDefined();
+    expect((auditRow!.after as { granted: string[] }).granted).toEqual(
+      expect.arrayContaining(['invoices:view', 'invoices:create']),
+    );
+  });
+
+  it('POST /staff/:staffId/permissions/reset-to-role-defaults 400s when the role has no known preset', async () => {
+    const { staffId, ownerToken } = await createOwnerBusinessAndStaff();
+    // The fixture's staff member has role 'STAFF', not a known preset name.
+    await request(app.getHttpServer())
+      .post(`/staff/${staffId}/permissions/reset-to-role-defaults`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(400);
   });
 
   it('GET /me/permissions returns the full catalog for the OWNER and only granted rows for staff', async () => {

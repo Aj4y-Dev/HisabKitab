@@ -17,6 +17,8 @@ import { AdminRoute } from 'src/auth/decorators/admin-route.decorator';
 import { AdminJwtGuard } from 'src/admin-auth/guards/admin-jwt.guard';
 import { AdminPermissionGuard } from 'src/admin-auth/guards/admin-permission.guard';
 import { AdminPermission } from 'src/admin-auth/decorators/admin-permission.decorator';
+import { AdminAuditTarget } from 'src/admin-audit/decorators/admin-audit-target.decorator';
+import { Payment } from 'src/payments/entities/payment.entity';
 import { AdminPaymentsService } from './admin-payments.service';
 import { AdminPaymentQueryDto } from './dto/admin-payment-query.dto';
 import { MarkRefundedDto } from './dto/mark-refunded.dto';
@@ -26,6 +28,7 @@ import { MarkRefundedDto } from './dto/mark-refunded.dto';
 // SUPER_ADMIN's '*':'*' wildcard covers it too.
 @AdminRoute()
 @UseGuards(AdminJwtGuard, AdminPermissionGuard)
+@AdminAuditTarget({ entity: Payment })
 @ApiTags('Admin Payments')
 @Controller('api/admin/v1/payments')
 export class AdminPaymentsController {

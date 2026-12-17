@@ -80,6 +80,7 @@ export class CustomerController {
   @UseGuards(PermissionGuard)
   @RequiresPermission('customers', 'edit')
   @Post(':id/purchases')
+  @HttpCode(HttpStatus.NO_CONTENT)
   recordPurchase(
     @Param('id') id: string,
     @Param('businessId') businessId: string,
@@ -91,6 +92,7 @@ export class CustomerController {
   @UseGuards(PermissionGuard)
   @RequiresPermission('customers', 'edit')
   @Post(':id/credit-purchases')
+  @HttpCode(HttpStatus.NO_CONTENT)
   recordCreditPurchase(
     @Param('id') id: string,
     @Param('businessId') businessId: string,
@@ -106,6 +108,7 @@ export class CustomerController {
   @UseGuards(PermissionGuard)
   @RequiresPermission('customers', 'edit')
   @Post(':id/payments')
+  @HttpCode(HttpStatus.NO_CONTENT)
   recordPayment(
     @Param('id') id: string,
     @Param('businessId') businessId: string,

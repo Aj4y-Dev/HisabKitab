@@ -36,6 +36,8 @@ import { LoanModule } from './loan/loan.module';
 import { AuditLogModule } from './audit-logs/audit-logs.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { FamilyDashboardModule } from './family-dashboard/family-dashboard.module';
+import { SearchModule } from './search/search.module';
+import { ReportsModule } from './reports/reports.module';
 import jwtConfig from './config/jwt.config';
 import adminJwtConfig from './config/admin-jwt.config';
 import paymentGatewaysConfig from './config/payment-gateways.config';
@@ -149,6 +151,8 @@ import { AdminSystemModule } from './admin-system/admin-system.module';
     BillModule,
     LoanModule,
     AuditLogModule,
+    SearchModule,
+    ReportsModule,
     DashboardModule,
     FamilyDashboardModule,
     AdminRbacModule,

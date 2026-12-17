@@ -49,25 +49,25 @@ export class Family {
   name!: string;
 
   @Column({ name: 'photo_url', type: 'varchar', nullable: true })
-  photoUrl!: string;
+  photoUrl!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  country!: string;
+  country!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  currency!: string;
+  currency!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  timezone!: string;
+  timezone!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  language!: string;
+  language!: string | null;
 
   @Column({ type: 'text', nullable: true })
-  address!: string;
+  address!: string | null;
 
   @Column({ type: 'text', nullable: true })
-  description!: string;
+  description!: string | null;
 
   @Column({
     name: 'privacy_mode',

@@ -7,6 +7,46 @@ builds and when `NEXT_PUBLIC_API_MOCKING` is off). Each entry is the target
 contract the real backend should match so swapping the mock for the real
 endpoint is a no-op for the UI.
 
+## Status summary (2026-12-16)
+
+Every gap below now carries an explicit `DONE`, `REMAINING`, or `N/A`
+tag in its heading. `N/A` means it was never a backend gap at all (a
+deliberate UI scope note, e.g. #8/#9/#12) — nothing to build. The
+`REMAINING` items, in rough priority order for blocking real (non-
+mocked) frontend integration:
+
+- **#15 — no "bulk create purchase from selection" endpoint.** The
+  low-stock page's "Create purchase (N)" action is a placeholder
+  linking to the Purchases page instead of a real draft-purchase flow.
+- **#31 — recurring-income reminder has no endpoint.** The "Add every
+  month" checkbox acknowledges but schedules nothing real.
+- **#14/#18 — stock-transactions CSV export has no server endpoint.**
+  Not currently blocking — the Export button already works via a
+  client-side CSV build — but revisit once movement history outgrows
+  "fetch everything, then filter."
+- **#26 (second half) — `invoiceNumberPrefix`/`defaultTaxRate` are
+  real on the backend but missing from the generated client models**
+  (orval's spec snapshot predates them) — a client-generation gap, not
+  a backend one; regenerating the client should resolve it without any
+  server change.
+- **#27 — IRD-compliant invoicing is explicitly deferred**, not a
+  backend oversight — fiscal-year invoice numbering and CBMS sync are
+  future scope, noted for whenever this moves toward real tax filing.
+- **Admin API (`/api/admin/v1/**`) Swagger completeness is unaudited**
+  — ~37 admin routes still have no typed response (confirmed by the
+  same completeness test #10 added, deliberately scoped to the tenant
+  API only). Tracked in `admin-backend-gaps.md`, not here.
+
+Everything else — including the six items closed out in the prior
+pass (payment history/scheduled downgrade, account security events,
+tenant self-delete, global search, the relation-safety hardening) and
+the final group closed out in this one (staff permission editing #25,
+reports aggregates #24, every tenant Swagger response type #10, every
+nullable-field type #11) — is now fully real and e2e-tested. The
+`client/src/api/manual-types.ts` workaround and its mock-fixture
+`""`-instead-of-`null` counterparts can both be retired once the
+client regenerates against the real spec.
+
 ## 1. Public plans listing — DONE (2026-12-10)
 
 `GET /plans` is live, matching the contract below exactly except: `slug`
@@ -194,7 +234,7 @@ Settings page UI is built with these fields present and editable; they're
 mocked as plain strings/numbers on the `Business` object until the backend
 adds them.
 
-## 8. Notification preferences — channel matrix hidden
+## 8. Notification preferences — channel matrix hidden — N/A (not a backend gap)
 
 The approved plan hides the per-channel (email/SMS/push) notification
 preference matrix because the backend doesn't support per-channel delivery
@@ -203,7 +243,7 @@ persists (per-category on/off). If/when channel-level delivery ships,
 the hidden matrix can be re-enabled — the component was built but is not
 mounted (see `src/features/settings` notification components).
 
-## 9. Family expense split — equal only
+## 9. Family expense split — equal only — N/A (not a backend gap)
 
 The approved plan limits the UI to equal-split-only for family expenses
 ("split equally between selected members"), regardless of what the
@@ -211,38 +251,70 @@ The approved plan limits the UI to equal-split-only for family expenses
 amounts). No backend change requested here — this is a deliberate UI scope
 cut, listed for visibility only.
 
-## 10. Missing Swagger response types (`@ApiResponse` gap)
+## 10. Missing Swagger response types (`@ApiResponse` gap) — DONE (2026-12-16)
 
-Discovered while generating the API client: these routes have no declared
-response schema, so orval generates `customInstance<void>` and no model
-exists for their real shape. Response types were hand-written in
-`src/api/manual-types.ts` from known backend behavior and cast with
-`as unknown as X` at call sites — working, but fragile to backend changes
-that aren't reflected in Swagger:
+Every tenant-API route now has an explicit `@ApiResponse({ type: ... })`
+(or `@ApiPaginatedResponse(...)`) naming a real class — including the
+ones originally called out here (`GET /notifications`, `GET
+/notifications/unread-count`, `GET /subscription/me`, every `/auth/*`
+POST route) and ~25 more found by a full sweep: `/subscriptions`
+(plural, platform-admin CRUD), `/staff/:staffId/permissions` +
+`/permissions/catalog`, the customer purchase/credit-purchase/payment
+routes, the family-member delete/invite routes, `/invite/:token/
+decline`, every `reports/*`/`*/summary`/`budgets/:id/progress` route,
+`/subscription/payments/:id/check-status`, `/subscription/downgrade/
+cancel`, and `GET /businesses`/`GET /families` (their `myRole`-
+augmented list shape was a plain TS intersection type, which Swagger
+can't introspect — now a real `BusinessWithMyRoleDto`/
+`FamilyWithMyRoleDto` class).
 
-- `GET /notifications`, `GET /notifications/unread-count`
-- `GET /subscription/me`
-- Every `/auth/*` POST route: `register`, `verify-otp`, `resend-otp`,
-  `choose-plan`, `set-password`, `login`, `refresh`, `forgot-password`,
-  `reset-password`, `change-password`, `logout`
+A few routes that previously returned nothing at all (`void` —
+`suppliers/:id/adjustment`, the customer purchase/payment trio,
+`staff/:staffId/permissions/:id` delete, `families/:familyId/
+members/:id` delete) now correctly respond `204 No Content` instead of
+an undocumented `200`/`201` with an empty body — the response shape
+itself didn't change, this just makes the status code match what was
+always actually returned.
 
-Fix: add `@ApiResponse({ type: ... })` (or equivalent DTO) decorators to
-these controller methods so orval can generate real types and
-`manual-types.ts` can be deleted.
+**`client/src/api/manual-types.ts`'s workaround can be deleted** once
+the client regenerates against the real spec — confirmed by a new e2e
+test (`server/test/openapi-response-schemas.e2e-spec.ts`) that runs a
+real `nest build` (into its own throwaway, auto-cleaned directory —
+isolated from the project's shared `dist/`, so it can never collide
+with a concurrent build elsewhere) rather than importing `AppModule`
+from source the way every other e2e spec does — many response classes
+have no explicit `@ApiProperty()` at all and rely on the Nest CLI's
+`@nestjs/swagger` plugin to infer them, which only runs during a real
+build, not under ts-jest. The test fails if any tenant operation's 2xx
+response resolves to an empty schema. Scoped to the tenant API only —
+the admin surface (`/api/admin/v1/**`) still has ~37 routes without a response
+type; that's `admin-backend-gaps.md` territory, not audited in this
+pass.
 
-## 11. Nullable fields typed as required strings
+## 11. Nullable fields typed as required strings — DONE (2026-12-16)
 
-`Business` and `Family` expose several fields that are genuinely nullable
-server-side but typed as non-nullable `string` in Swagger, so the generated
-client treats `null` as a type error:
+`Business` and `Family`'s genuinely-nullable string columns are now
+typed `string | null` on the entity (previously just `string` despite
+the underlying DB column being `nullable: true`) — the Nest CLI
+Swagger plugin infers `nullable: true` in the generated schema from
+that TS type directly, so the generated client no longer treats a real
+`null` response as a type error. Covers the two originally named
+(`Business.regNumber`/`logoUrl`/`fiscalYear`/`website`,
+`Family.photoUrl`/`description`) plus every other same-shaped field
+on both entities that had the identical bug but wasn't separately
+called out: `Business.panNumber`/`vatNumber`/`businessType`/
+`industry`/`currency`/`timezone`/`language`/`address`/
+`contactNumber`/`email`; `Family.country`/`currency`/`timezone`/
+`language`/`address`. No behavior change (these columns were already
+nullable at the DB/runtime level) — purely a type/Swagger-accuracy
+fix, confirmed by a full project typecheck finding zero call sites
+that assumed non-null.
 
-- `Business.regNumber`, `Business.logoUrl`, `Business.fiscalYear`, `Business.website`
-- `Family.photoUrl`, `Family.description`
+The mock fixture workaround (`""` instead of `null`) can be retired
+once the client regenerates — `null` is now a documented, valid value
+for these fields instead of a type error.
 
-Worked around in mock fixtures by using `""` instead of `null`. Fix: add
-`nullable: true` to these fields' `@ApiProperty()` decorators.
-
-## 12. Customer list is not paginated (note, not a gap)
+## 12. Customer list is not paginated (note, not a gap) — N/A (not a backend gap)
 
 For the record (contradicts an earlier assumption): `GET
 /businesses/:businessId/customers` returns a plain `Customer[]`, not a
@@ -300,7 +372,7 @@ outstanding balance doesn't belong to a date range). Mocked in
 `src/mocks/handlers-business.ts`, computed from the same seeded dataset
 backing products/invoices/customers/suppliers/purchases.
 
-## 14. Stock movements CSV export (superseded by #17/#18)
+## 14. Stock movements CSV export (superseded by #17/#18) — REMAINING (future; client-side workaround in place, see #18)
 
 `GET /businesses/:businessId/stock-transactions/export` doesn't exist on the
 real backend. The original mock stubbed this endpoint to always 403; as of
@@ -315,7 +387,7 @@ the list endpoint in gap #5), gated by the real `export_enabled` entitlement,
 streaming a CSV (`date,product,sku,type,quantity,prevStock,newStock,reason,performedBy`)
 rather than JSON.
 
-## 15. Bulk "create purchase" from low/out-of-stock selection
+## 15. Bulk "create purchase" from low/out-of-stock selection — REMAINING
 
 The low/out-of-stock page lets staff multi-select products and click "Create
 purchase (N)" — there's no endpoint to turn that selection into a draft
@@ -368,7 +440,7 @@ Export button proactively instead of only reactively. The real endpoint
 should add the equivalent — `this.entitlementService.getFeatures(...)` (or
 similar) merged into the response alongside `usage`.
 
-## 18. Stock movements CSV export is built client-side
+## 18. Stock movements CSV export is built client-side — REMAINING (future; client-side workaround already in place)
 
 Per gap #14, there's no server export endpoint at all. Rather than keep
 pretending one exists behind a stub mock, the Export button on
@@ -491,61 +563,173 @@ mock does (Receive adds stock + a supplier-ledger debit, Cancel reverses
 stock and any unpaid remainder, a payment credits the ledger) — these two
 were NOT part of this gap, just confirmed real alongside it.
 
-## 24. No reports aggregate endpoint exists
+## 24. No reports aggregate endpoint exists — DONE (2026-12-16)
 
-The Phase 6 Reports page (Sales/Products/Profit estimate/Costs/Expenses by
-category/Receivables aging/Payables by supplier tabs) has nothing to call
-— there's no `/reports`-shaped route anywhere in the Swagger surface, real
-or stale-generated. Mocked as one `GET /businesses/:businessId/reports?
-from=&to=` aggregate (`src/mocks/handlers-reports.ts`, response shape in
-`ReportsSummary`, `client/src/api/manual-types.ts`), computed from the
-same seeded dataset backing the dashboard/invoices/purchases/expenses —
-same "single endpoint, not client composition" rule as the dashboard
-(gap #13, now done) and the flat stock log (gap #5, now done), so every
-tab agrees with those other pages for the same date range by
-construction. A real implementation should probably split this into
-several endpoints (sales trend, product performance, aging, etc.) rather
-than one giant aggregate, but one mock endpoint is enough to build the UI
-against for now.
+Real now, as a new `src/reports` module — split into one endpoint per
+report tab (the "probably split this up" note from the original draft)
+rather than the mock's single giant aggregate, each gated by
+`FeatureKey.REPORTS` (`reports_enabled`) and, for business routes,
+`reports:view` (same permission catalog entry `GET .../reports/
+product-sales` already used). Every aggregate is computed in SQL
+(`GROUP BY`/`SUM`/`date_trunc`), never by loading the underlying
+transactional rows into the app — new indexes were added on every
+table these queries filter/group by
+(`expenses(business_id,date)`, `customers(business_id)`,
+`family_incomes(family_id,date)`, `family_expenses(family_id,date)`,
+`budgets/bills/loans/savings_goals(family_id)`).
 
-## 25. No endpoint for editing a staff member's permissions
+Business — `GET businesses/:businessId/reports/...`:
+- `sales-summary?from=&to=&groupBy=day|week|month` — `{ buckets: {
+  period, cash, credit, total, invoiceCount }[] }`. "Cash vs credit"
+  is `paymentMethod != 'CREDIT'` vs `= 'CREDIT'` (any immediate-payment
+  method — card/eSewa/bank transfer included — counts as "cash" in
+  this split, matching the existing CREDIT-triggers-a-khata-entry
+  convention).
+- `product-performance?from=&to=` — `{ products, topMovers,
+  slowMovers }`, every active product including zero-sold ones (a
+  product that never sold is the slowest mover there is, not silently
+  absent). Reuses the existing `GET .../reports/product-sales`
+  aggregate internally rather than re-deriving it.
+- `profit-estimate?from=&to=` — `{ revenue, cogs, expenses, profit }`.
+  COGS = units sold in range × each product's **average cost to
+  date** (reuses the existing `GET .../reports/product-costs`
+  aggregate, OWNER/ADMIN-only data, internally — so is this report;
+  see permission note below).
+- `receivables-aging` — `{ customers: { customerId, customerName,
+  current, days31To60, days61To90, days90Plus, total }[], totals }`.
+  Real deviation: the `Invoice` entity has no due-date column, so age
+  buckets from `now() - invoice.createdAt`, not a due date.
+- `payables-by-supplier` — `{ suppliers: { supplierId, supplierName,
+  outstanding }[], total }`, straight from `Supplier.outstanding` (the
+  same already-maintained ledger column `DashboardService`'s payables
+  figure sums) — no separate aging requested for this one.
+- `expenses-by-category?from=&to=` — `{ categories: { category,
+  total }[] }`.
 
-`Staff.permissions` (`Permission[]`, `{id, staffId, resource, action,
-granted}`) is a real, embedded field, and gap #3 confirms "managing
-`Permission` rows is OWNER-only" is already enforced server-side — but
-nothing in the Swagger surface says *how* an owner is supposed to change
-them. `UpdateStaffDto` only has `name?/phone?/email?/role?/status?`, no
-`permissions` field. The mock accepts a `permissions` array on the same
-`PATCH .../staff/:id` as a superset of the real `UpdateStaffDto` (same
-pattern as the old invoices-items gap): sending it replaces the member's
-whole permission set and marks their `role` as `"Custom"` (since they no
-longer match a role preset exactly). The real API needs either a
-`permissions` field added to `UpdateStaffDto`, or its own dedicated
-endpoint (e.g. `PUT .../staff/:id/permissions`).
+Family — `GET families/:familyId/reports/...` (every route also
+requires `FeatureKey.FAMILY_MODULE`, stacked with `REPORTS`):
+- `monthly-summary?from=&to=` — `{ months: { month, income, expenses,
+  net }[] }`. Child: always `[]`. Adult under `PRIVATE` privacy mode:
+  income is their **own only** — summing everyone's true income into
+  one visible total would let them back out another member's hidden
+  amount by subtraction, the exact side-channel `family-privacy.ts`'s
+  per-row redaction exists to prevent. Expenses always follow the
+  normal shared-or-own row rule regardless of privacy mode.
+- `income?from=&to=` — `{ bySource, byMember }`. `bySource` is a
+  household-level total never attributed to one person, so it's shown
+  in full to any non-child viewer even under `PRIVATE` mode (matching
+  `visibleIncomes`'s own "household awareness survives" rule).
+  `byMember` reuses the existing `GET families/:familyId/incomes/
+  summary` endpoint's logic exactly (same redaction: another member's
+  total is `null` + `totalHidden: true` under `PRIVATE`).
+- `expenses-by-category?from=&to=` — `{ categories }`, shared-or-own
+  per row (same rule as the existing expense list), expressed directly
+  in the SQL `WHERE` clause rather than filtering loaded rows.
+- `budget-vs-actual` — `{ budgets: { budgetId, category, memberId,
+  limitAmount, spent, remaining, percentUsed }[] }`, one aggregate SUM
+  per visible budget (reuses the existing per-budget `GET .../budgets/
+  :id/progress` logic) — a family's budget count is always small, so
+  this stays a handful of SUMs, never a full expense scan.
+- `debt-overview` — `{ loans: { type, lender, principal, remaining,
+  count }[], totalPrincipal, totalRemaining }`, grouped by type+lender.
+  Child: `[]`. Adult: only their own loans. Admin: every loan.
 
-Also worth a decision either way: the staff invite flow (gap #2) creates
-a `Staff` row with a role string but no permissions — the mock flattens
-the chosen role's preset into `Permission[]` rows at invite time
-(`src/features/staff/role-presets.ts`'s `ROLE_PRESETS`), which assumes
-the real backend does something equivalent. Worth confirming.
+One permission nuance caught and fixed during this pass:
+`profit-estimate` internally reuses `product-costs`' average-cost
+data, which `PurchaseItemController` restricts to OWNER/ADMIN as
+margin-sensitive — `profit-estimate` now carries that exact same
+`OWNER`/`ADMIN` restriction (on top of `reports:view`), not just the
+plain `reports:view` every other business report here needs. A staff
+member with only `reports:view` gets `403` on this one route
+specifically.
 
-## 26. Business has no VAT-registered toggle, invoice-number-prefix/default-tax-rate not in the generated client yet
+Covered by `server/test/reports.e2e-spec.ts` — every number in every
+test is hand-computed from the seeded fixture, not just a 200 check.
+See `server/docs/frontend-changes.md`.
 
-Two different things bundled under one heading since both block the
-Phase 6 Business Settings page:
+## 25. No endpoint for editing a staff member's permissions — DONE (2026-12-16)
+
+`PUT /staff/:staffId/permissions` and `POST /staff/:staffId/permissions/
+reset-to-role-defaults` are both real now, on the existing
+`PermissionController` (nested at `staff/:staffId/permissions`, not
+under `businesses/:businessId/...` — there's no businessId in that
+URL at all, the same real-route-shape deviation every other
+permissions route already has).
+
+**Deliberate deviation from the instruction's "owner or `staff:manage`"
+access rule — OWNER-only instead, matching every other route on this
+controller.** `PermissionController`'s own existing guard comment
+explains why: editing `Permission` rows IS the privilege-escalation
+path those guards exist to close — if a staff member with a
+`staff:edit` grant could reach this endpoint, they could grant
+themselves (or anyone) full access to everything, including
+`staff:delete`, bypassing the owner's RBAC intent entirely. There is
+also no `staff:manage` action in the real catalog (`staff`'s actions
+are the plain CRUD set: view/create/edit/delete) — the closest
+existing permission is `staff:edit`, which is exactly the one this
+change can't safely delegate. Confirmed with a new e2e test: granting
+a staff member `staff:edit` (the broadest plausible delegation) still
+gets `403` on both new routes.
+
+- `PUT /staff/:staffId/permissions` — body `{ permissions: {
+  resource, action, granted }[] }`, the **full** grant list: every
+  catalog resource:action pair not present (or present with
+  `granted: false`) ends up ungranted. `400` if any pair isn't in
+  `PERMISSION_CATALOG` (`isKnownPermission`) — rejected wholesale,
+  never partially applied. Takes effect immediately — there's no
+  permission cache anywhere in this codebase to invalidate;
+  `PermissionGuard` already re-reads the DB on every request.
+- `POST /staff/:staffId/permissions/reset-to-role-defaults` —
+  replaces the whole grant set with the preset for the staff member's
+  current `role` string (`src/permissions/role-presets.ts`, server
+  side, case-insensitive match). `400` if the role doesn't match any
+  known preset (resetting to "nothing" would silently revoke
+  everything, worse than saying there's no default). The server's
+  presets are trimmed to the real catalog's resources/actions — the
+  client's own `role-presets.ts` additionally references
+  `expenses`/`settings` resources and `invoices:edit_price`/
+  `invoices:cancel`/`khata:adjust`/`suppliers:adjust` actions that
+  don't exist in the real catalog at all (see gap #3's catalog
+  mismatch) — those extra actions are simply never grantable via
+  either new route until the catalog itself grows them.
+- Both write a tenant `audit_logs` row (`action: PERMISSION_CHANGE`,
+  `entityType: 'Staff'`, `entityId: staffId`) with a new `before`/
+  `after` JSONB snapshot of the granted set
+  (`{ granted: ["resource:action", ...] }`) — `audit_logs.before`/
+  `after` are new columns on the tenant audit log (mirroring
+  `admin_audit_logs`' existing before/after), added specifically for
+  this gap; nothing else writes them yet.
+
+Also resolved in passing: the staff invite flow (gap #2) still creates
+a `Staff` row with no `Permission` rows at all — an owner must call
+`reset-to-role-defaults` (or `PUT .../permissions` directly) after
+inviting someone for their grants to match their role, there's no
+automatic seeding at invite time. Worth a follow-up if that gap matters
+for the invite UX.
+
+Covered by six new tests in
+`server/test/permissions-and-product-history.e2e-spec.ts`. See
+`server/docs/frontend-changes.md`.
+
+## 26. Business has no VAT-registered toggle — DONE (2026-12-15); invoice-number-prefix/default-tax-rate generated-client gap still open
+
+Two different things bundled under one heading, now in different states:
 
 - `invoiceNumberPrefix` and `defaultTaxRate` are confirmed real per gap #7
-  but aren't in the generated `Business`/`UpdateBusinessDto` models yet
-  (orval's spec snapshot predates them) — mocked as extra fields
+  but still aren't in the generated `Business`/`UpdateBusinessDto` models
+  (orval's spec snapshot predates them) — still mocked as extra fields
   (`BusinessSettingsExtra`, `client/src/api/manual-types.ts`) accepted on
-  the same `PATCH /businesses/:id`, cast at call sites.
-- `vatRegistered: boolean` is a genuinely new addition, not documented
-  anywhere as real or planned. `Business` has `vatNumber` (a string) but
-  nothing distinguishing "registered for VAT, number pending" from "not
-  VAT-registered at all" — the Settings page's toggle and the A4
-  print-invoice's "Tax Invoice" vs "Invoice" heading both need an
-  explicit boolean rather than inferring it from whether `vatNumber`
-  happens to be set. Mocked as a fourth field alongside the two above.
+  the same `PATCH /businesses/:id`, cast at call sites. Not touched in
+  this pass — a client-generation gap, not a backend one.
+- `vatRegistered: boolean` is now real: a new `Business.vatRegistered`
+  column (`vat_registered`, `NOT NULL DEFAULT false`), accepted on both
+  `POST /businesses` and `PATCH /businesses/:id` (`CreateBusinessDto`,
+  `UpdateBusinessDto` is `PartialType` of it) and returned on every
+  business response. Distinguishes "registered for VAT, number pending"
+  from "not VAT-registered at all" explicitly, rather than inferring it
+  from whether `vatNumber` happens to be set. Confirmed with an e2e test
+  (create with it `true`, GET reflects it, PATCH flips it to `false`).
+  See `server/docs/frontend-changes.md`.
 
 Also noting: `GET/PATCH /businesses/:id` previously regenerated random
 PAN/address/phone on every single call for the seeded demo business
@@ -554,7 +738,7 @@ in this pass so Settings edits actually stick (`biz1Business` in
 `src/mocks/handlers.ts` is now a stateful, persisted singleton instead of
 calling `nepaliBusiness()` fresh per request).
 
-## 27. IRD-compliant invoicing (future, not built)
+## 27. IRD-compliant invoicing (future, not built) — REMAINING (future; explicitly deferred)
 
 Noting for later, not building now: Nepal's IRD (Inland Revenue Department)
 has specific requirements for legally compliant tax invoices that this phase
@@ -629,7 +813,16 @@ dashboard aggregate (gap #29):
 Covered by `server/test/family-privacy-enforcement.e2e-spec.ts`
 (privacy-filtered reads across every module + a full child-mutation
 403 sweep) and `server/test/family-dashboard-and-privacy.e2e-spec.ts`
-(the dashboard aggregate, gap #29). The exact per-resource rule,
+(the dashboard aggregate, gap #29). Explicitly confirmed (2026-12-15,
+added test — implementation was already correct, just under-tested):
+an ADULT viewer under PRIVATE mode never sees another adult's actual
+income/expense amounts anywhere they're surfaced — the incomes list
+(another member's row present, `amount: null`/`amountHidden: true`),
+the income detail route (same, not a 404), the expense detail route
+(404 — dropped, not redacted), the dashboard aggregate (`kpis
+.incomeHidden: true`, and the redacted row in `recentTransactions`
+carries no real amount), and the members list (`monthly_income: null`/
+`incomeHidden: true`). The exact per-resource rule,
 mirrored from `client/src/mocks/family-privacy.ts` and now also from
 `server/src/common/access-control/family-privacy.util.ts`:
 
@@ -747,7 +940,7 @@ caveat as the staff flow for a phone-only member. Built on the same
 unified token flow staff invites use (gap #2) — see gap #34 for the
 shared contract. See `server/docs/frontend-changes.md` Phase 11.
 
-## 31. "Add every month" recurring-income reminder has no real endpoint
+## 31. "Add every month" recurring-income reminder has no real endpoint — REMAINING
 
 The Income add/edit dialog's "Add every month" checkbox is meant to create
 a reminder, not an actual recurring transaction (income still gets entered
@@ -759,64 +952,75 @@ scheduled (no notification infra to schedule it onto yet — see gap #8 for
 the same "channel exists in the UI, not wired to real delivery" shape on
 the business side).
 
-## 32. `MarkBillPaidDto` is missing the mark-paid dialog's fields
+## 32. `MarkBillPaidDto` is missing the mark-paid dialog's fields — DONE (2026-12-15)
 
-The real `MarkBillPaidDto` only declares `paidBy`, but the Bills page's
-"Mark paid" dialog also collects `amount` (prefilled from the bill, editable),
-`date`, and `method` (cash | esewa | khalti | bank | card) — none of those
-have a documented home on the endpoint. Target: extend `MarkBillPaidDto` to
-`{ paidBy: string; amount?: number; date?: string; method?: string }`
-(amount/date/method optional, defaulting to the bill's amount/today/null
-respectively when omitted) on `POST /families/:familyId/bills/:id/
-mark-paid`. Paying a bill should also create a matching `FamilyExpense`
-(same category, amount, date, payer, and method) so a budget scoped to that
-category reflects the payment immediately, and — for a recurring bill —
-roll `dueDate` forward to the next cycle and reset `status` to `PENDING`.
-Mocked in `src/mocks/handlers-bills.ts`.
+`MarkBillPaidDto` now accepts `{ paidBy: string; amount?: number; date?:
+string; method?: FamilyExpensePaymentMethod }` on `POST /families/
+:familyId/bills/:id/mark-paid` — `amount`/`date` default to the bill's own
+amount/today when omitted; `method` is `null` when omitted. One real
+difference from the original draft: `method` is the existing
+`FamilyExpensePaymentMethod` enum (`CASH`/`CARD`/`BANK_TRANSFER`/`ESEWA`/
+`KHALTI`) rather than the lowercase `cash | esewa | khalti | bank | card`
+strings this gap's draft assumed — reusing the enum the rest of the
+family-expense surface already uses, rather than inventing a second,
+differently-cased vocabulary for the same five payment methods.
 
-## 33. Billing: checkout/check-status responses are untyped, and payment history + scheduled downgrade have no endpoint at all
+Paying a bill now also creates a matching `FamilyExpense`
+(`category`: the bill's `name` — `Bill` has no separate category column
+of its own; `amount`/`date`/`memberId`/`paymentMethod` as above;
+`isShared: true`, since a household bill is family-wide spending by
+nature, not personal to whoever clicked "mark paid"). The recurring-bill
+rollover (`dueDate` forward one cycle, `status` back to `PENDING`) was
+already real before this pass — confirmed, not newly built.
+
+**Bug found and fixed in the same change**: marking a bill paid never
+actually persisted `paidBy` — `BillService.markAsPaid` mutated the
+scalar `bill.paidBy` without updating the already-loaded `bill.payer`
+relation, and TypeORM resolves a ManyToOne's FK column from the
+relation over the scalar at save time (the exact same class of bug as
+admin-backend-gaps.md gap #3's `AdminManagementService.changeRole`
+fix). Every bill payment before this fix silently recorded no payer at
+all. See `server/docs/frontend-changes.md`.
+
+## 33. Billing: checkout/check-status responses are untyped, and payment history + scheduled downgrade have no endpoint at all — DONE (2026-12-16)
 
 `POST /subscription/checkout` and `POST /subscription/payments/:id/check-
-status` are real (`CheckoutController`) — the gap is that Swagger leaves
-both responses untyped (`CheckoutControllerCheckout201 = {[key:string]:
-unknown}` in the generated client; check-status generates `void`), so
-there's no confirmed contract for what either actually returns. Target
-shapes, matched exactly by the mock:
+status` now have typed Swagger responses (`CheckoutResponseDto`,
+`CheckStatusResponseDto` — already typed before this pass; unaffected by
+this item).
 
-```ts
-// POST /subscription/checkout — body { planId, billingCycle, gateway }
-type CheckoutResponse = {
-  paymentId: string;
-  orderId: string;
-  redirectUrl: string; // the real gateway's hosted payment page
-  upgradeWarning: string | null; // e.g. "Your remaining 12 days of Basic will not carry over." — null on a first subscription or a renewal
-};
+All three previously-missing endpoints are now live on
+`CheckoutController` (still mounted at singular `subscription`, the
+self-service billing prefix — `subscriptions`/plural stays
+platform-admin-only CRUD):
 
-// POST /subscription/payments/:id/check-status
-type CheckStatusResponse = {
-  status: "completed" | "pending" | "failed" | "expired" | "refunded";
-  plan: { id: string; type: string; name: string } | null; // non-null only once status is "completed"
-};
-```
-
-Three things don't exist on the real backend at all:
-
-- `GET /subscription/payments` (paginated) and `GET /subscription/
-  payments/:id` — payment history + the data a receipt print view needs.
-  `{ data: PaymentHistoryEntry[]; meta: { page, limit, total } }`, each
-  entry `{ id, orderId, planId, planName, billingCycle, gateway, amount,
-  status, failureReason: string | null, createdAt, completedAt: string |
-  null }`.
-- `POST /subscription/downgrade` (body `{ planId, billingCycle }`) —
-  schedules a plan change for the current period's end rather than
-  charging immediately; no existing endpoint fits this (`subscriptions/
-  upgrade` is platform-admin-only per its own Swagger summary, and
-  `checkout` implies an immediate payment). Response `{ message,
-  scheduledDowngrade }`. `GET /subscription/me` should then surface
-  `scheduledDowngrade: { planId, planType, planName, billingCycle,
-  effectiveAt } | null` so the billing page and the account-state banner
-  can both read it without a second call.
-- `POST /subscription/downgrade/cancel` — undoes a scheduled downgrade.
+- `GET /subscription/payments` — paginated (`PaginationQueryDto`'s
+  `page`/`limit`), newest first, scoped to the caller's own account only.
+  `{ data: PaymentHistoryEntryDto[]; meta: { page, limit, total } }`,
+  each entry `{ id, orderId, planId, planName, billingCycle, gateway,
+  amount, status, failureReason: string | null, createdAt, completedAt:
+  Date | null }` — matches the original draft shape exactly, except
+  `billingCycle`/`gateway`/`status` are the real **uppercase** enum
+  strings (`PaymentStatus`/`PaymentGateway`/`BillingCycle`), not the
+  draft's assumed lowercase.
+- `GET /subscription/payments/:id` — single entry, same
+  `PaymentHistoryEntryDto` shape; `404` if the payment isn't the caller's
+  own.
+- `POST /subscription/downgrade` (body `{ planId, billingCycle }`,
+  `ScheduleDowngradeDto`) — schedules a plan change for the current
+  period's end without charging. Reuses the pre-existing
+  `Subscription.pendingPlanId`/`pendingBillingCycle` columns and the
+  natural-expiry application logic (`processExpiredSubscription`) that
+  already existed for this purpose — this endpoint is just the first
+  no-payment entry point into that mechanism. `400` if the target plan
+  isn't cheaper than the current one. Response `{ message,
+  scheduledDowngrade }` (`ScheduleDowngradeResponseDto`).
+- `POST /subscription/downgrade/cancel` — undoes a scheduled downgrade;
+  `400` if nothing is scheduled.
+- `GET /subscription/me` now also returns `scheduledDowngrade: {
+  planId, planType, planName, billingCycle, effectiveAt } | null`, so
+  the billing page and the account-state banner can both read it without
+  a second call.
 
 The "what will be over the new plan's limits" preview the downgrade
 dialog shows isn't a separate endpoint — it's a plain client-side
@@ -829,6 +1033,9 @@ keys gap #17 originally documented (`business`, `product`, `staff`) to
 the full Phase 8 usage row set: `family`, `invoicesThisMonth`,
 `storageMb`. Mocked in `src/mocks/handlers-billing.ts` and `src/mocks/
 handlers.ts`'s `GET /subscription/me`.
+
+Covered by `server/test/payment-history-and-downgrade.e2e-spec.ts`. See
+`server/docs/frontend-changes.md`.
 
 ## 34. Family member invite should use the same token flow as staff invites — DONE (2026-12-15)
 
@@ -884,19 +1091,64 @@ Originally mocked in `src/mocks/handlers-invites.ts`, with
 handlers returning the token as a mock-only `inviteUrl` field — the
 real backend never does that (delivered only via email, gap #2/#30).
 
-## 35. Global search has no endpoint
+## 35. Global search has no endpoint — DONE (2026-12-16)
 
-Neither `GET /businesses/:id/search` nor `GET /families/:id/search` exist.
-Target: `?q=<string>` (empty/missing `q` returns `{ groups: [] }`),
-response `{ groups: { type: string; label: string; items: { id, type,
-title, subtitle: string | null, href }[] }[] }` — business groups over
-products/customers/invoices/suppliers/purchases (plus "page"/"action"
-groups built from the same nav/quick-action list the sidebar and ⌘K
-already use), family groups over members/bills/savings-goals (plus
-page/action groups). The family endpoint applies the same role-based
-privacy as every other family resource (`family-privacy.ts`) — a child
-querying anything gets no `member` group at all and only their own/shared
-savings goals, not a redacted row. Mocked in `src/mocks/handlers-search.ts`.
+`GET /businesses/:businessId/search` and `GET /families/:familyId/search`
+are both real now (`src/search`), `?q=<string>` (empty/missing `q`
+returns `{ groups: [] }`), response `{ groups: { type, label, items: {
+id, type, title, subtitle: string | null, href }[] }[] }` exactly as
+drafted — a group with zero matches is dropped from the array entirely
+rather than returned with an empty `items`.
+
+Two real deviations from the original mock:
+
+- **The `page`/`action` groups are NOT returned by either endpoint.**
+  They're static UI nav/quick-action config (the same list the sidebar
+  and ⌘K already have client-side), never stored anywhere a backend
+  query could reach — building them server-side would mean duplicating
+  the frontend's own route table into the API. The frontend should
+  keep merging those two groups in client-side, same as before; this
+  endpoint only supplies the real, data-backed groups.
+- **Family search also returns `income` and `loan` groups**, beyond
+  the mock's member/bill/goal three. Income and loan rows are at least
+  as privacy-sensitive as bills (same `family-privacy.ts` rules), so
+  leaving them searchable without any role filtering would have been a
+  real gap, not just a missing feature — worth rendering if the
+  frontend wants them, but safe to ignore if not (the groups simply
+  won't appear for a query with no matches there).
+
+Business groups: `product` (name/sku/barcode), `customer` (name/phone/
+email), `invoice` (invoice number or customer name), `supplier` (name/
+company/phone), `purchase` (matched **by supplier name only** — the
+real `Purchase` entity has no purchase-number field the mock assumed;
+titled by its supplier's name instead). Scoped by `BusinessAccessGuard`
+only — no role distinction among staff, same as the product/customer/
+invoice list endpoints themselves.
+
+Family groups: `member` (name/relationship, visible to everyone — same
+as every other family resource, members are never row-filtered),
+`bill` (name — entirely absent for a child, via `visibleBills`),
+`goal` (name/type — a child sees shared + their own only, via
+`visibleSavingsGoals`), `income` (source — entirely absent for a
+child, via `visibleIncomes`), `loan` (type/lender — entirely absent
+for a child, via `visibleLoans`). These are the same shared `visible*`
+filter functions every other family endpoint uses — but called
+directly in `SearchService`, not via the generic
+`@FamilyPrivacyResource`/`FamilyPrivacyInterceptor` mechanism gap #28
+introduced, since that interceptor assumes one response = one resource
+type, and a search response mixes five under one `groups` key.
+
+`href` values use the same `/dashboard/b/:businessId/...` /
+`/dashboard/f/:familyId/...` path shape the mock already encoded, so
+results are directly clickable without the frontend reconstructing a
+path per result type — if that route-shell convention ever changes,
+`src/search/search.service.ts`'s `base` template needs updating too.
+
+Matching is plain `ILIKE` (no `pg_trgm` extension/index added — not
+needed for correctness at this data scale, and would require a new
+migration; revisit only if search becomes a measured performance
+problem). Covered by `server/test/global-search.e2e-spec.ts`, including
+the child-viewer exclusion cases. See `server/docs/frontend-changes.md`.
 
 ## 36. `GET /auth/sessions` doesn't flag the caller's own session — DONE (2026-12-15)
 
@@ -912,56 +1164,101 @@ No bulk "revoke all other sessions" endpoint was needed — the Security
 page gets the same result by calling the existing single-revoke
 endpoint once per non-current row.
 
-## 37. No account-level security/activity-log endpoint
+## 37. No account-level security/activity-log endpoint — DONE (2026-12-16)
 
-`server/src/audit-logs` only exposes per-workspace logs (`GET
-/businesses/:id/audit-logs`, `GET /families/:id/audit-logs`, gap #10's
-sibling) — there's nothing for the account-level events `TenantSecurity
-EventsService` already writes (`LOGIN`, `LOGIN_FAILED`, `LOGIN_NEW_DEVICE`,
-`PASSWORD_CHANGE`, `PASSWORD_RESET`, `SESSION_REVOKED`, `EMAIL_CHANGE` —
-these rows already exist in `audit_logs` with `workspaceType`/
-`workspaceId` null, per that service's own comments). Target: `GET
-/auth/security-events?page=&limit=&action=`, response `{ data: {
-id, action, ipAddress: string | null, device: string | null, createdAt
-}[]; meta: { page, limit, total } }`, filtered to the caller's own
-`actorId` server-side. Mocked in `src/mocks/handlers-security.ts`.
+`GET /auth/security-events?page=&limit=&action=` is live on
+`AuthController`, scoped server-side to the caller's own `actorId` (via
+a new `AuditLogService.findSecurityEventsForAccount`, filtered to
+`workspace_type IS NULL` so it never picks up a business/family's own
+CREATE/UPDATE/DELETE rows, which share the same `actor_id` index).
+Response exactly as drafted: `{ data: { id, action, ipAddress: string |
+null, device: string | null, createdAt }[]; meta: { page, limit, total
+} }`. `action` filters to one of `LOGIN` / `LOGIN_FAILED` /
+`LOGIN_NEW_DEVICE` / `PASSWORD_CHANGE` / `PASSWORD_RESET` /
+`SESSION_REVOKED` / `EMAIL_CHANGE` (`400` for anything outside that
+set — e.g. the workspace-scoped `CREATE`/`DELETE` actions aren't valid
+filters here).
 
-## 38. No tenant self-service "delete account" endpoint
+One real behavior worth knowing for the UI: `LOGIN_FAILED` rows are
+written with `actorId: null` (deliberately — a failed attempt shouldn't
+let an audit-log reader learn which email exists), so a `LOGIN_FAILED`
+row is never attributable to, or returned for, any specific account's
+`GET /auth/security-events` — that action value exists in the filter
+enum for forward-compatibility/documentation purposes but will never
+actually appear in a real response today. Also: a user's very first
+login ever counts as `LOGIN_NEW_DEVICE` as well as `LOGIN` (no prior
+session to compare the device against), so a brand-new account's feed
+starts with two rows, not one.
 
-Nothing under `src/accounts`/`src/users` exists at all — there's no
-authenticated-user profile/account controller on the real backend, so
-"delete my account" (Settings > Security's danger zone) has nowhere to
-go. Target: `POST /auth/delete-account`, body `{ email: string; password:
-string }` (re-validates both match the caller's own account), 401 if the
-password is wrong. Behavior per the Phase 8 spec: starts a 30-day grace
-period, suspends every business/family the account owns immediately
-(staff/family members notified), permanently deletes everything after 30
-days unless support is contacted. Response `{ message: string }`. Mocked
-in `src/mocks/handlers-security.ts` — the mock doesn't actually suspend
-anything (that would make the rest of the demo unusable), just validates
-the two fields and acknowledges.
+Covered by two new tests in
+`server/test/account-sessions-and-security-events.e2e-spec.ts`. See
+`server/docs/frontend-changes.md`.
 
-## 39. `GET /businesses` / `GET /families` don't say what role the caller holds
+## 38. No tenant self-service "delete account" endpoint — DONE (2026-12-16)
 
-Both list/detail endpoints return bare entities with no field for "what is
-the authenticated caller's role in this workspace" — the workspace
-switcher and Profile's "My workspaces" list (Phase 8) need this to show
-Owner/Manager/Member and to decide whether "Leave workspace" applies
-(never for an Owner). Target: add `myRole: "Owner" | "Manager" | "Member"`
-(or whatever the real role taxonomy ends up being — Staff.role values for
-a business, FamilyMember.role for a family) to each row, derived
-server-side from the caller's own Staff/FamilyMember record, never from a
-request param. A real "leave workspace" endpoint is needed too —
-`POST /businesses/:id/leave` / `POST /families/:id/leave` — for a non-
-owner to remove their own membership.
+`POST /auth/delete-account` is real on `AuthController`, body `{ email:
+string; password: string }` exactly as drafted — `400` if the email
+doesn't match the caller's own account, `401` if the password is wrong.
+Response `{ message: string }`.
 
-Mocked in `src/mocks/handlers.ts` (`businessMyRole`/`familyMyRole`): since
-the mock always logs in as the same single account (the owner of biz-1/
-fam-1), there's no second real account to actually demonstrate a non-
-owner's view with — `myRole` instead piggybacks on two existing dev-only
-toggles that already simulate "the caller isn't the owner" for other
-purposes: the "staff-view" scenario (business) and the family workspace's
-"view as adult/child" role (family). The mocked `POST .../leave` endpoints
-acknowledge the action but don't remove fam-1/biz-1 from the list, since
-those are fixed demo seeds every other page's testing depends on staying
-present.
+Reuses the **exact same** soft-delete mechanics as
+`AdminAccountsService.softDelete` — both now call a shared
+`suspendOwnedWorkspacesAndNotify` util
+(`server/src/common/utils/suspend-owned-workspaces.util.ts`), extracted
+from the admin implementation so the two flows can never drift: a
+30-day grace period (`ACCOUNT_PURGE_DAYS`, default 30, same job/config
+the admin side already used), every business/family the account owns
+suspended immediately with their other staff/family members notified,
+and every one of the account's active sessions revoked right away. A
+new `AuditAction.ACCOUNT_DELETED` row is written via
+`TenantSecurityEventsService.recordAccountDeletion` (no notification —
+by the time it would be shown, every session is revoked and the
+account is locked out like a deleted one).
+
+One real-world nuance worth knowing: `AccountStatusGuard` caches a
+positive "still active" result for up to 30s per session
+(`AccountStatusService`), and the request that performs the deletion
+necessarily passes that check before the handler revokes the session —
+so the deleting token can still make one more request (including a
+second `delete-account` call, now correctly rejected with `400`
+"Account is already deleted") within that same ~30s window. A fresh
+login attempt on the deleted account is rejected immediately (`401`)
+regardless, since login always re-checks the database directly.
+
+Covered by `server/test/tenant-self-delete.e2e-spec.ts`. See
+`server/docs/frontend-changes.md`.
+
+## 39. `GET /businesses` / `GET /families` don't say what role the caller holds — DONE (2026-12-15)
+
+`myRole` is real now, using Staff.role/FamilyMember.role directly (the
+real role taxonomy, not an invented Owner/Manager/Member enum) —
+`"OWNER"` for the owning account, else the caller's own staff role
+string (e.g. `"MANAGER"`) or family member role (`"admin"`/`"adult"`/
+`"child"`), mirroring `BusinessAccessGuard`/`FamilyAccessGuard`'s own
+`request.businessRole`/`request.familyRole` convention exactly. The
+**bigger real change**: both `GET /businesses` and `GET /families`
+previously only ever returned workspaces the caller OWNS — a staff
+member or family member had no way to see a workspace they belong to
+in this list at all. Both now also include every workspace the
+caller is an ACTIVE staff member / linked FamilyMember of.
+
+`POST /businesses/:id/leave` and `POST /families/:id/leave` are real
+— `204`, hard-removes the caller's own Staff/FamilyMember row (same
+action an owner-initiated removal already did; this is just the
+self-service trigger for it). The owner always gets `400` — there's
+no transfer-ownership feature, so leaving isn't representable for
+them. A family's `ADMIN`-role member additionally gets `400` if
+they're the only one holding that role in the family — transfer it
+to another member first. A child member CAN leave on their own
+(explicitly exempted from the family workspace's default
+child-write block).
+
+**Follow-on fix needed on this same change**: `FamilyController`'s
+`FeatureGuard` check (`FAMILY_MODULE`) was class-level, checked
+against the CALLER's own plan when no `:familyId` is in the route —
+harmless before, since a non-owner calling `GET /families` only ever
+got their own (always-empty) owned list anyway. Once that list started
+including memberships too, a member with no subscription of their own
+was wrongly 403'd calling it. Fixed by moving the feature check to only
+the owner-only routes (create/findOne/update/remove); `findAll`/`leave`
+no longer require it. See `server/docs/frontend-changes.md`.

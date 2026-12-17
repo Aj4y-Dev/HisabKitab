@@ -7,6 +7,7 @@ import {
   CreateDateColumn,
   ValueTransformer,
   OneToMany,
+  Index,
 } from 'typeorm';
 import { Business } from 'src/businesses/entities/business.entity';
 import { KhataEntry } from 'src/khata-entry/entities/khata-entry.entity';
@@ -21,6 +22,7 @@ const decimalTransformer: ValueTransformer = {
 };
 
 @Entity('customers')
+@Index(['businessId'])
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

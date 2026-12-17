@@ -28,17 +28,18 @@ export class SubscriptionMeController {
   @ApiOperation({
     summary:
       "Current user's plan, status, expiry, usage vs. limits for every " +
-      "entitled resource, and which on/off features (FeatureKey) the " +
-      "effective plan includes",
+      'entitled resource, and which on/off features (FeatureKey) the ' +
+      'effective plan includes',
   })
   @ApiResponse({ status: 200, type: SubscriptionMeResponseDto })
   @ApiResponse({ status: 404, description: 'No subscription found' })
   @Get('me')
   async me(@CurrentUser() user: AuthUser): Promise<SubscriptionMeResponseDto> {
     const subscription = await this.subscriptionService.findByAccount(user.id);
-    const [usage, features] = await Promise.all([
+    const [usage, features, scheduledDowngrade] = await Promise.all([
       this.entitlementService.getUsageSummary(user.id),
       this.entitlementService.getFeatures(user.id),
+      this.subscriptionService.getScheduledDowngrade(subscription),
     ]);
 
     return {
@@ -53,6 +54,7 @@ export class SubscriptionMeController {
       expiresAt: subscription.expiresAt,
       usage,
       features,
+      scheduledDowngrade,
     };
   }
 }

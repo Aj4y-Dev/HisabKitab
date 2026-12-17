@@ -9,6 +9,7 @@ import { AdminRoute } from 'src/auth/decorators/admin-route.decorator';
 import { AdminJwtGuard } from 'src/admin-auth/guards/admin-jwt.guard';
 import { AdminPermissionGuard } from 'src/admin-auth/guards/admin-permission.guard';
 import { AdminPermission } from 'src/admin-auth/decorators/admin-permission.decorator';
+import { AdminAuditNoTarget } from 'src/admin-audit/decorators/admin-audit-no-target.decorator';
 import { AdminSystemService } from './admin-system.service';
 import { RunJobDto } from './dto/run-job.dto';
 
@@ -49,6 +50,9 @@ export class AdminSystemController {
       'Manually trigger a job right now (SUPER_ADMIN only) — still takes the lock and writes a job_runs row. dryRun is only honored by purgeDeletedAccounts; every other job ignores it.',
   })
   @ApiResponse({ status: 400, description: 'Unknown job name' })
+  @AdminAuditNoTarget(
+    ':name is a job name string, not a database entity id — there is no row to diff. The job_runs row this creates (start/end, status, counts) is its own record of what happened.',
+  )
   @Post('jobs/:name/run')
   runJob(@Param('name') name: string, @Body() body: RunJobDto) {
     return this.adminSystemService.runJob(name, body.dryRun ?? false);

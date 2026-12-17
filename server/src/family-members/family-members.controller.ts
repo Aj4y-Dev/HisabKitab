@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -13,6 +15,7 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyMembersService } from './family-members.service';
 import { CreateFamilyMemberDto } from './dto/create-family-member.dto';
 import { UpdateFamilyMemberDto } from './dto/update-family-member.dto';
+import { MessageResponseDto } from 'src/common/dto/message-response.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
@@ -72,6 +75,7 @@ export class FamilyMembersController {
   }
 
   @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string, @Param('familyId') familyId: string) {
     return this.familyMembersService.remove(id, familyId);
   }
@@ -80,6 +84,7 @@ export class FamilyMembersController {
     status: 400,
     description: 'Already has an account, or no email/phone on file',
   })
+  @ApiResponse({ status: 201, type: MessageResponseDto })
   @Post(':id/invite')
   inviteToClaimAccount(
     @Param('id') id: string,

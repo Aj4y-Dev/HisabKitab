@@ -9,6 +9,7 @@ import { Product } from './entities/product.entity';
 import { Business } from 'src/businesses/entities/business.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { setRelation } from 'src/common/utils/relation.util';
 import { PaginationQueryDto } from 'src/common/pagination/pagination-query.dto';
 import {
   PaginatedResult,
@@ -146,6 +147,20 @@ export class ProductService {
     }
 
     Object.assign(product, dto);
+    // See docs/backend-overview.md's "Changing a relation" convention.
+    // findOne() above doesn't currently load the `category` relation,
+    // so this is defensive rather than fixing a live bug today — but
+    // `categoryId` is a real FK (Product.category), and Object.assign
+    // alone would go stale silently the moment anything ever adds
+    // `relations: { category: true }` to this entity's lookup.
+    if (dto.categoryId !== undefined) {
+      setRelation(
+        product,
+        'category',
+        'categoryId',
+        dto.categoryId ? { id: dto.categoryId } : null,
+      );
+    }
     return this.productRepo.save(product);
   }
 
@@ -186,9 +201,7 @@ export class ProductService {
   }
 
   private async attachHasHistory(products: Product[]): Promise<Product[]> {
-    const idsWithHistory = await this.idsWithHistory(
-      products.map((p) => p.id),
-    );
+    const idsWithHistory = await this.idsWithHistory(products.map((p) => p.id));
     for (const product of products) {
       product.hasHistory = idsWithHistory.has(product.id);
     }

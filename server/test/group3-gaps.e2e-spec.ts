@@ -12,6 +12,15 @@ import { RegistrationStatus } from '../src/auth/enums';
 import { Business } from '../src/businesses/entities/business.entity';
 import { Staff } from '../src/staff/entities/staff.entity';
 import { Family } from '../src/families/entities/family.entity';
+import {
+  FamilyMember,
+  FamilyMemberRole,
+} from '../src/family-members/entities/family-member.entity';
+import { Bill, BillFrequency } from '../src/bill/entities/bill.entity';
+import {
+  FamilyExpense,
+  FamilyExpensePaymentMethod,
+} from '../src/family-expense/entities/family-expense.entity';
 import { Plan } from '../src/plans/entities/plan.entity';
 import { PlanEntitlement } from '../src/plans/entities/plan-entitlement.entity';
 import { PlanFeature } from '../src/plans/entities/plan-feature.entity';
@@ -162,7 +171,7 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
     );
   });
 
-  it('business settings: invoiceNumberPrefix is used for invoice numbers, defaultTaxRate flows to a product that omits its own', async () => {
+  it('business settings: invoiceNumberPrefix is used for invoice numbers, defaultTaxRate flows to a product that omits its own, vatRegistered persists and is togglable', async () => {
     const { token } = await createOwner();
 
     const businessRes = await request(app.getHttpServer())
@@ -172,9 +181,30 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
         name: 'Prefixed Biz',
         invoiceNumberPrefix: 'KTM-2026-',
         defaultTaxRate: 13,
+        vatRegistered: true,
       })
       .expect(201);
     const businessId = (businessRes.body as { id: string }).id;
+    expect((businessRes.body as { vatRegistered: boolean }).vatRegistered).toBe(
+      true,
+    );
+
+    const getRes = await request(app.getHttpServer())
+      .get(`/businesses/${businessId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect((getRes.body as { vatRegistered: boolean }).vatRegistered).toBe(
+      true,
+    );
+
+    const patchRes = await request(app.getHttpServer())
+      .patch(`/businesses/${businessId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ vatRegistered: false })
+      .expect(200);
+    expect((patchRes.body as { vatRegistered: boolean }).vatRegistered).toBe(
+      false,
+    );
 
     const productRes = await request(app.getHttpServer())
       .post(`/businesses/${businessId}/products`)
@@ -342,6 +372,118 @@ describe('Group 3 gaps: plans, staff invite, supplier ledger, flat stock, family
       .expect(201);
 
     expect((res.body as { account_id: string | null }).account_id).toBeNull();
+  });
+
+  it('mark-paid records amount/date/method, creates a matching FamilyExpense, and rolls a recurring bill to its next cycle (#32)', async () => {
+    const { user } = await createOwner();
+    const family = await dataSource.getRepository(Family).save(
+      dataSource.getRepository(Family).create({
+        accountId: user.id,
+        name: 'Mark-Paid Test Family',
+      }),
+    );
+    const member = await dataSource.getRepository(FamilyMember).save(
+      dataSource.getRepository(FamilyMember).create({
+        family_id: family.id,
+        account_id: user.id,
+        name: 'Owner',
+        role: FamilyMemberRole.ADULT,
+      }),
+    );
+    const bill = await dataSource.getRepository(Bill).save(
+      dataSource.getRepository(Bill).create({
+        familyId: family.id,
+        name: 'Electricity',
+        amount: 1500,
+        frequency: BillFrequency.MONTHLY,
+        dueDate: new Date('2026-01-10'),
+      }),
+    );
+    const token = await mintAccessToken(user.id);
+
+    const res = await request(app.getHttpServer())
+      .post(`/families/${family.id}/bills/${bill.id}/mark-paid`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        paidBy: member.id,
+        amount: 1450,
+        date: '2026-01-08',
+        method: FamilyExpensePaymentMethod.ESEWA,
+      })
+      .expect(201);
+
+    // Recurring (MONTHLY): rolled forward one cycle and reset to PENDING,
+    // not left PAID the way a ONE_TIME bill would be.
+    const body = res.body as {
+      status: string;
+      dueDate: string;
+      nextDue: string;
+      paidBy: string;
+    };
+    expect(body.status).toBe('PENDING');
+    expect(new Date(body.dueDate).toISOString().slice(0, 10)).toBe(
+      '2026-02-10',
+    );
+    expect(body.nextDue).not.toBeNull();
+    expect(body.paidBy).toBe(member.id);
+
+    const expense = await dataSource.getRepository(FamilyExpense).findOne({
+      where: { familyId: family.id, memberId: member.id },
+    });
+    expect(expense).not.toBeNull();
+    expect(expense).toMatchObject({
+      category: 'Electricity',
+      isShared: true,
+      paymentMethod: FamilyExpensePaymentMethod.ESEWA,
+    });
+    expect(Number(expense!.amount)).toBe(1450);
+    expect(new Date(expense!.date).toISOString().slice(0, 10)).toBe(
+      '2026-01-08',
+    );
+  });
+
+  it("mark-paid falls back to the bill's own amount and today's date when omitted", async () => {
+    const { user } = await createOwner();
+    const family = await dataSource.getRepository(Family).save(
+      dataSource.getRepository(Family).create({
+        accountId: user.id,
+        name: 'Mark-Paid Defaults Family',
+      }),
+    );
+    const member = await dataSource.getRepository(FamilyMember).save(
+      dataSource.getRepository(FamilyMember).create({
+        family_id: family.id,
+        account_id: user.id,
+        name: 'Owner',
+        role: FamilyMemberRole.ADULT,
+      }),
+    );
+    const bill = await dataSource.getRepository(Bill).save(
+      dataSource.getRepository(Bill).create({
+        familyId: family.id,
+        name: 'Internet',
+        amount: 2500,
+        frequency: BillFrequency.ONE_TIME,
+        dueDate: new Date('2026-01-10'),
+      }),
+    );
+    const token = await mintAccessToken(user.id);
+
+    await request(app.getHttpServer())
+      .post(`/families/${family.id}/bills/${bill.id}/mark-paid`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ paidBy: member.id })
+      .expect(201);
+
+    const expense = await dataSource.getRepository(FamilyExpense).findOne({
+      where: { familyId: family.id, memberId: member.id },
+    });
+    expect(Number(expense!.amount)).toBe(2500);
+    expect(expense!.paymentMethod).toBeNull();
+    // Defaulted to today, not the bill's original due date.
+    expect(new Date(expense!.date).toISOString().slice(0, 10)).toBe(
+      new Date().toISOString().slice(0, 10),
+    );
   });
 
   it("customer.lastActivityAt reflects the customer's most recent invoice", async () => {

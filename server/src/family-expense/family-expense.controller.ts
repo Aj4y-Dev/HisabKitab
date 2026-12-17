@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FamilyExpenseService } from './family-expense.service';
 import { CreateFamilyExpenseDto } from './dto/create-family-expense.dto';
 import { UpdateFamilyExpenseDto } from './dto/update-family-expense.dto';
+import { FamilyCategorySummaryRowDto } from './dto/category-summary-row.dto';
 import { FamilyAccessGuard } from 'src/common/access-control/family-access.guard';
 import { FeatureGuard } from 'src/entitlements/feature.guard';
 import { RequiresFeature } from 'src/entitlements/requires-feature.decorator';
@@ -56,6 +57,11 @@ export class FamilyExpenseController {
   }
 
   @RequiresFeature(FeatureKey.REPORTS)
+  @ApiResponse({
+    status: 200,
+    type: FamilyCategorySummaryRowDto,
+    isArray: true,
+  })
   @Get('summary')
   getCategorySummary(
     @Param('familyId') familyId: string,

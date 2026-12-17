@@ -138,6 +138,11 @@ export class AdminSubscriptionsService {
     let newPlan: Plan | undefined;
     if (dto.planId) {
       newPlan = await this.plansService.findById(dto.planId);
+      // Safe: `subscription` is fetched directly above with no
+      // `relations` option, unlike this class's separate findOne()
+      // (which does load `plan` — that's what the lint rule is
+      // seeing and flagging across the whole class).
+      // eslint-disable-next-line local/no-stale-relation-fk
       subscription.planId = newPlan.id;
     }
     if (dto.expiresAt) {

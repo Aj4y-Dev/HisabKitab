@@ -15,6 +15,9 @@ export interface PermissionCatalogResource {
   actions: PermissionCatalogAction[];
 }
 
+/** resourceKey -> granted action keys — a role preset's shape, or the inverse-flattened view of a staff member's stored Permission[] rows. */
+export type RolePermissionSet = Record<string, string[]>;
+
 const CRUD: PermissionCatalogAction[] = [
   { key: 'view', label: 'View' },
   { key: 'create', label: 'Create' },
@@ -54,8 +57,7 @@ const CATALOG_BY_KEY = new Map(
 
 export function isKnownPermission(resource: string, action: string): boolean {
   return (
-    CATALOG_BY_KEY.get(resource)?.actions.some((a) => a.key === action) ??
-    false
+    CATALOG_BY_KEY.get(resource)?.actions.some((a) => a.key === action) ?? false
   );
 }
 
@@ -66,5 +68,15 @@ export function fullAccessMap(): Record<string, string[]> {
       resource.key,
       resource.actions.map((a) => a.key),
     ]),
+  );
+}
+
+/** Every resource:action pair in the catalog, flattened — the full universe a staff member's permission set is defined over. */
+export function allCatalogPairs(): Array<{ resource: string; action: string }> {
+  return PERMISSION_CATALOG.flatMap((resource) =>
+    resource.actions.map((action) => ({
+      resource: resource.key,
+      action: action.key,
+    })),
   );
 }
