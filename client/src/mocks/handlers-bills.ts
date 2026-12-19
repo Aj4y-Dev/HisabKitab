@@ -13,6 +13,7 @@
  * forward and resets `status` to PENDING for the new cycle.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Bill } from "@/api/generated/models/bill";
 import type { FamilyExpense } from "@/api/generated/models/familyExpense";
@@ -42,7 +43,7 @@ function nextDueAfter(dueDateIso: string, frequency: Bill["frequency"]): string 
 
 export function billsHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/bills", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/bills`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("bills-list");
@@ -51,7 +52,7 @@ export function billsHandlers(): RequestHandler[] {
       return HttpResponse.json(scenario === "empty" ? [] : visibleBills(dataset.bills, viewer));
     }),
 
-    http.get("*/families/:familyId/bills/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/bills/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("bill-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -60,7 +61,7 @@ export function billsHandlers(): RequestHandler[] {
       return HttpResponse.json(bill);
     }),
 
-    http.post("*/families/:familyId/bills", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/bills`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -84,7 +85,7 @@ export function billsHandlers(): RequestHandler[] {
       return HttpResponse.json(bill, { status: 201 });
     }),
 
-    http.post("*/families/:familyId/bills/:id/mark-paid", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/bills/:id/mark-paid`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ paidBy: "Select who paid this bill." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -119,7 +120,7 @@ export function billsHandlers(): RequestHandler[] {
       return HttpResponse.json(bill);
     }),
 
-    http.patch("*/families/:familyId/bills/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/bills/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a valid amount." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -132,7 +133,7 @@ export function billsHandlers(): RequestHandler[] {
       return HttpResponse.json(bill);
     }),
 
-    http.delete("*/families/:familyId/bills/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/bills/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.bills.findIndex((b) => b.id === params.id);

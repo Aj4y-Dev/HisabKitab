@@ -28,6 +28,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getSupplierControllerCreateResponseMock = (overrideResponse: Partial<Extract<Supplier, object>> = {}): Supplier => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), company: faker.string.alpha({length: {min: 10, max: 20}}), phone: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), address: faker.string.alpha({length: {min: 10, max: 20}}), pan: faker.string.alpha({length: {min: 10, max: 20}}), outstanding: faker.number.float({fractionDigits: 2}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE'] as const), ...overrideResponse})
 
 export const getSupplierControllerFindAllResponseMock = (): SupplierControllerFindAll200 => ({...{data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), company: faker.string.alpha({length: {min: 10, max: 20}}), phone: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), address: faker.string.alpha({length: {min: 10, max: 20}}), pan: faker.string.alpha({length: {min: 10, max: 20}}), outstanding: faker.number.float({fractionDigits: 2}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE'] as const)})), undefined]), meta: faker.helpers.arrayElement([{page: 1, limit: 20, total: 0}, undefined])},})
@@ -38,7 +40,7 @@ export const getSupplierControllerUpdateResponseMock = (overrideResponse: Partia
 
 
 export const getSupplierControllerCreateMockHandler = (overrideResponse?: Supplier | ((info: Parameters<HttpResponseResolver<{ businessId: string }, CreateSupplierDto>>[0]) => Promise<Supplier> | Supplier), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string }, CreateSupplierDto>('*/businesses/:businessId/suppliers', async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateSupplierDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string }, CreateSupplierDto>(`${TENANT_API_BASE}/businesses/:businessId/suppliers`, async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateSupplierDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -50,7 +52,7 @@ export const getSupplierControllerCreateMockHandler = (overrideResponse?: Suppli
 }
 
 export const getSupplierControllerFindAllMockHandler = (overrideResponse?: SupplierControllerFindAll200 | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<SupplierControllerFindAll200> | SupplierControllerFindAll200), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/suppliers', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/suppliers`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -62,7 +64,7 @@ export const getSupplierControllerFindAllMockHandler = (overrideResponse?: Suppl
 }
 
 export const getSupplierControllerFindOneMockHandler = (overrideResponse?: Supplier | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<Supplier> | Supplier), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; id: string }>('*/businesses/:businessId/suppliers/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -74,7 +76,7 @@ export const getSupplierControllerFindOneMockHandler = (overrideResponse?: Suppl
 }
 
 export const getSupplierControllerUpdateMockHandler = (overrideResponse?: Supplier | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateSupplierDto>>[0]) => Promise<Supplier> | Supplier), options?: RequestHandlerOptions) => {
-  return http.patch<{ businessId: string; id: string }, UpdateSupplierDto>('*/businesses/:businessId/suppliers/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateSupplierDto>>[0]) => {await delay(0);
+  return http.patch<{ businessId: string; id: string }, UpdateSupplierDto>(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateSupplierDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -86,7 +88,7 @@ export const getSupplierControllerUpdateMockHandler = (overrideResponse?: Suppli
 }
 
 export const getSupplierControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ businessId: string; id: string }>('*/businesses/:businessId/suppliers/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -96,7 +98,7 @@ export const getSupplierControllerRemoveMockHandler = (overrideResponse?: void |
 }
 
 export const getSupplierControllerRecordAdjustmentMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, RecordSupplierAdjustmentDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; id: string }, RecordSupplierAdjustmentDto>('*/businesses/:businessId/suppliers/:id/adjustment', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, RecordSupplierAdjustmentDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; id: string }, RecordSupplierAdjustmentDto>(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id/adjustment`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, RecordSupplierAdjustmentDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

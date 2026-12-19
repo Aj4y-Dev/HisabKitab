@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getBusinessControllerCreateResponseMock = (overrideResponse: Partial<Extract<Business, object>> = {}): Business => ({id: faker.string.alpha({length: {min: 10, max: 20}}), accountId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), panNumber: faker.string.alpha({length: {min: 10, max: 20}}), vatNumber: faker.string.alpha({length: {min: 10, max: 20}}), regNumber: faker.string.alpha({length: {min: 10, max: 20}}), logoUrl: faker.string.alpha({length: {min: 10, max: 20}}), businessType: faker.string.alpha({length: {min: 10, max: 20}}), industry: faker.string.alpha({length: {min: 10, max: 20}}), currency: faker.string.alpha({length: {min: 10, max: 20}}), timezone: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), fiscalYear: faker.string.alpha({length: {min: 10, max: 20}}), address: faker.string.alpha({length: {min: 10, max: 20}}), contactNumber: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), website: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE','SUSPENDED'] as const), suspendedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), suspendedReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), suspendedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getBusinessControllerFindAllResponseMock = (overrideResponse?: Business[]): Business[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), accountId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), panNumber: faker.string.alpha({length: {min: 10, max: 20}}), vatNumber: faker.string.alpha({length: {min: 10, max: 20}}), regNumber: faker.string.alpha({length: {min: 10, max: 20}}), logoUrl: faker.string.alpha({length: {min: 10, max: 20}}), businessType: faker.string.alpha({length: {min: 10, max: 20}}), industry: faker.string.alpha({length: {min: 10, max: 20}}), currency: faker.string.alpha({length: {min: 10, max: 20}}), timezone: faker.string.alpha({length: {min: 10, max: 20}}), language: faker.string.alpha({length: {min: 10, max: 20}}), fiscalYear: faker.string.alpha({length: {min: 10, max: 20}}), address: faker.string.alpha({length: {min: 10, max: 20}}), contactNumber: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), website: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE','SUSPENDED'] as const), suspendedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), suspendedReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), suspendedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
@@ -37,7 +39,7 @@ export const getBusinessControllerUpdateResponseMock = (overrideResponse: Partia
 
 
 export const getBusinessControllerCreateMockHandler = (overrideResponse?: Business | ((info: Parameters<HttpResponseResolver<PathParams, CreateBusinessDto>>[0]) => Promise<Business> | Business), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, CreateBusinessDto>('*/businesses', async (info: Parameters<HttpResponseResolver<PathParams, CreateBusinessDto>>[0]) => {await delay(0);
+  return http.post<PathParams, CreateBusinessDto>(`${TENANT_API_BASE}/businesses`, async (info: Parameters<HttpResponseResolver<PathParams, CreateBusinessDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -49,7 +51,7 @@ export const getBusinessControllerCreateMockHandler = (overrideResponse?: Busine
 }
 
 export const getBusinessControllerFindAllMockHandler = (overrideResponse?: Business[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Business[]> | Business[]), options?: RequestHandlerOptions) => {
-  return http.get('*/businesses', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/businesses`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -61,7 +63,7 @@ export const getBusinessControllerFindAllMockHandler = (overrideResponse?: Busin
 }
 
 export const getBusinessControllerFindOneMockHandler = (overrideResponse?: Business | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Business> | Business), options?: RequestHandlerOptions) => {
-  return http.get<{ id: string }>('*/businesses/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
+  return http.get<{ id: string }>(`${TENANT_API_BASE}/businesses/:id`, async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -73,7 +75,7 @@ export const getBusinessControllerFindOneMockHandler = (overrideResponse?: Busin
 }
 
 export const getBusinessControllerUpdateMockHandler = (overrideResponse?: Business | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdateBusinessDto>>[0]) => Promise<Business> | Business), options?: RequestHandlerOptions) => {
-  return http.patch<{ id: string }, UpdateBusinessDto>('*/businesses/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateBusinessDto>>[0]) => {await delay(0);
+  return http.patch<{ id: string }, UpdateBusinessDto>(`${TENANT_API_BASE}/businesses/:id`, async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateBusinessDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -85,7 +87,7 @@ export const getBusinessControllerUpdateMockHandler = (overrideResponse?: Busine
 }
 
 export const getBusinessControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ id: string }>('*/businesses/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
+  return http.delete<{ id: string }>(`${TENANT_API_BASE}/businesses/:id`, async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

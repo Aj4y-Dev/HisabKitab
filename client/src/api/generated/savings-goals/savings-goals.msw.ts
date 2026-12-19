@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getSavingsGoalControllerCreateResponseMock = (overrideResponse: Partial<Extract<SavingsGoal, object>> = {}): SavingsGoal => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), targetAmount: faker.number.float({fractionDigits: 2}), currentBalance: faker.number.float({fractionDigits: 2}), expectedDate: faker.date.past().toISOString().slice(0, 19) + 'Z', status: faker.helpers.arrayElement(['ACTIVE','COMPLETED','PAUSED','CANCELLED'] as const), contributions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), goalId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
 
 export const getSavingsGoalControllerFindAllResponseMock = (overrideResponse?: SavingsGoal[]): SavingsGoal[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), targetAmount: faker.number.float({fractionDigits: 2}), currentBalance: faker.number.float({fractionDigits: 2}), expectedDate: faker.date.past().toISOString().slice(0, 19) + 'Z', status: faker.helpers.arrayElement(['ACTIVE','COMPLETED','PAUSED','CANCELLED'] as const), contributions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), goalId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z'}))})))
@@ -39,7 +41,7 @@ export const getSavingsGoalControllerUpdateStatusResponseMock = (overrideRespons
 
 
 export const getSavingsGoalControllerCreateMockHandler = (overrideResponse?: SavingsGoal | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateSavingsGoalDto>>[0]) => Promise<SavingsGoal> | SavingsGoal), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateSavingsGoalDto>('*/families/:familyId/savings-goals', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateSavingsGoalDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateSavingsGoalDto>(`${TENANT_API_BASE}/families/:familyId/savings-goals`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateSavingsGoalDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,7 +53,7 @@ export const getSavingsGoalControllerCreateMockHandler = (overrideResponse?: Sav
 }
 
 export const getSavingsGoalControllerFindAllMockHandler = (overrideResponse?: SavingsGoal[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<SavingsGoal[]> | SavingsGoal[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/savings-goals', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/savings-goals`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -63,7 +65,7 @@ export const getSavingsGoalControllerFindAllMockHandler = (overrideResponse?: Sa
 }
 
 export const getSavingsGoalControllerFindOneMockHandler = (overrideResponse?: SavingsGoal | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<SavingsGoal> | SavingsGoal), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/savings-goals/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -75,7 +77,7 @@ export const getSavingsGoalControllerFindOneMockHandler = (overrideResponse?: Sa
 }
 
 export const getSavingsGoalControllerUpdateMockHandler = (overrideResponse?: SavingsGoal | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateSavingsGoalDto>>[0]) => Promise<SavingsGoal> | SavingsGoal), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateSavingsGoalDto>('*/families/:familyId/savings-goals/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateSavingsGoalDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateSavingsGoalDto>(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateSavingsGoalDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -87,7 +89,7 @@ export const getSavingsGoalControllerUpdateMockHandler = (overrideResponse?: Sav
 }
 
 export const getSavingsGoalControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/savings-goals/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -97,7 +99,7 @@ export const getSavingsGoalControllerRemoveMockHandler = (overrideResponse?: voi
 }
 
 export const getSavingsGoalControllerUpdateStatusMockHandler = (overrideResponse?: SavingsGoal | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateSavingsGoalStatusDto>>[0]) => Promise<SavingsGoal> | SavingsGoal), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateSavingsGoalStatusDto>('*/families/:familyId/savings-goals/:id/status', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateSavingsGoalStatusDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateSavingsGoalStatusDto>(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id/status`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateSavingsGoalStatusDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined

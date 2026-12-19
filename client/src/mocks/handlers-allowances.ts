@@ -6,6 +6,7 @@
  * to express that constraint.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Allowance } from "@/api/generated/models/allowance";
 import { getFamilyDataset, nextFamilyMockId } from "./family-dataset";
@@ -19,7 +20,7 @@ function round2(n: number): number {
 
 export function allowancesHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/allowances", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/allowances`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("allowances-list");
@@ -28,7 +29,7 @@ export function allowancesHandlers(): RequestHandler[] {
       return HttpResponse.json(scenario === "empty" ? [] : visibleAllowances(dataset.allowances, viewer));
     }),
 
-    http.get("*/families/:familyId/allowances/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/allowances/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("allowance-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -37,7 +38,7 @@ export function allowancesHandlers(): RequestHandler[] {
       return HttpResponse.json(allowance);
     }),
 
-    http.post("*/families/:familyId/allowances", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/allowances`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -65,7 +66,7 @@ export function allowancesHandlers(): RequestHandler[] {
       return HttpResponse.json(allowance, { status: 201 });
     }),
 
-    http.patch("*/families/:familyId/allowances/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/allowances/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a valid amount." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -80,7 +81,7 @@ export function allowancesHandlers(): RequestHandler[] {
       return HttpResponse.json(allowance);
     }),
 
-    http.delete("*/families/:familyId/allowances/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/allowances/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.allowances.findIndex((a) => a.id === params.id);

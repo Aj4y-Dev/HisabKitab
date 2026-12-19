@@ -8,6 +8,7 @@
  * end to end against something.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Product } from "@/api/generated/models/product";
 import { getDataset, nextMockId, type BusinessDataset } from "./business-dataset";
@@ -95,7 +96,7 @@ function applyCancelSideEffects(dataset: BusinessDataset, businessId: string, pu
 
 export function purchasesHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/purchases", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/purchases`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("purchases-list");
@@ -133,7 +134,7 @@ export function purchasesHandlers(): RequestHandler[] {
       return HttpResponse.json({ data: items.slice(start, start + limit), meta: { page, limit, total }, summary });
     }),
 
-    http.get("*/businesses/:businessId/purchases/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/purchases/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("purchase-one");
       const dataset = getDataset(String(params.businessId));
@@ -142,7 +143,7 @@ export function purchasesHandlers(): RequestHandler[] {
       return HttpResponse.json(purchase);
     }),
 
-    http.post("*/businesses/:businessId/purchases", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/purchases`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ items: "Add at least one item." });
       const businessId = String(params.businessId);
@@ -198,7 +199,7 @@ export function purchasesHandlers(): RequestHandler[] {
       return HttpResponse.json(purchase, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/purchases/:id/status", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/purchases/:id/status`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ status: "Invalid status transition." });
       const businessId = String(params.businessId);
@@ -226,7 +227,7 @@ export function purchasesHandlers(): RequestHandler[] {
       return HttpResponse.json(purchase);
     }),
 
-    http.post("*/businesses/:businessId/purchases/:id/payments", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/purchases/:id/payments`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a valid amount." });
       const businessId = String(params.businessId);

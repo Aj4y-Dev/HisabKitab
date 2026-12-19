@@ -26,6 +26,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getBudgetControllerCreateResponseMock = (overrideResponse: Partial<Extract<Budget, object>> = {}): Budget => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), category: faker.string.alpha({length: {min: 10, max: 20}}), limitAmount: faker.number.float({fractionDigits: 2}), period: faker.helpers.arrayElement(['WEEKLY','MONTHLY','YEARLY'] as const), startDate: faker.date.past().toISOString().slice(0, 19) + 'Z', endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
 export const getBudgetControllerFindAllResponseMock = (overrideResponse?: Budget[]): Budget[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), category: faker.string.alpha({length: {min: 10, max: 20}}), limitAmount: faker.number.float({fractionDigits: 2}), period: faker.helpers.arrayElement(['WEEKLY','MONTHLY','YEARLY'] as const), startDate: faker.date.past().toISOString().slice(0, 19) + 'Z', endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})))
@@ -36,7 +38,7 @@ export const getBudgetControllerUpdateResponseMock = (overrideResponse: Partial<
 
 
 export const getBudgetControllerCreateMockHandler = (overrideResponse?: Budget | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateBudgetDto>>[0]) => Promise<Budget> | Budget), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateBudgetDto>('*/families/:familyId/budgets', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateBudgetDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateBudgetDto>(`${TENANT_API_BASE}/families/:familyId/budgets`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateBudgetDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,7 +50,7 @@ export const getBudgetControllerCreateMockHandler = (overrideResponse?: Budget |
 }
 
 export const getBudgetControllerFindAllMockHandler = (overrideResponse?: Budget[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<Budget[]> | Budget[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/budgets', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/budgets`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,7 +62,7 @@ export const getBudgetControllerFindAllMockHandler = (overrideResponse?: Budget[
 }
 
 export const getBudgetControllerFindOneMockHandler = (overrideResponse?: Budget | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<Budget> | Budget), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/budgets/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/budgets/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -72,7 +74,7 @@ export const getBudgetControllerFindOneMockHandler = (overrideResponse?: Budget 
 }
 
 export const getBudgetControllerUpdateMockHandler = (overrideResponse?: Budget | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateBudgetDto>>[0]) => Promise<Budget> | Budget), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateBudgetDto>('*/families/:familyId/budgets/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateBudgetDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateBudgetDto>(`${TENANT_API_BASE}/families/:familyId/budgets/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateBudgetDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -84,7 +86,7 @@ export const getBudgetControllerUpdateMockHandler = (overrideResponse?: Budget |
 }
 
 export const getBudgetControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/budgets/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/budgets/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -94,7 +96,7 @@ export const getBudgetControllerRemoveMockHandler = (overrideResponse?: void | (
 }
 
 export const getBudgetControllerGetProgressMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/budgets/:id/progress', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/budgets/:id/progress`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

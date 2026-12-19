@@ -9,6 +9,7 @@
  * items gap.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Staff } from "@/api/generated/models/staff";
 import type { Permission } from "@/api/generated/models/permission";
@@ -49,7 +50,7 @@ function flattenRole(staffId: string, role: string): Permission[] {
 
 export function staffHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/staff", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/staff`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("staff-list");
@@ -57,7 +58,7 @@ export function staffHandlers(): RequestHandler[] {
       return HttpResponse.json(scenario === "empty" ? [] : dataset.staff);
     }),
 
-    http.get("*/businesses/:businessId/staff/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/staff/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("staff-one");
       const dataset = getDataset(String(params.businessId));
@@ -66,7 +67,7 @@ export function staffHandlers(): RequestHandler[] {
       return HttpResponse.json(member);
     }),
 
-    http.post("*/businesses/:businessId/staff", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/staff`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return validationError({ name: "Enter a name." });
@@ -94,7 +95,7 @@ export function staffHandlers(): RequestHandler[] {
       return HttpResponse.json(member, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/staff/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/staff/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a valid name." });
       const dataset = getDataset(String(params.businessId));
@@ -120,7 +121,7 @@ export function staffHandlers(): RequestHandler[] {
       return HttpResponse.json(member);
     }),
 
-    http.delete("*/businesses/:businessId/staff/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/businesses/:businessId/staff/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const idx = dataset.staff.findIndex((s) => s.id === params.id);
@@ -131,7 +132,7 @@ export function staffHandlers(): RequestHandler[] {
     }),
 
     // docs/backend-gaps.md gap #2 — real, but not in the generated client yet.
-    http.post("*/businesses/:businessId/staff/invite", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/staff/invite`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return validationError({ email: "Enter an email or phone number." });
@@ -174,7 +175,7 @@ export function staffHandlers(): RequestHandler[] {
       );
     }),
 
-    http.post("*/businesses/:businessId/staff/:id/invite/resend", async ({ params }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/staff/:id/invite/resend`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ email: "Couldn't resend — no email on file." });
       const dataset = getDataset(String(params.businessId));

@@ -14,6 +14,7 @@
  */
 import { http, HttpResponse } from "msw";
 import type { RequestHandler } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import { getDataset } from "./business-dataset";
 import { getFamilyDataset } from "./family-dataset";
 import { getFamilyViewer, isChildViewer, visibleBills, visibleSavingsGoals } from "./family-privacy";
@@ -173,14 +174,14 @@ function familySearch(familyId: string, q: string): SearchResults {
 
 export function searchHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:id/search", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:id/search`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("business-search");
       const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
       if (!q) return HttpResponse.json({ groups: [] } satisfies SearchResults);
       return HttpResponse.json(businessSearch(String(params.id), q));
     }),
-    http.get("*/families/:id/search", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/families/:id/search`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-search");
       const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";

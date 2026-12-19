@@ -13,6 +13,7 @@
  * under PRIVATE, never a raw number).
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getFamilyDataset } from "./family-dataset";
 import { getFamilyViewer, visibleIncomes, visibleExpenses, visibleBudgets, visibleLoans } from "./family-privacy";
@@ -37,7 +38,7 @@ function lastNMonths(n: number): Date[] {
 
 export function familyReportsHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/reports", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/reports`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("family-reports");

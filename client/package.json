@@ -10,7 +10,7 @@
     "test:routes": "playwright test",
     "api:fetch-spec": "curl -s http://localhost:4000/api/docs-json -o openapi/tenant-spec.raw.json",
     "api:sanitize-spec": "node scripts/sanitize-openapi.mjs",
-    "api:generate": "pnpm run api:sanitize-spec && orval --config orval.config.ts"
+    "api:generate": "pnpm run api:sanitize-spec && orval --config orval.config.ts && node scripts/patch-generated-mocks.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",

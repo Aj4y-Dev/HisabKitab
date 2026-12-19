@@ -11,6 +11,7 @@
  * separate list endpoint for them.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { SavingsGoal } from "@/api/generated/models/savingsGoal";
 import type { GoalContribution } from "@/api/generated/models/goalContribution";
@@ -25,7 +26,7 @@ function round2(n: number): number {
 
 export function savingsGoalsHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/savings-goals", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/savings-goals`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("savings-goals-list");
@@ -34,7 +35,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(scenario === "empty" ? [] : visibleSavingsGoals(dataset.savingsGoals, viewer));
     }),
 
-    http.get("*/families/:familyId/savings-goals/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("savings-goal-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -43,7 +44,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(goal);
     }),
 
-    http.post("*/families/:familyId/savings-goals", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/savings-goals`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ targetAmount: "Enter a target amount greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -67,7 +68,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(goal, { status: 201 });
     }),
 
-    http.patch("*/families/:familyId/savings-goals/:id/status", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id/status`, async ({ params, request }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const goal = dataset.savingsGoals.find((g) => g.id === params.id);
@@ -78,7 +79,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(goal);
     }),
 
-    http.patch("*/families/:familyId/savings-goals/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ targetAmount: "Enter a valid target amount." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -90,7 +91,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(goal);
     }),
 
-    http.delete("*/families/:familyId/savings-goals/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/savings-goals/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.savingsGoals.findIndex((g) => g.id === params.id);
@@ -99,7 +100,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: "Savings goal deleted." });
     }),
 
-    http.get("*/goals/:goalId/contributions", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/goals/:goalId/contributions`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("goal-contributions-list");
       const dataset = findDatasetByGoalId(String(params.goalId));
@@ -108,7 +109,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(goal.contributions);
     }),
 
-    http.post("*/goals/:goalId/contributions", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/goals/:goalId/contributions`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a contribution amount greater than 0." });
       const dataset = findDatasetByGoalId(String(params.goalId));
@@ -131,7 +132,7 @@ export function savingsGoalsHandlers(): RequestHandler[] {
       return HttpResponse.json(contribution, { status: 201 });
     }),
 
-    http.delete("*/goals/:goalId/contributions/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/goals/:goalId/contributions/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = findDatasetByGoalId(String(params.goalId));
       const goal = dataset?.savingsGoals.find((g) => g.id === params.goalId);

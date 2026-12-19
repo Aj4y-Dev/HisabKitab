@@ -9,6 +9,13 @@ on `NEXT_PUBLIC_ADMIN_HOST`, and that host redirects anything that isn't
 confirmed gaps between the real admin backend and what the panel's UI
 assumes.
 
+**Deployment requirement**: `NEXT_PUBLIC_ADMIN_HOST` must be set for any
+production build. There is no fail-open path — `next.config.ts` refuses to
+produce a production build at all if it's unset (same pattern as the
+mock-safety guard that already blocks shipping `NEXT_PUBLIC_API_MOCKING=enabled`
+to production), rather than silently shipping a build with no host
+restriction on `/admin/**`.
+
 ## Account recovery
 
 There is **no self-service "forgot password" for admin accounts** — this is

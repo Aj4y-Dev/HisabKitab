@@ -8,6 +8,7 @@
  * overview.md's 8 named jobs land with the System page in Phase 4).
  */
 import { http, HttpResponse } from "msw";
+import { ADMIN_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError } from "./scenario-responses";
@@ -91,13 +92,13 @@ function buildHealth(): AdminSystemHealth {
 
 export function adminDashboardHandlers(): RequestHandler[] {
   return [
-    http.get("*/admin/v1/dashboard/stats", async () => {
+    http.get(`${ADMIN_API_BASE}/dashboard/stats`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-dashboard-stats");
       return HttpResponse.json(buildStats());
     }),
 
-    http.get("*/admin/v1/system/health", async () => {
+    http.get(`${ADMIN_API_BASE}/system/health`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-system-health");
       return HttpResponse.json(buildHealth());

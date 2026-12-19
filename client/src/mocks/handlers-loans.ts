@@ -13,6 +13,7 @@
  * terminal state per the spec.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Loan } from "@/api/generated/models/loan";
 import type { FamilyExpense } from "@/api/generated/models/familyExpense";
@@ -41,7 +42,7 @@ const paymentsByLoan = new Map<string, LoanPayment[]>();
 
 export function loansHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/loans", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/loans`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("loans-list");
@@ -50,7 +51,7 @@ export function loansHandlers(): RequestHandler[] {
       return HttpResponse.json(scenario === "empty" ? [] : visibleLoans(dataset.loans, viewer));
     }),
 
-    http.get("*/families/:familyId/loans/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/loans/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("loan-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -59,7 +60,7 @@ export function loansHandlers(): RequestHandler[] {
       return HttpResponse.json({ ...loan, payments: paymentsByLoan.get(loan.id) ?? [] });
     }),
 
-    http.post("*/families/:familyId/loans", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/loans`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ principal: "Enter a principal amount greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -88,7 +89,7 @@ export function loansHandlers(): RequestHandler[] {
       return HttpResponse.json(loan, { status: 201 });
     }),
 
-    http.post("*/families/:familyId/loans/:id/payments", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/loans/:id/payments`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a payment amount greater than 0." });
       const dataset: FamilyDataset = getFamilyDataset(String(params.familyId));
@@ -130,7 +131,7 @@ export function loansHandlers(): RequestHandler[] {
       return HttpResponse.json({ ...loan, payments: paymentsByLoan.get(loan.id) ?? [] });
     }),
 
-    http.patch("*/families/:familyId/loans/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/loans/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ principal: "Enter a valid principal amount." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -144,7 +145,7 @@ export function loansHandlers(): RequestHandler[] {
       return HttpResponse.json(loan);
     }),
 
-    http.delete("*/families/:familyId/loans/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/loans/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.loans.findIndex((l) => l.id === params.id);

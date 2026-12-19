@@ -10,6 +10,7 @@
  * visible to everyone, only the income figure itself is privacy-gated.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { FamilyMember } from "@/api/generated/models/familyMember";
 import { getFamilyDataset, nextFamilyMockId } from "./family-dataset";
@@ -22,7 +23,7 @@ import { MOCK_AUTH_USER } from "./mock-session";
 
 export function familyMembersHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/members", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/members`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-members-list");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -30,7 +31,7 @@ export function familyMembersHandlers(): RequestHandler[] {
       return HttpResponse.json(visibleMembers(dataset.members, viewer, dataset));
     }),
 
-    http.get("*/families/:familyId/members/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/members/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-member-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -40,7 +41,7 @@ export function familyMembersHandlers(): RequestHandler[] {
       return HttpResponse.json(visibleMembers([member], viewer, dataset)[0]);
     }),
 
-    http.post("*/families/:familyId/members", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/members`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a name." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -66,7 +67,7 @@ export function familyMembersHandlers(): RequestHandler[] {
       return HttpResponse.json(member, { status: 201 });
     }),
 
-    http.patch("*/families/:familyId/members/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/members/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a valid name." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -77,7 +78,7 @@ export function familyMembersHandlers(): RequestHandler[] {
       return HttpResponse.json(member);
     }),
 
-    http.delete("*/families/:familyId/members/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/members/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.members.findIndex((m) => m.id === params.id);
@@ -91,7 +92,7 @@ export function familyMembersHandlers(): RequestHandler[] {
 
     // docs/backend-gaps.md gap #30 — "Invite to link account" has no
     // documented real endpoint yet; mocked here as a superset action.
-    http.post("*/families/:familyId/members/:id/invite", async ({ params }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/members/:id/invite`, async ({ params }) => {
       await applySlowScenario();
       const familyId = String(params.familyId);
       const dataset = getFamilyDataset(familyId);

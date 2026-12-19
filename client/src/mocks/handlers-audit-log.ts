@@ -6,6 +6,7 @@
  * `AuditLogEntry`) is a reasonable target, not a confirmed real contract.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getDataset } from "./business-dataset";
 import { getScenario } from "./scenario";
@@ -13,7 +14,7 @@ import { applySlowScenario, rotatingError } from "./scenario-responses";
 
 export function auditLogHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/audit-logs", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/audit-logs`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("audit-log-list");

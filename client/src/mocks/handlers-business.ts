@@ -6,6 +6,7 @@
  * for where the demo data itself comes from.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Product } from "@/api/generated/models/product";
 import type { Category } from "@/api/generated/models/category";
@@ -71,7 +72,7 @@ function startOfDay(d: Date): Date {
 
 function productsHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/products", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/products`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("products-list");
@@ -121,7 +122,7 @@ function productsHandlers(): RequestHandler[] {
       });
     }),
 
-    http.get("*/businesses/:businessId/products/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/products/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("product-one");
       const dataset = getDataset(String(params.businessId));
@@ -132,7 +133,7 @@ function productsHandlers(): RequestHandler[] {
       return HttpResponse.json(withProductMeta(dataset, product));
     }),
 
-    http.post("*/businesses/:businessId/products", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/products`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return validationError({ name: "Enter a product name." });
@@ -191,7 +192,7 @@ function productsHandlers(): RequestHandler[] {
       return HttpResponse.json(product, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/products/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/products/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ sellingPrice: "Enter a valid price." });
       const dataset = getDataset(String(params.businessId));
@@ -213,7 +214,7 @@ function productsHandlers(): RequestHandler[] {
       return HttpResponse.json(withProductMeta(dataset, product));
     }),
 
-    http.delete("*/businesses/:businessId/products/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/businesses/:businessId/products/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const idx = dataset.products.findIndex((p) => p.id === params.id);
@@ -265,7 +266,7 @@ function recordTransaction(
 function stockHandlers(): RequestHandler[] {
   return [
     // Flat log — docs/backend-gaps.md gap #5.
-    http.get("*/businesses/:businessId/stock-transactions", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/stock-transactions`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("stock-transactions-list");
@@ -291,7 +292,7 @@ function stockHandlers(): RequestHandler[] {
       return HttpResponse.json({ data: items.slice(start, start + limit), meta: { page, limit, total } });
     }),
 
-    http.get("*/businesses/:businessId/products/:productId/stock-transactions", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions`, async ({ params, request }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const url = new URL(request.url);
@@ -306,7 +307,7 @@ function stockHandlers(): RequestHandler[] {
     }),
 
     http.post(
-      "*/businesses/:businessId/products/:productId/stock-transactions/stock-in",
+      `${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions/stock-in`,
       async ({ params, request }) => {
         await applySlowScenario();
         if (getScenario() === "errors") return validationError({ quantity: "Enter a quantity greater than 0." });
@@ -336,7 +337,7 @@ function stockHandlers(): RequestHandler[] {
     ),
 
     http.post(
-      "*/businesses/:businessId/products/:productId/stock-transactions/stock-out",
+      `${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions/stock-out`,
       async ({ params, request }) => {
         await applySlowScenario();
         if (getScenario() === "errors") return validationError({ quantity: "Enter a valid quantity." });
@@ -371,7 +372,7 @@ function stockHandlers(): RequestHandler[] {
     ),
 
     http.post(
-      "*/businesses/:businessId/products/:productId/stock-transactions/adjustment",
+      `${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions/adjustment`,
       async ({ params, request }) => {
         await applySlowScenario();
         if (getScenario() === "errors") return validationError({ reason: "A reason is required." });
@@ -409,7 +410,7 @@ function stockHandlers(): RequestHandler[] {
 
 function categoriesHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/categories", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/categories`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("categories-list");
@@ -421,7 +422,7 @@ function categoriesHandlers(): RequestHandler[] {
       return HttpResponse.json({ data: items, meta: { page: 1, limit: items.length, total: items.length } });
     }),
 
-    http.get("*/businesses/:businessId/categories/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/categories/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const category = dataset.categories.find((c) => c.id === params.id);
@@ -431,7 +432,7 @@ function categoriesHandlers(): RequestHandler[] {
       return HttpResponse.json(category);
     }),
 
-    http.post("*/businesses/:businessId/categories", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/categories`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a category name." });
       const businessId = String(params.businessId);
@@ -448,7 +449,7 @@ function categoriesHandlers(): RequestHandler[] {
       return HttpResponse.json(category, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/categories/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/categories/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a category name." });
       const dataset = getDataset(String(params.businessId));
@@ -475,7 +476,7 @@ function categoriesHandlers(): RequestHandler[] {
       return HttpResponse.json(category);
     }),
 
-    http.delete("*/businesses/:businessId/categories/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/businesses/:businessId/categories/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const idx = dataset.categories.findIndex((c) => c.id === params.id);
@@ -547,7 +548,7 @@ function emptyDashboardSummary(from: Date, to: Date, trendDays: number) {
 
 function dashboardHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/dashboard", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/dashboard`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("dashboard-summary");

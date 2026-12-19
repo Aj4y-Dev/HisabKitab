@@ -24,11 +24,13 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getCheckoutControllerCheckoutResponseMock = (): CheckoutControllerCheckout201 => ({})
 
 
 export const getSubscriptionControllerFindMineMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get('*/subscriptions', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/subscriptions`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -38,7 +40,7 @@ export const getSubscriptionControllerFindMineMockHandler = (overrideResponse?: 
 }
 
 export const getSubscriptionControllerCreateMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, CreateSubscriptionDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, CreateSubscriptionDto>('*/subscriptions', async (info: Parameters<HttpResponseResolver<PathParams, CreateSubscriptionDto>>[0]) => {await delay(0);
+  return http.post<PathParams, CreateSubscriptionDto>(`${TENANT_API_BASE}/subscriptions`, async (info: Parameters<HttpResponseResolver<PathParams, CreateSubscriptionDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -48,7 +50,7 @@ export const getSubscriptionControllerCreateMockHandler = (overrideResponse?: vo
 }
 
 export const getSubscriptionControllerCancelMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete('*/subscriptions', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.delete(`${TENANT_API_BASE}/subscriptions`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -58,7 +60,7 @@ export const getSubscriptionControllerCancelMockHandler = (overrideResponse?: vo
 }
 
 export const getSubscriptionControllerUpgradeMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, UpdateSubscriptionDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.patch<PathParams, UpdateSubscriptionDto>('*/subscriptions/upgrade', async (info: Parameters<HttpResponseResolver<PathParams, UpdateSubscriptionDto>>[0]) => {await delay(0);
+  return http.patch<PathParams, UpdateSubscriptionDto>(`${TENANT_API_BASE}/subscriptions/upgrade`, async (info: Parameters<HttpResponseResolver<PathParams, UpdateSubscriptionDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -68,7 +70,7 @@ export const getSubscriptionControllerUpgradeMockHandler = (overrideResponse?: v
 }
 
 export const getSubscriptionMeControllerMeMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get('*/subscription/me', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/subscription/me`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -78,7 +80,7 @@ export const getSubscriptionMeControllerMeMockHandler = (overrideResponse?: void
 }
 
 export const getCheckoutControllerCheckoutMockHandler = (overrideResponse?: CheckoutControllerCheckout201 | ((info: Parameters<HttpResponseResolver<PathParams, CreateCheckoutDto>>[0]) => Promise<CheckoutControllerCheckout201> | CheckoutControllerCheckout201), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, CreateCheckoutDto>('*/subscription/checkout', async (info: Parameters<HttpResponseResolver<PathParams, CreateCheckoutDto>>[0]) => {await delay(0);
+  return http.post<PathParams, CreateCheckoutDto>(`${TENANT_API_BASE}/subscription/checkout`, async (info: Parameters<HttpResponseResolver<PathParams, CreateCheckoutDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -90,7 +92,7 @@ export const getCheckoutControllerCheckoutMockHandler = (overrideResponse?: Chec
 }
 
 export const getCheckoutControllerCheckStatusMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<{ id: string }>('*/subscription/payments/:id/check-status', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
+  return http.post<{ id: string }>(`${TENANT_API_BASE}/subscription/payments/:id/check-status`, async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

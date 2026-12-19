@@ -4,6 +4,7 @@
  * products/categories/stock. Phase 5.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Customer } from "@/api/generated/models/customer";
 import type { KhataEntry } from "@/api/generated/models/khataEntry";
@@ -84,7 +85,7 @@ export function recordKhataEntry(
 function customersHandlers(): RequestHandler[] {
   return [
     // Plain array, not {data, meta} — docs/backend-gaps.md gap #12.
-    http.get("*/businesses/:businessId/customers", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/customers`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("customers-list");
@@ -93,7 +94,7 @@ function customersHandlers(): RequestHandler[] {
       return HttpResponse.json(dataset.customers.map((c) => withCustomerMeta(dataset, c)));
     }),
 
-    http.get("*/businesses/:businessId/customers/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/customers/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("customer-one");
       const dataset = getDataset(String(params.businessId));
@@ -102,7 +103,7 @@ function customersHandlers(): RequestHandler[] {
       return HttpResponse.json(withCustomerMeta(dataset, customer));
     }),
 
-    http.post("*/businesses/:businessId/customers", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/customers`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a customer name." });
       const businessId = String(params.businessId);
@@ -135,7 +136,7 @@ function customersHandlers(): RequestHandler[] {
       return HttpResponse.json(customer, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/customers/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/customers/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a customer name." });
       const dataset = getDataset(String(params.businessId));
@@ -151,7 +152,7 @@ function customersHandlers(): RequestHandler[] {
       return HttpResponse.json(withCustomerMeta(dataset, customer));
     }),
 
-    http.delete("*/businesses/:businessId/customers/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/businesses/:businessId/customers/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const idx = dataset.customers.findIndex((c) => c.id === params.id);
@@ -167,7 +168,7 @@ function customersHandlers(): RequestHandler[] {
 
 function khataHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/customers/:customerId/khata", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("khata-list");
@@ -200,7 +201,7 @@ function khataHandlers(): RequestHandler[] {
       });
     }),
 
-    http.post("*/businesses/:businessId/customers/:customerId/khata/credit-sale", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/credit-sale`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getDataset(String(params.businessId));
@@ -210,7 +211,7 @@ function khataHandlers(): RequestHandler[] {
       return HttpResponse.json(entry, { status: 201 });
     }),
 
-    http.post("*/businesses/:businessId/customers/:customerId/khata/payment", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/payment`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getDataset(String(params.businessId));
@@ -226,7 +227,7 @@ function khataHandlers(): RequestHandler[] {
       return HttpResponse.json(entry, { status: 201 });
     }),
 
-    http.post("*/businesses/:businessId/customers/:customerId/khata/refund", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/refund`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getDataset(String(params.businessId));
@@ -237,7 +238,7 @@ function khataHandlers(): RequestHandler[] {
       return HttpResponse.json(entry, { status: 201 });
     }),
 
-    http.post("*/businesses/:businessId/customers/:customerId/khata/adjustment", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/adjustment`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ notes: "A reason is required." });
       const dataset = getDataset(String(params.businessId));

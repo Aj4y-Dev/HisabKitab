@@ -26,6 +26,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getExpenseControllerCreateResponseMock = (overrideResponse: Partial<Extract<Expense, object>> = {}): Expense => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z', description: faker.string.alpha({length: {min: 10, max: 20}}), attachmentUrl: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getExpenseControllerFindAllResponseMock = (overrideResponse?: Expense[]): Expense[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z', description: faker.string.alpha({length: {min: 10, max: 20}}), attachmentUrl: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}})})))
@@ -36,7 +38,7 @@ export const getExpenseControllerUpdateResponseMock = (overrideResponse: Partial
 
 
 export const getExpenseControllerCreateMockHandler = (overrideResponse?: Expense | ((info: Parameters<HttpResponseResolver<{ businessId: string }, CreateExpenseDto>>[0]) => Promise<Expense> | Expense), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string }, CreateExpenseDto>('*/businesses/:businessId/expenses', async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateExpenseDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string }, CreateExpenseDto>(`${TENANT_API_BASE}/businesses/:businessId/expenses`, async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateExpenseDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,7 +50,7 @@ export const getExpenseControllerCreateMockHandler = (overrideResponse?: Expense
 }
 
 export const getExpenseControllerFindAllMockHandler = (overrideResponse?: Expense[] | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<Expense[]> | Expense[]), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/expenses', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/expenses`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,7 +62,7 @@ export const getExpenseControllerFindAllMockHandler = (overrideResponse?: Expens
 }
 
 export const getExpenseControllerGetCategorySummaryMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/expenses/summary', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/expenses/summary`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -70,7 +72,7 @@ export const getExpenseControllerGetCategorySummaryMockHandler = (overrideRespon
 }
 
 export const getExpenseControllerFindOneMockHandler = (overrideResponse?: Expense | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<Expense> | Expense), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; id: string }>('*/businesses/:businessId/expenses/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/expenses/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -82,7 +84,7 @@ export const getExpenseControllerFindOneMockHandler = (overrideResponse?: Expens
 }
 
 export const getExpenseControllerUpdateMockHandler = (overrideResponse?: Expense | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateExpenseDto>>[0]) => Promise<Expense> | Expense), options?: RequestHandlerOptions) => {
-  return http.patch<{ businessId: string; id: string }, UpdateExpenseDto>('*/businesses/:businessId/expenses/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateExpenseDto>>[0]) => {await delay(0);
+  return http.patch<{ businessId: string; id: string }, UpdateExpenseDto>(`${TENANT_API_BASE}/businesses/:businessId/expenses/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateExpenseDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -94,7 +96,7 @@ export const getExpenseControllerUpdateMockHandler = (overrideResponse?: Expense
 }
 
 export const getExpenseControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ businessId: string; id: string }>('*/businesses/:businessId/expenses/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/expenses/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

@@ -19,6 +19,21 @@ if (isProductionBuild && mockingEnabled && !allowMockPreview) {
   );
 }
 
+// src/proxy.ts 404s /admin/** on any host but NEXT_PUBLIC_ADMIN_HOST, and
+// redirects that host's non-admin requests to /admin — but only if it
+// actually knows the admin host. A production build with this unset
+// would otherwise silently fail open (no host check at all, /admin
+// reachable from any domain) — same bar as the mock-safety guard above:
+// fail the build loudly instead of shipping a silent security gap.
+if (isProductionBuild && !process.env.NEXT_PUBLIC_ADMIN_HOST?.trim()) {
+  throw new Error(
+    "Refusing to build: NEXT_PUBLIC_ADMIN_HOST is not set. Without it, src/proxy.ts " +
+      "cannot restrict /admin/** to its own hostname in production — every request " +
+      "would fail open with no host check at all. Set NEXT_PUBLIC_ADMIN_HOST to the " +
+      "admin panel's hostname (e.g. admin.hisabkitab.com) before building for production.",
+  );
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
 };

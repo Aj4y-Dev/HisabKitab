@@ -17,8 +17,10 @@ import type {
 
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getAuditLogControllerFindForBusinessMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/audit-logs', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/audit-logs`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -28,7 +30,7 @@ export const getAuditLogControllerFindForBusinessMockHandler = (overrideResponse
 }
 
 export const getAuditLogControllerFindForFamilyMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/audit-logs', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/audit-logs`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

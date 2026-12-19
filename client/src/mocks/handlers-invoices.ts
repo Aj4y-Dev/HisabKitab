@@ -8,6 +8,7 @@
  * gap rather than pretending the generated types already cover this.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { InvoiceItem } from "@/api/generated/models/invoiceItem";
 import { getDataset, nextMockId, type BusinessDataset } from "./business-dataset";
@@ -230,7 +231,7 @@ function buildInvoiceFromBody(
 
 function invoicesHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/invoices", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/invoices`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("invoices-list");
@@ -273,7 +274,7 @@ function invoicesHandlers(): RequestHandler[] {
       });
     }),
 
-    http.get("*/businesses/:businessId/invoices/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/invoices/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("invoice-one");
       const dataset = getDataset(String(params.businessId));
@@ -282,7 +283,7 @@ function invoicesHandlers(): RequestHandler[] {
       return HttpResponse.json(withCustomer(dataset, invoice));
     }),
 
-    http.post("*/businesses/:businessId/invoices", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/invoices`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return validationError({ items: "Add at least one item to the sale." });
@@ -301,7 +302,7 @@ function invoicesHandlers(): RequestHandler[] {
       return HttpResponse.json({ ...withCustomer(dataset, invoice), warnings }, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/invoices/:id/status", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/invoices/:id/status`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ status: "Invalid status transition." });
       const businessId = String(params.businessId);

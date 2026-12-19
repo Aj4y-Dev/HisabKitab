@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getStockTransactionControllerFindAllResponseMock = (): StockTransactionControllerFindAll200 => ({...{data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), productId: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['STOCK_IN','STOCK_OUT','SALE','RETURN','ADJUSTMENT'] as const), quantity: faker.number.float({fractionDigits: 2}), prevStock: faker.number.float({fractionDigits: 2}), newStock: faker.number.float({fractionDigits: 2}), reason: faker.string.alpha({length: {min: 10, max: 20}}), performedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), undefined]), meta: faker.helpers.arrayElement([{page: 1, limit: 20, total: 0}, undefined])},})
 
 export const getStockTransactionControllerRecordStockInResponseMock = (overrideResponse: Partial<Extract<StockTransaction, object>> = {}): StockTransaction => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), productId: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['STOCK_IN','STOCK_OUT','SALE','RETURN','ADJUSTMENT'] as const), quantity: faker.number.float({fractionDigits: 2}), prevStock: faker.number.float({fractionDigits: 2}), newStock: faker.number.float({fractionDigits: 2}), reason: faker.string.alpha({length: {min: 10, max: 20}}), performedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
@@ -37,7 +39,7 @@ export const getStockTransactionControllerRecordAdjustmentResponseMock = (overri
 
 
 export const getStockTransactionControllerFindAllMockHandler = (overrideResponse?: StockTransactionControllerFindAll200 | ((info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }>>[0]) => Promise<StockTransactionControllerFindAll200> | StockTransactionControllerFindAll200), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; productId: string }>('*/businesses/:businessId/products/:productId/stock-transactions', async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; productId: string }>(`${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions`, async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -49,7 +51,7 @@ export const getStockTransactionControllerFindAllMockHandler = (overrideResponse
 }
 
 export const getStockTransactionControllerRecordStockInMockHandler = (overrideResponse?: StockTransaction | ((info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockDto>>[0]) => Promise<StockTransaction> | StockTransaction), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; productId: string }, RecordStockDto>('*/businesses/:businessId/products/:productId/stock-transactions/stock-in', async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; productId: string }, RecordStockDto>(`${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions/stock-in`, async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -61,7 +63,7 @@ export const getStockTransactionControllerRecordStockInMockHandler = (overrideRe
 }
 
 export const getStockTransactionControllerRecordStockOutMockHandler = (overrideResponse?: StockTransaction | ((info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockDto>>[0]) => Promise<StockTransaction> | StockTransaction), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; productId: string }, RecordStockDto>('*/businesses/:businessId/products/:productId/stock-transactions/stock-out', async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; productId: string }, RecordStockDto>(`${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions/stock-out`, async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -73,7 +75,7 @@ export const getStockTransactionControllerRecordStockOutMockHandler = (overrideR
 }
 
 export const getStockTransactionControllerRecordAdjustmentMockHandler = (overrideResponse?: StockTransaction | ((info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockAdjustmentDto>>[0]) => Promise<StockTransaction> | StockTransaction), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; productId: string }, RecordStockAdjustmentDto>('*/businesses/:businessId/products/:productId/stock-transactions/adjustment', async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockAdjustmentDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; productId: string }, RecordStockAdjustmentDto>(`${TENANT_API_BASE}/businesses/:businessId/products/:productId/stock-transactions/adjustment`, async (info: Parameters<HttpResponseResolver<{ businessId: string; productId: string }, RecordStockAdjustmentDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined

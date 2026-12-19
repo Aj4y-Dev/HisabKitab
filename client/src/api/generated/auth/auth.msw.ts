@@ -34,11 +34,13 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getAuthControllerListSessionsResponseMock = (overrideResponse?: AccountSession[]): AccountSession[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}}), ipAddress: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), userAgent: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), device: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), lastActiveAt: faker.date.past().toISOString().slice(0, 19) + 'Z', revokedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
 
 
 export const getAuthControllerRegisterMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, RegisterDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, RegisterDto>('*/auth/register', async (info: Parameters<HttpResponseResolver<PathParams, RegisterDto>>[0]) => {await delay(0);
+  return http.post<PathParams, RegisterDto>(`${TENANT_API_BASE}/auth/register`, async (info: Parameters<HttpResponseResolver<PathParams, RegisterDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -48,7 +50,7 @@ export const getAuthControllerRegisterMockHandler = (overrideResponse?: void | (
 }
 
 export const getAuthControllerLoginMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, LoginDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, LoginDto>('*/auth/login', async (info: Parameters<HttpResponseResolver<PathParams, LoginDto>>[0]) => {await delay(0);
+  return http.post<PathParams, LoginDto>(`${TENANT_API_BASE}/auth/login`, async (info: Parameters<HttpResponseResolver<PathParams, LoginDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -58,7 +60,7 @@ export const getAuthControllerLoginMockHandler = (overrideResponse?: void | ((in
 }
 
 export const getAuthControllerVerifyOtpMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, VerifyOtpDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, VerifyOtpDto>('*/auth/verify-otp', async (info: Parameters<HttpResponseResolver<PathParams, VerifyOtpDto>>[0]) => {await delay(0);
+  return http.post<PathParams, VerifyOtpDto>(`${TENANT_API_BASE}/auth/verify-otp`, async (info: Parameters<HttpResponseResolver<PathParams, VerifyOtpDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -68,7 +70,7 @@ export const getAuthControllerVerifyOtpMockHandler = (overrideResponse?: void | 
 }
 
 export const getAuthControllerChoosePlanMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ChoosePlanDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, ChoosePlanDto>('*/auth/choose-plan', async (info: Parameters<HttpResponseResolver<PathParams, ChoosePlanDto>>[0]) => {await delay(0);
+  return http.post<PathParams, ChoosePlanDto>(`${TENANT_API_BASE}/auth/choose-plan`, async (info: Parameters<HttpResponseResolver<PathParams, ChoosePlanDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -78,7 +80,7 @@ export const getAuthControllerChoosePlanMockHandler = (overrideResponse?: void |
 }
 
 export const getAuthControllerSetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, SetPasswordDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, SetPasswordDto>('*/auth/set-password', async (info: Parameters<HttpResponseResolver<PathParams, SetPasswordDto>>[0]) => {await delay(0);
+  return http.post<PathParams, SetPasswordDto>(`${TENANT_API_BASE}/auth/set-password`, async (info: Parameters<HttpResponseResolver<PathParams, SetPasswordDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -88,7 +90,7 @@ export const getAuthControllerSetPasswordMockHandler = (overrideResponse?: void 
 }
 
 export const getAuthControllerRefreshMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/auth/refresh', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.post(`${TENANT_API_BASE}/auth/refresh`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -98,7 +100,7 @@ export const getAuthControllerRefreshMockHandler = (overrideResponse?: void | ((
 }
 
 export const getAuthControllerForgetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ForgetPasswordDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, ForgetPasswordDto>('*/auth/forgot-password', async (info: Parameters<HttpResponseResolver<PathParams, ForgetPasswordDto>>[0]) => {await delay(0);
+  return http.post<PathParams, ForgetPasswordDto>(`${TENANT_API_BASE}/auth/forgot-password`, async (info: Parameters<HttpResponseResolver<PathParams, ForgetPasswordDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -108,7 +110,7 @@ export const getAuthControllerForgetPasswordMockHandler = (overrideResponse?: vo
 }
 
 export const getAuthControllerResetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, UpdatePasswordDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, UpdatePasswordDto>('*/auth/reset-password', async (info: Parameters<HttpResponseResolver<PathParams, UpdatePasswordDto>>[0]) => {await delay(0);
+  return http.post<PathParams, UpdatePasswordDto>(`${TENANT_API_BASE}/auth/reset-password`, async (info: Parameters<HttpResponseResolver<PathParams, UpdatePasswordDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -118,7 +120,7 @@ export const getAuthControllerResetPasswordMockHandler = (overrideResponse?: voi
 }
 
 export const getAuthControllerChangePasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ChangePasswordDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, ChangePasswordDto>('*/auth/change-password', async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordDto>>[0]) => {await delay(0);
+  return http.post<PathParams, ChangePasswordDto>(`${TENANT_API_BASE}/auth/change-password`, async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -128,7 +130,7 @@ export const getAuthControllerChangePasswordMockHandler = (overrideResponse?: vo
 }
 
 export const getAuthControllerLogoutMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/auth/logout', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.post(`${TENANT_API_BASE}/auth/logout`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -138,7 +140,7 @@ export const getAuthControllerLogoutMockHandler = (overrideResponse?: void | ((i
 }
 
 export const getAuthControllerListSessionsMockHandler = (overrideResponse?: AccountSession[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AccountSession[]> | AccountSession[]), options?: RequestHandlerOptions) => {
-  return http.get('*/auth/sessions', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/auth/sessions`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -150,7 +152,7 @@ export const getAuthControllerListSessionsMockHandler = (overrideResponse?: Acco
 }
 
 export const getAuthControllerRevokeSessionMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ id: string }>('*/auth/sessions/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
+  return http.delete<{ id: string }>(`${TENANT_API_BASE}/auth/sessions/:id`, async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -160,7 +162,7 @@ export const getAuthControllerRevokeSessionMockHandler = (overrideResponse?: voi
 }
 
 export const getAuthControllerResendCodeMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ResendOtpDto>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, ResendOtpDto>('*/auth/resend-otp', async (info: Parameters<HttpResponseResolver<PathParams, ResendOtpDto>>[0]) => {await delay(0);
+  return http.post<PathParams, ResendOtpDto>(`${TENANT_API_BASE}/auth/resend-otp`, async (info: Parameters<HttpResponseResolver<PathParams, ResendOtpDto>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

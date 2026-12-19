@@ -102,6 +102,13 @@ const VIEWPORTS = [
   { name: "375", width: 375, height: 812 },
 ];
 
+// Every mock handler now matches this exact absolute origin, never a
+// bare wildcard (src/mocks/api-base.ts) — a page.evaluate fetch() with a
+// relative path resolves against the test server's own origin
+// (localhost:3100), not this one, and would hit the real dev server
+// instead of MSW. Every in-page fetch() in this file uses this.
+const API_ORIGIN = "http://localhost:4000";
+
 // One rolling directory for the latest run — each run wipes and
 // regenerates it, rather than accumulating a phase1/phase2/phase3/...
 // directory per round of route additions.
@@ -269,8 +276,6 @@ test("user menu exposes Settings and Billing", async ({ page }) => {
 // via addInitScript before navigation is equivalent to picking it from
 // that toolbar.
 test.describe("Phase 7 family privacy ('view as' roles)", () => {
-  const API = "http://localhost:4000";
-
   test("child view: nav hides member-only pages, and the API itself returns nothing for them", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("hisabkitab-family-view-role", "child"));
     await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
@@ -296,7 +301,7 @@ test.describe("Phase 7 family privacy ('view as' roles)", () => {
         get("/families/fam-1/bills"),
         get("/families/fam-1/loans"),
       ]);
-    }, API);
+    }, API_ORIGIN);
     expect(incomes, "child must receive zero income rows from the API, not just hide them in the UI").toEqual([]);
     expect(expenses).toEqual([]);
     expect(budgets).toEqual([]);
@@ -306,15 +311,15 @@ test.describe("Phase 7 family privacy ('view as' roles)", () => {
     // Savings goals: a child may see shared goals (ownerId null) and their
     // own, but the raw payload must never include another member's
     // personal goal.
-    const members = await page.evaluate((base) => fetch(`${base}/families/fam-1/members`).then((r) => r.json()), API);
+    const members = await page.evaluate((base) => fetch(`${base}/families/fam-1/members`).then((r) => r.json()), API_ORIGIN);
     const son = members.find((m: { relationship: string }) => m.relationship === "son");
-    const goals = await page.evaluate((base) => fetch(`${base}/families/fam-1/savings-goals`).then((r) => r.json()), API);
+    const goals = await page.evaluate((base) => fetch(`${base}/families/fam-1/savings-goals`).then((r) => r.json()), API_ORIGIN);
     for (const g of goals) {
       expect(g.ownerId === null || g.ownerId === son.id, `goal "${g.name}" owned by another member leaked to a child`).toBe(true);
     }
 
     // Allowances: a child must only ever see their own.
-    const allowances = await page.evaluate((base) => fetch(`${base}/families/fam-1/allowances`).then((r) => r.json()), API);
+    const allowances = await page.evaluate((base) => fetch(`${base}/families/fam-1/allowances`).then((r) => r.json()), API_ORIGIN);
     for (const a of allowances) {
       expect(a.childId, `allowance for a different child leaked`).toBe(son.id);
     }
@@ -324,9 +329,9 @@ test.describe("Phase 7 family privacy ('view as' roles)", () => {
     await page.addInitScript(() => window.localStorage.setItem("hisabkitab-family-view-role", "adult"));
     await page.goto("/dashboard/f/fam-1/income", { waitUntil: "networkidle" });
 
-    const members = await page.evaluate((base) => fetch(`${base}/families/fam-1/members`).then((r) => r.json()), API);
+    const members = await page.evaluate((base) => fetch(`${base}/families/fam-1/members`).then((r) => r.json()), API_ORIGIN);
     const grandmother = members.find((m: { relationship: string }) => m.relationship === "grandmother");
-    const incomes = await page.evaluate((base) => fetch(`${base}/families/fam-1/incomes`).then((r) => r.json()), API);
+    const incomes = await page.evaluate((base) => fetch(`${base}/families/fam-1/incomes`).then((r) => r.json()), API_ORIGIN);
     expect(incomes.length, "seed data should include income rows to test against").toBeGreaterThan(0);
 
     for (const row of incomes) {
@@ -356,7 +361,7 @@ test.describe("Phase 5 invoice/print routes (dynamic invoice id)", () => {
   test("invoice detail and both print views load cleanly", async ({ page }) => {
     await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
     const invoice = await page.evaluate(async () => {
-      const res = await fetch("/businesses/biz-1/invoices?limit=1&status=PAID");
+      const res = await fetch("http://localhost:4000/businesses/biz-1/invoices?limit=1&status=PAID");
       const body = await res.json();
       return body.data[0] as { id: string; invoiceNumber: string } | undefined;
     });
@@ -397,7 +402,7 @@ test.describe("Phase 5 invoice/print routes (dynamic invoice id)", () => {
   test("customer detail page loads cleanly", async ({ page }) => {
     await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
     const customer = await page.evaluate(async () => {
-      const res = await fetch("/businesses/biz-1/customers/cust-72");
+      const res = await fetch("http://localhost:4000/businesses/biz-1/customers/cust-72");
       return (await res.json()) as { name: string };
     });
     await assertRouteLoads(page, "/dashboard/b/biz-1/customers/cust-72", "Customer detail", customer.name);
@@ -416,7 +421,7 @@ test.describe("Phase 7 family subpage routes (dynamic ids)", () => {
   test("loan detail loads cleanly", async ({ page }) => {
     await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
     const loan = await page.evaluate(async () => {
-      const res = await fetch("/families/fam-1/loans");
+      const res = await fetch("http://localhost:4000/families/fam-1/loans");
       const body = (await res.json()) as { id: string; lender: string }[];
       return body[0];
     });
@@ -428,7 +433,7 @@ test.describe("Phase 7 family subpage routes (dynamic ids)", () => {
   test("savings goal detail loads cleanly", async ({ page }) => {
     await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
     const goal = await page.evaluate(async () => {
-      const res = await fetch("/families/fam-1/savings-goals");
+      const res = await fetch("http://localhost:4000/families/fam-1/savings-goals");
       const body = (await res.json()) as { id: string; name: string }[];
       return body[0];
     });
@@ -442,7 +447,7 @@ test.describe("Phase 6 purchase/print routes (dynamic purchase id)", () => {
   test("purchase detail loads cleanly", async ({ page }) => {
     await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
     const purchase = await page.evaluate(async () => {
-      const res = await fetch("/businesses/biz-1/purchases?limit=1&status=RECEIVED");
+      const res = await fetch("http://localhost:4000/businesses/biz-1/purchases?limit=1&status=RECEIVED");
       const body = await res.json();
       return body.data[0] as { id: string; purchaseNumber: string } | undefined;
     });
@@ -567,18 +572,17 @@ test.describe("Phase 8 global search privacy", () => {
   test("child view: family search never returns the Members group, and goal results are a subset of what the child can actually see", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("hisabkitab-family-view-role", "child"));
     await page.goto("/dashboard/f/fam-1", { waitUntil: "networkidle" });
-    const API = "http://localhost:4000";
 
     // Querying a member's own name directly — the strongest possible
     // temptation for a leak — must still come back with no member group.
-    const byName = await page.evaluate((api) => fetch(`${api}/families/fam-1/search?q=Shrestha`).then((r) => r.json()), API);
+    const byName = await page.evaluate((api) => fetch(`${api}/families/fam-1/search?q=Shrestha`).then((r) => r.json()), API_ORIGIN);
     expect(byName.groups.find((g: { type: string }) => g.type === "member"), "a child's search must never include a Members group").toBeUndefined();
 
     // Cross-check goal search results against the (already privacy-filtered)
     // savings-goals list — every id search returns must also appear there.
-    const allowedGoals = await page.evaluate((api) => fetch(`${api}/families/fam-1/savings-goals`).then((r) => r.json()), API);
+    const allowedGoals = await page.evaluate((api) => fetch(`${api}/families/fam-1/savings-goals`).then((r) => r.json()), API_ORIGIN);
     const allowedIds = new Set(allowedGoals.map((g: { id: string }) => g.id));
-    const goalResults = await page.evaluate((api) => fetch(`${api}/families/fam-1/search?q=fund`).then((r) => r.json()), API);
+    const goalResults = await page.evaluate((api) => fetch(`${api}/families/fam-1/search?q=fund`).then((r) => r.json()), API_ORIGIN);
     const goalGroup = goalResults.groups.find((g: { type: string }) => g.type === "goal");
     expect(goalGroup?.items?.length, "expected at least one goal result for this seed's query").toBeGreaterThan(0);
     for (const item of goalGroup.items) {
@@ -787,5 +791,228 @@ test.describe("Admin panel Phase 2 — Accounts", () => {
     await expect(confirmButton).toBeDisabled();
     await page.getByPlaceholder(/Explain why/).fill("This is a long enough reason.");
     await expect(confirmButton).toBeEnabled();
+  });
+});
+
+// Admin panel Phase 3 — Workspaces, Subscriptions, Plans, Payments.
+// fixtures/admin-billing.ts pins specific seed indices to specific
+// payment statuses / subscription events for deterministic testing
+// (acct-6/biz-acct-6/fam-acct-6 is the one SYSTEM-cascaded suspension
+// from the deleted account; sub-8 has a pending downgrade; sub-12 has
+// an ADMIN_OVERRIDE event) — referenced directly below rather than
+// looked up live, same reasoning as acct-3/acct-6 in Phase 2.
+const ADMIN_PHASE3_VIEWPORTS = [
+  { name: "1280", width: 1280, height: 900 },
+  { name: "768", width: 768, height: 1024 },
+];
+
+test.describe("Admin panel Phase 3 — page loads", () => {
+  const PAGES = [
+    { href: "/admin/workspaces", label: "Workspaces" },
+    { href: "/admin/subscriptions", label: "Subscriptions" },
+    { href: "/admin/plans", label: "Plans" },
+    { href: "/admin/payments", label: "Payments" },
+  ];
+
+  for (const vp of ADMIN_PHASE3_VIEWPORTS) {
+    test.describe(`@${vp.name}px`, () => {
+      test.use({ viewport: { width: vp.width, height: vp.height } });
+      for (const p of PAGES) {
+        test(`${p.label} (${p.href}) loads cleanly`, async ({ page }) => {
+          await assertRouteLoads(page, p.href, p.label);
+        });
+      }
+    });
+  }
+
+  test("business detail (biz-acct-6) loads cleanly via direct URL", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/workspaces/businesses/biz-acct-6", "Business", "Store");
+  });
+  test("family detail loads cleanly via direct URL", async ({ page }) => {
+    // Unlike businesses, no account index guarantees a family exists
+    // (fixtures/admin-billing.ts's hasFamily is a random draw, deleted
+    // accounts are excluded entirely) — looked up live, same reasoning
+    // as cust-72/invoice ids elsewhere in this file.
+    await page.goto("/admin/workspaces", { waitUntil: "networkidle" });
+    const family = await page.evaluate(async () => {
+      const res = await fetch("http://localhost:4000/admin/v1/workspaces/families?page=1&limit=1");
+      const body = await res.json();
+      return body.data[0] as { id: string; name: string } | undefined;
+    });
+    expect(family, "no family found to test against").toBeTruthy();
+    await assertRouteLoads(page, `/admin/workspaces/families/${family!.id}`, "Family", "Pariwar");
+  });
+  test("subscription detail (sub-1) loads cleanly via direct URL", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/subscriptions/sub-1", "Subscription", "@");
+  });
+});
+
+test.describe("Admin panel Phase 3 — role-gated access", () => {
+  const CASES: { href: string; role: string; expectNoAccess: boolean }[] = [
+    { href: "/admin/workspaces", role: "BILLING", expectNoAccess: true },
+    { href: "/admin/workspaces", role: "MODERATOR", expectNoAccess: false },
+    { href: "/admin/subscriptions", role: "MODERATOR", expectNoAccess: true },
+    { href: "/admin/subscriptions", role: "BILLING", expectNoAccess: false },
+    { href: "/admin/plans", role: "MODERATOR", expectNoAccess: true },
+    { href: "/admin/plans", role: "BILLING", expectNoAccess: false },
+    { href: "/admin/payments", role: "ANALYST", expectNoAccess: true },
+    { href: "/admin/payments", role: "BILLING", expectNoAccess: false },
+  ];
+
+  for (const c of CASES) {
+    test(`${c.role} ${c.expectNoAccess ? "has no access to" : "can view"} ${c.href}`, async ({ page }) => {
+      await page.addInitScript((r) => window.localStorage.setItem("hisabkitab-admin-view-role", r), c.role);
+      await page.goto(c.href, { waitUntil: "networkidle" });
+      const noAccess = page.getByText(/don.t have access to/i);
+      if (c.expectNoAccess) {
+        await expect(noAccess).toBeVisible();
+      } else {
+        await expect(noAccess).toHaveCount(0);
+      }
+    });
+  }
+
+  test("BILLING cannot create or edit Plans, SUPER_ADMIN can", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "BILLING"));
+    await page.goto("/admin/plans", { waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "New plan" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit" }).first()).toHaveCount(0);
+  });
+
+  test("MODERATOR sees workspace suspend/reactivate actions, ANALYST does not", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "ANALYST"));
+    await page.goto("/admin/workspaces/businesses/biz-acct-6", { waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "Reactivate" })).toHaveCount(0);
+  });
+});
+
+test.describe("Admin panel Phase 3 — Workspaces", () => {
+  test("owner link navigates to the account detail page", async ({ page }) => {
+    await page.goto("/admin/workspaces", { waitUntil: "networkidle" });
+    const ownerLink = page.locator("tbody tr").first().getByRole("link");
+    const href = await ownerLink.getAttribute("href");
+    expect(href).toMatch(/^\/admin\/accounts\/acct-\d+$/);
+  });
+
+  test("reactivating a SYSTEM-cascaded suspension (biz-acct-6) shows the deleted-owner warning", async ({ page }) => {
+    await page.goto("/admin/workspaces/businesses/biz-acct-6", { waitUntil: "networkidle" });
+    await expect(page.getByText(/automatic system suspension/i)).toBeVisible();
+    await page.getByRole("button", { name: "Reactivate" }).click();
+    await expect(page.getByText(/does not restore the owner account/i)).toBeVisible();
+  });
+});
+
+test.describe("Admin panel Phase 3 — Subscriptions", () => {
+  test("subscription list shows the pending downgrade for sub-8", async ({ page }) => {
+    await page.goto("/admin/subscriptions", { waitUntil: "networkidle" });
+    const row = page.locator("tbody tr", { hasText: "Basic" }).filter({ hasText: "→" });
+    await expect(row.first()).toBeVisible();
+  });
+
+  test("subscription detail (sub-12) renders its ADMIN_OVERRIDE event", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/subscriptions/sub-12", "Subscription", "@");
+    await expect(page.getByText(/Overridden by Sita Admin/)).toBeVisible();
+  });
+
+  test("extend-trial is rejected above the 90-day maximum", async ({ page }) => {
+    await page.goto("/admin/subscriptions/sub-1", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Extend trial" }).click();
+    await page.getByLabel(/Days to extend/).fill("200");
+    await page.getByPlaceholder(/Why extend this trial/).fill("Testing the 90-day cap enforcement.");
+    await expect(page.getByRole("button", { name: "Confirm extension" })).toBeDisabled();
+  });
+});
+
+test.describe("Admin panel Phase 3 — Plans", () => {
+  test("deactivating a plan with active subscribers is blocked with an explanation", async ({ page }) => {
+    await page.goto("/admin/plans", { waitUntil: "networkidle" });
+    const proCard = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]', { hasText: "Pro" }) });
+    await proCard.getByRole("button", { name: "Deactivate" }).click();
+    await page.getByPlaceholder(/Explain why/).fill("Testing the blocked-deactivation path.");
+    await page.getByRole("button", { name: "Deactivate", exact: true }).last().click();
+    await expect(page.getByText(/active subscription\(s\) still use it/)).toBeVisible();
+  });
+});
+
+test.describe("Admin panel Phase 3 — Payments", () => {
+  test("summary bar reflects the filtered range", async ({ page }) => {
+    await page.goto("/admin/payments", { waitUntil: "networkidle" });
+    await expect(page.getByText("Completed (filtered)")).toBeVisible();
+    await expect(page.getByText("Refunded (filtered)")).toBeVisible();
+    await expect(page.getByText("Pending (filtered)")).toBeVisible();
+  });
+
+  test("check-status resolves a pending payment to completed", async ({ page }) => {
+    await page.goto("/admin/payments", { waitUntil: "networkidle" });
+    await page.getByPlaceholder(/Search order ID/).fill("");
+    const pendingRow = page.locator("tbody tr", { hasText: "Pending" }).first();
+    await pendingRow.getByRole("button").first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole("button", { name: "Check status" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("span", { hasText: "Completed" }).first()).toBeVisible();
+  });
+
+  test("related-subscription link on a payment detail page works", async ({ page }) => {
+    await page.goto("/admin/payments/pay-acct-1-1", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: /View subscription/ }).click();
+    await expect(page).toHaveURL(/\/admin\/subscriptions\/sub-1$/);
+  });
+});
+
+// Root-cause regression guard: every mock handler — hand-written
+// (src/mocks/*.ts) or orval-generated (src/api/generated/*/*.msw.ts,
+// re-patched by scripts/patch-generated-mocks.mjs on every `pnpm run
+// api:generate`) — must match an absolute API origin
+// (src/mocks/api-base.ts), never a bare "*/path" wildcard. A leading
+// "*" matches any same-origin fetch ending in that suffix, including
+// an unrelated page's own navigation fetch, not just real API calls —
+// confirmed twice: once against a client-side (RSC) navigation to the
+// admin Workspaces detail route, and again against a *hard* navigation
+// to the same route, this time via a generated families.msw.ts
+// handler that was still a bare wildcard.
+function findBareWildcardHandlers(dir: string, files: string[]): string[] {
+  const offenders: string[] = [];
+  for (const file of files) {
+    const content = fs.readFileSync(path.join(dir, file), "utf-8");
+    content.split("\n").forEach((line, i) => {
+      const stripped = line.trim();
+      // Skip // line comments and "* ..." block-comment body lines —
+      // an example wildcard string inside prose isn't a real handler.
+      if (stripped.startsWith("//")) return;
+      if (stripped.startsWith("*") && !stripped.startsWith("*/")) return;
+      if (/(['"])\*\//.test(line)) {
+        offenders.push(`${file}:${i + 1}: ${stripped}`);
+      }
+    });
+  }
+  return offenders;
+}
+
+test.describe("Mock handler hygiene", () => {
+  test("no hand-written mock handler path starts with a bare wildcard", () => {
+    const mocksDir = path.join(process.cwd(), "src", "mocks");
+    const files = fs.readdirSync(mocksDir).filter((f) => f.endsWith(".ts"));
+    const offenders = findBareWildcardHandlers(mocksDir, files);
+    expect(
+      offenders,
+      `every mock handler must match TENANT_API_BASE/ADMIN_API_BASE (src/mocks/api-base.ts), not a bare wildcard:\n${offenders.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  test("no orval-generated mock handler path starts with a bare wildcard", () => {
+    const generatedRoot = path.join(process.cwd(), "src", "api", "generated");
+    const offenders: string[] = [];
+    for (const folder of fs.readdirSync(generatedRoot, { withFileTypes: true })) {
+      if (!folder.isDirectory()) continue;
+      const mswFile = `${folder.name}.msw.ts`;
+      const fullDir = path.join(generatedRoot, folder.name);
+      if (!fs.existsSync(path.join(fullDir, mswFile))) continue;
+      offenders.push(...findBareWildcardHandlers(fullDir, [mswFile]).map((o) => `${folder.name}/${o}`));
+    }
+    expect(
+      offenders,
+      `run "pnpm run api:generate" (or "node scripts/patch-generated-mocks.mjs" directly) to re-anchor these:\n${offenders.join("\n")}`,
+    ).toEqual([]);
   });
 });

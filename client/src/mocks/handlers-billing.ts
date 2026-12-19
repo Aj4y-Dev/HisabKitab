@@ -18,6 +18,7 @@
  * even exists.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError } from "./scenario-responses";
@@ -118,7 +119,7 @@ export function getScheduledDowngrade(): ScheduledDowngrade | null {
 
 export function billingHandlers(): RequestHandler[] {
   return [
-    http.post("*/subscription/checkout", async ({ request }) => {
+    http.post(`${TENANT_API_BASE}/subscription/checkout`, async ({ request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "gateway-unavailable") {
@@ -175,7 +176,7 @@ export function billingHandlers(): RequestHandler[] {
       return HttpResponse.json(response, { status: 201 });
     }),
 
-    http.post("*/subscription/payments/:id/check-status", async ({ params }) => {
+    http.post(`${TENANT_API_BASE}/subscription/payments/:id/check-status`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("check-status");
       const payment = state.payments.find((p) => p.id === params.id);
@@ -189,7 +190,7 @@ export function billingHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.get("*/subscription/payments", async ({ request }) => {
+    http.get(`${TENANT_API_BASE}/subscription/payments`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("payments-list");
       const url = new URL(request.url);
@@ -204,7 +205,7 @@ export function billingHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.get("*/subscription/payments/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/subscription/payments/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("payment-one");
       const payment = state.payments.find((p) => p.id === params.id);
@@ -212,7 +213,7 @@ export function billingHandlers(): RequestHandler[] {
       return HttpResponse.json(resolvePaymentStatus(payment));
     }),
 
-    http.post("*/subscription/downgrade", async ({ request }) => {
+    http.post(`${TENANT_API_BASE}/subscription/downgrade`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("downgrade");
       const body = (await request.json().catch(() => ({}))) as { planId?: string; billingCycle?: "monthly" | "yearly" };
@@ -234,7 +235,7 @@ export function billingHandlers(): RequestHandler[] {
       });
     }),
 
-    http.post("*/subscription/downgrade/cancel", async () => {
+    http.post(`${TENANT_API_BASE}/subscription/downgrade/cancel`, async () => {
       await applySlowScenario();
       state.scheduledDowngrade = null;
       scheduleSave();
