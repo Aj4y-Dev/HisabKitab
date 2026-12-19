@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { HttpResponseResolver, RequestHandler } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { Business } from "@/api/generated/models/business";
 import type { Family } from "@/api/generated/models/family";
 import { getBusinessesMock } from "@/api/generated/businesses/businesses.msw";
@@ -49,6 +50,12 @@ import { adminAuthHandlers } from "./handlers-admin-auth";
 import { adminAccountsHandlers } from "./handlers-admin-accounts";
 import { adminDashboardHandlers } from "./handlers-admin-dashboard";
 import { adminAuditLogHandlers } from "./handlers-admin-audit";
+import { adminWorkspacesHandlers } from "./handlers-admin-workspaces";
+import { adminSubscriptionsHandlers } from "./handlers-admin-subscriptions";
+import { adminPlansHandlers } from "./handlers-admin-plans";
+import { adminPaymentsHandlers } from "./handlers-admin-payments";
+import { adminAdminsHandlers } from "./handlers-admin-admins";
+import { adminSystemHandlers } from "./handlers-admin-system";
 import { WORKSPACES_KEY, NOTIFICATIONS_KEY, loadJSON, debouncedSave } from "./mock-db";
 import {
   BUSINESS_TYPES,
@@ -78,15 +85,12 @@ const nextId = (prefix: string) => `${prefix}-${seq++}`;
 
 const MOCK_USER = MOCK_AUTH_USER;
 
-// Tenant API origin — customInstance's baseURL (src/api/axios-instance.ts),
-// so every real browser request to a tenant /auth/* endpoint resolves to
-// exactly this absolute URL. Auth handlers below match that exact string
-// rather than a "*/auth/login"-style wildcard: a bare wildcard also
-// matches "/admin/v1/auth/login" under MSW's glob rules (it did — see
-// handlers-admin-auth.ts's comment on registration order), so correctness
-// for these specific routes no longer depends on handlers-admin-auth()
-// being registered first in the `handlers` array below.
-const TENANT_API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
+// Every handler below (and in every other handlers-*.ts file) matches
+// against TENANT_API_BASE/ADMIN_API_BASE (src/mocks/api-base.ts) —
+// never a bare "*/path" wildcard. See that file's header comment for
+// why: a leading "*" matches any same-origin fetch ending in that
+// suffix, including an unrelated page's own client-side navigation
+// fetch, not just real API calls.
 const tenantAuth = (path: string) => `${TENANT_API_BASE}/auth/${path}`;
 
 /**
@@ -367,7 +371,7 @@ export const PLANS: Plan[] = [
 
 function plansHandlers(): RequestHandler[] {
   return [
-    http.get("*/plans", async () => {
+    http.get(`${TENANT_API_BASE}/plans`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("plans-list");
       return HttpResponse.json(PLANS);
@@ -512,11 +516,11 @@ const STAFF_VIEW_PERMISSIONS: EffectivePermissions = {
 
 function permissionsHandlers(): RequestHandler[] {
   return [
-    http.get("*/permissions/catalog", async () => {
+    http.get(`${TENANT_API_BASE}/permissions/catalog`, async () => {
       await applySlowScenario();
       return HttpResponse.json(PERMISSION_CATALOG);
     }),
-    http.get("*/me/permissions", async () => {
+    http.get(`${TENANT_API_BASE}/me/permissions`, async () => {
       await applySlowScenario();
       if (getScenario() === "staff-view") {
         return HttpResponse.json(STAFF_VIEW_PERMISSIONS);
@@ -741,7 +745,7 @@ function familyMyRole(): "Owner" | "Member" {
 
 function workspaceSwitcherHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses", async () => {
+    http.get(`${TENANT_API_BASE}/businesses`, async () => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("businesses-list");
@@ -759,7 +763,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
         ...createdBusinesses.map((b) => ({ ...b, myRole: "Owner" as const })),
       ]);
     }),
-    http.post("*/businesses", async ({ request }) => {
+    http.post(`${TENANT_API_BASE}/businesses`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ name: "A business with this name may already exist." });
@@ -777,7 +781,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       scheduleWorkspacesSave();
       return HttpResponse.json(business, { status: 201 });
     }),
-    http.get("*/businesses/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("business-one");
       const id = String(params.id);
@@ -798,7 +802,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
         { status: 404 },
       );
     }),
-    http.patch("*/businesses/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a valid business name." });
       const id = String(params.id);
@@ -819,7 +823,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       return HttpResponse.json(existing);
     }),
 
-    http.get("*/families", async () => {
+    http.get(`${TENANT_API_BASE}/families`, async () => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("families-list");
@@ -840,7 +844,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
         ...createdFamilies.map((f) => ({ ...f, myRole: "Owner" as const })),
       ]);
     }),
-    http.post("*/families", async ({ request }) => {
+    http.post(`${TENANT_API_BASE}/families`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return validationError({ name: "A family with this name may already exist." });
@@ -851,7 +855,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       scheduleWorkspacesSave();
       return HttpResponse.json(family, { status: 201 });
     }),
-    http.get("*/families/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-one");
       const id = String(params.id);
@@ -881,25 +885,25 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
     // toggles that make them show as non-Owner exist specifically so
     // every other page keeps working) so this acknowledges the leave
     // rather than actually removing the workspace from the list.
-    http.post("*/businesses/:id/leave", async () => {
+    http.post(`${TENANT_API_BASE}/businesses/:id/leave`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("business-leave");
       return HttpResponse.json({ message: "You've left this business." });
     }),
-    http.post("*/families/:id/leave", async () => {
+    http.post(`${TENANT_API_BASE}/families/:id/leave`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-leave");
       return HttpResponse.json({ message: "You've left this family." });
     }),
 
-    http.get("*/notifications/unread-count", async () => {
+    http.get(`${TENANT_API_BASE}/notifications/unread-count`, async () => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("unread-count");
       const count = scenario === "empty" ? 0 : notificationsState.items.filter((n) => !n.readAt).length;
       return HttpResponse.json({ count });
     }),
-    http.get("*/notifications", async ({ request }) => {
+    http.get(`${TENANT_API_BASE}/notifications`, async ({ request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("notifications-list");
@@ -913,7 +917,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       const data = sorted.slice((page - 1) * limit, (page - 1) * limit + limit);
       return HttpResponse.json({ data, meta: { page, limit, total: sorted.length } });
     }),
-    http.patch("*/notifications/:id/read", async ({ params }) => {
+    http.patch(`${TENANT_API_BASE}/notifications/:id/read`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("notification-read");
       const n = notificationsState.items.find((item) => item.id === params.id);
@@ -922,7 +926,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       scheduleSaveNotifications();
       return HttpResponse.json({ message: "Marked as read." });
     }),
-    http.post("*/notifications/read-all", async () => {
+    http.post(`${TENANT_API_BASE}/notifications/read-all`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("notifications-read-all");
       const now = new Date().toISOString();
@@ -931,7 +935,7 @@ function workspaceSwitcherHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: "All notifications marked as read." });
     }),
 
-    http.get("*/subscription/me", async () => {
+    http.get(`${TENANT_API_BASE}/subscription/me`, async () => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("subscription-me");
@@ -1025,21 +1029,27 @@ function globalSuspensionGate(): RequestHandler[] {
     return undefined;
   };
   return [
-    http.all("*/businesses/:businessId/*", maybeSuspend),
-    http.all("*/families/:familyId/*", maybeSuspend),
+    http.all(`${TENANT_API_BASE}/businesses/:businessId/*`, maybeSuspend),
+    http.all(`${TENANT_API_BASE}/families/:familyId/*`, maybeSuspend),
   ];
 }
 
 export const handlers: RequestHandler[] = [
-  // Admin handlers go first: several tenant handlers below use a bare
-  // wildcard path (e.g. "*/auth/login") that also matches the admin
-  // namespace ("/admin/v1/auth/login") under MSW's glob matching, and
-  // MSW resolves the first registered handler that matches — admin
-  // routes must win that race before any tenant handler gets a look.
+  // Registration order no longer matters for correctness — every handler
+  // below matches its own absolute origin (api-base.ts), so a tenant and
+  // an admin handler can never both match the same request regardless of
+  // which is registered first. Admin handlers are still listed first
+  // simply to keep the admin surface grouped together at the top.
   ...adminAuthHandlers(),
   ...adminAccountsHandlers(),
   ...adminDashboardHandlers(),
   ...adminAuditLogHandlers(),
+  ...adminWorkspacesHandlers(),
+  ...adminSubscriptionsHandlers(),
+  ...adminPlansHandlers(),
+  ...adminPaymentsHandlers(),
+  ...adminAdminsHandlers(),
+  ...adminSystemHandlers(),
   ...workspaceSwitcherHandlers(),
   ...globalSuspensionGate(),
   ...authHandlers(),

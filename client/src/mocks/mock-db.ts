@@ -24,6 +24,15 @@ export const NOTIFICATIONS_KEY = `hisabkitab-mock-notifications-v${DB_VERSION}`;
 // shape dependency on them.
 export const ADMIN_ACCOUNTS_KEY = "hisabkitab-mock-admin-accounts-v1";
 export const ADMIN_AUDIT_KEY = "hisabkitab-mock-admin-audit-v1";
+// Businesses/families/subscriptions/payments are generated together from
+// one seedAdminBilling() pass (fixtures/admin-billing.ts) and persisted
+// as one atomic blob — four separate keys could desync (e.g. a stale
+// partial localStorage state from an older dev session) in a way a
+// single key can't.
+export const ADMIN_BILLING_KEY = "hisabkitab-mock-admin-billing-v1";
+export const ADMIN_PLANS_KEY = "hisabkitab-mock-admin-plans-v1";
+export const ADMIN_ADMINS_KEY = "hisabkitab-mock-admin-admins-v1";
+export const ADMIN_SYSTEM_KEY = "hisabkitab-mock-admin-system-v1";
 
 const ALL_KEYS = [
   DATASETS_KEY,
@@ -35,6 +44,10 @@ const ALL_KEYS = [
   NOTIFICATIONS_KEY,
   ADMIN_ACCOUNTS_KEY,
   ADMIN_AUDIT_KEY,
+  ADMIN_BILLING_KEY,
+  ADMIN_PLANS_KEY,
+  ADMIN_ADMINS_KEY,
+  ADMIN_SYSTEM_KEY,
 ];
 
 export function loadJSON<T>(key: string): T | null {

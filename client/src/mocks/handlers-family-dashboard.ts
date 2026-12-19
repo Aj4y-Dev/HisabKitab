@@ -14,6 +14,7 @@
  * even receive.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getFamilyDataset, type FamilyDataset } from "./family-dataset";
 import { getFamilyViewer, visibleIncomes, visibleExpenses, visibleBudgets, visibleBills, visibleLoans, visibleSavingsGoals, visibleAllowances, type FamilyViewer } from "./family-privacy";
@@ -69,7 +70,7 @@ function buildChildDashboard(dataset: FamilyDataset, viewer: FamilyViewer) {
 
 export function familyDashboardHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/dashboard", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/dashboard`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-dashboard");
       const familyId = String(params.familyId);

@@ -24,11 +24,13 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getPurchaseItemControllerFindAllForPurchaseResponseMock = (overrideResponse?: PurchaseItem[]): PurchaseItem[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), purchaseId: faker.string.alpha({length: {min: 10, max: 20}}), productId: faker.string.alpha({length: {min: 10, max: 20}}), product: {id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), categoryId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), category: {...{id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])},}, name: faker.string.alpha({length: {min: 10, max: 20}}), sku: faker.string.alpha({length: {min: 10, max: 20}}), barcode: faker.string.alpha({length: {min: 10, max: 20}}), brand: faker.string.alpha({length: {min: 10, max: 20}}), unit: faker.string.alpha({length: {min: 10, max: 20}}), purchasePrice: faker.number.float({fractionDigits: 2}), sellingPrice: faker.number.float({fractionDigits: 2}), taxRate: faker.number.float({fractionDigits: 2}), description: faker.string.alpha({length: {min: 10, max: 20}}), images: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), currentStock: faker.number.float({fractionDigits: 2}), minStock: faker.number.float({fractionDigits: 2}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE','DISCONTINUED'] as const), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, quantity: faker.number.float({fractionDigits: 2}), unitCost: faker.number.float({fractionDigits: 2}), lineTotal: faker.number.float({fractionDigits: 2})})))
 
 
 export const getPurchaseItemControllerFindAllForPurchaseMockHandler = (overrideResponse?: PurchaseItem[] | ((info: Parameters<HttpResponseResolver<{ businessId: string; purchaseId: string }>>[0]) => Promise<PurchaseItem[]> | PurchaseItem[]), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; purchaseId: string }>('*/businesses/:businessId/purchases/:purchaseId/items', async (info: Parameters<HttpResponseResolver<{ businessId: string; purchaseId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; purchaseId: string }>(`${TENANT_API_BASE}/businesses/:businessId/purchases/:purchaseId/items`, async (info: Parameters<HttpResponseResolver<{ businessId: string; purchaseId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -40,7 +42,7 @@ export const getPurchaseItemControllerFindAllForPurchaseMockHandler = (overrideR
 }
 
 export const getPurchaseItemControllerGetProductCostSummaryMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/reports/product-costs', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/reports/product-costs`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

@@ -13,6 +13,7 @@
  * mock response itself (not left to the UI to hide).
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { FamilyIncome } from "@/api/generated/models/familyIncome";
 import { getFamilyDataset, nextFamilyMockId } from "./family-dataset";
@@ -26,7 +27,7 @@ function round2(n: number): number {
 
 export function familyIncomeHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/incomes/summary", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/incomes/summary`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-income-summary");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -55,7 +56,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
       return HttpResponse.json({ total, byMember });
     }),
 
-    http.get("*/families/:familyId/incomes", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/incomes`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("family-income-list");
@@ -71,7 +72,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
       return HttpResponse.json(visibleIncomes(items, viewer, dataset));
     }),
 
-    http.get("*/families/:familyId/incomes/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/incomes/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-income-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -83,7 +84,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
       return HttpResponse.json(visible);
     }),
 
-    http.post("*/families/:familyId/incomes", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/incomes`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -106,7 +107,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
       return HttpResponse.json(income, { status: 201 });
     }),
 
-    http.patch("*/families/:familyId/incomes/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/incomes/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a valid amount." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -119,7 +120,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
       return HttpResponse.json(income);
     }),
 
-    http.delete("*/families/:familyId/incomes/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/incomes/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.incomes.findIndex((i) => i.id === params.id);
@@ -131,7 +132,7 @@ export function familyIncomeHandlers(): RequestHandler[] {
     // docs/backend-gaps.md gap #31 — "Add every month" recurring-income
     // reminder has no real endpoint; mocked as a superset flag accepted on
     // create/update, acknowledged here rather than actually scheduling anything.
-    http.post("*/families/:familyId/incomes/:id/recurring-reminder", async () => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/incomes/:id/recurring-reminder`, async () => {
       await applySlowScenario();
       return HttpResponse.json({ message: "Reminder set. We'll remind you to add this income every month." });
     }),

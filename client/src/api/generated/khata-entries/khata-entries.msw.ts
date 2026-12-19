@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getKhataControllerFindAllResponseMock = (): KhataControllerFindAll200 => ({...{data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), customerId: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['CREDIT_SALE','PAYMENT','REFUND','ADJUSTMENT'] as const), amount: faker.number.float({fractionDigits: 2}), balanceAfter: faker.number.float({fractionDigits: 2}), referenceId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), notes: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), undefined]), meta: faker.helpers.arrayElement([{page: 1, limit: 20, total: 0}, undefined])},})
 
 export const getKhataControllerRecordCreditSaleResponseMock = (overrideResponse: Partial<Extract<KhataEntry, object>> = {}): KhataEntry => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), customerId: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['CREDIT_SALE','PAYMENT','REFUND','ADJUSTMENT'] as const), amount: faker.number.float({fractionDigits: 2}), balanceAfter: faker.number.float({fractionDigits: 2}), referenceId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), notes: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
@@ -39,7 +41,7 @@ export const getKhataControllerRecordAdjustmentResponseMock = (overrideResponse:
 
 
 export const getKhataControllerFindAllMockHandler = (overrideResponse?: KhataControllerFindAll200 | ((info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }>>[0]) => Promise<KhataControllerFindAll200> | KhataControllerFindAll200), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; customerId: string }>('*/businesses/:businessId/customers/:customerId/khata', async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; customerId: string }>(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata`, async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,7 +53,7 @@ export const getKhataControllerFindAllMockHandler = (overrideResponse?: KhataCon
 }
 
 export const getKhataControllerRecordCreditSaleMockHandler = (overrideResponse?: KhataEntry | ((info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => Promise<KhataEntry> | KhataEntry), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; customerId: string }, RecordEntryDto>('*/businesses/:businessId/customers/:customerId/khata/credit-sale', async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; customerId: string }, RecordEntryDto>(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/credit-sale`, async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -63,7 +65,7 @@ export const getKhataControllerRecordCreditSaleMockHandler = (overrideResponse?:
 }
 
 export const getKhataControllerRecordPaymentMockHandler = (overrideResponse?: KhataEntry | ((info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => Promise<KhataEntry> | KhataEntry), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; customerId: string }, RecordEntryDto>('*/businesses/:businessId/customers/:customerId/khata/payment', async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; customerId: string }, RecordEntryDto>(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/payment`, async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -75,7 +77,7 @@ export const getKhataControllerRecordPaymentMockHandler = (overrideResponse?: Kh
 }
 
 export const getKhataControllerRecordRefundMockHandler = (overrideResponse?: KhataEntry | ((info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => Promise<KhataEntry> | KhataEntry), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; customerId: string }, RecordEntryDto>('*/businesses/:businessId/customers/:customerId/khata/refund', async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; customerId: string }, RecordEntryDto>(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/refund`, async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordEntryDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -87,7 +89,7 @@ export const getKhataControllerRecordRefundMockHandler = (overrideResponse?: Kha
 }
 
 export const getKhataControllerRecordAdjustmentMockHandler = (overrideResponse?: KhataEntry | ((info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordAdjustmentDto>>[0]) => Promise<KhataEntry> | KhataEntry), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string; customerId: string }, RecordAdjustmentDto>('*/businesses/:businessId/customers/:customerId/khata/adjustment', async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordAdjustmentDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string; customerId: string }, RecordAdjustmentDto>(`${TENANT_API_BASE}/businesses/:businessId/customers/:customerId/khata/adjustment`, async (info: Parameters<HttpResponseResolver<{ businessId: string; customerId: string }, RecordAdjustmentDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined

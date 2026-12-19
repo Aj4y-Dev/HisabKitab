@@ -2,23 +2,35 @@
  * Seed data for the admin panel's Accounts list/detail (Phase 2). Lives
  * next to fixtures/nepali.ts rather than inside handlers-admin-accounts.ts
  * so the handler file stays focused on request/response wiring.
+ *
+ * `workspaces`/`subscription` below are placeholder stubs, not real
+ * data — handlers-admin-accounts.ts's detail handler always overlays
+ * live values from the Workspaces/Subscriptions/Payments stores
+ * (fixtures/admin-billing.ts) before responding, so there's exactly one
+ * place that generates those three resources rather than two drifting
+ * copies.
  */
-import { generateUniqueNames, randomPhone, daysAgoIso, daysFromNowIso, pick } from "./nepali";
+import { randomPhone, daysAgoIso, daysFromNowIso, pick, generateUniqueNames } from "./nepali";
 import type { AdminAccountDetail, AccountStatus } from "@/api/admin-types";
 
-const PLAN_NAMES = ["Free", "Basic", "Pro", "Enterprise"] as const;
-const ACCOUNT_COUNT = 24;
+export const PLAN_NAMES = ["Free", "Basic", "Pro", "Enterprise"] as const;
+export const ACCOUNT_COUNT = 24;
 
-function emailFromName(name: string, index: number): string {
+export function emailFromName(name: string, index: number): string {
   const slug = name.toLowerCase().replace(/\s+/g, ".");
   return `${slug}${index}@example.com`;
 }
 
+// Indices fixtures/admin-billing.ts pins to a specific payment status or
+// subscription event for demo/test purposes (pending/failed/expired/
+// refunded payments, pending-downgrade, admin-override) — forced onto a
+// paid plan here so those scenarios are never accidentally skipped by a
+// random "Free" draw (Free accounts get no payments at all).
+const FORCED_PAID_PLAN_INDICES = new Set([0, 1, 3, 4, 7, 8, 11]);
+
 function seedOneAccount(name: string, index: number): AdminAccountDetail {
   const createdAt = daysAgoIso(5 + Math.floor(Math.random() * 360));
-  const planName = pick(PLAN_NAMES);
-  const businessCount = Math.random() < 0.7 ? 1 : 0;
-  const familyCount = Math.random() < 0.3 ? 1 : 0;
+  const planName = FORCED_PAID_PLAN_INDICES.has(index) ? "Pro" : pick(PLAN_NAMES);
 
   // A handful of deliberately varied states so every toolbar/filter
   // combination on the Accounts list has at least one real row to show.
@@ -63,49 +75,25 @@ function seedOneAccount(name: string, index: number): AdminAccountDetail {
     deletedReason,
     deletedBy,
     purgeScheduledFor,
-    workspaces: {
-      businesses:
-        businessCount > 0
-          ? [{ id: `biz-acct-${index + 1}`, name: `${name.split(" ")[0]}'s Store`, status: status === "suspended" ? "SUSPENDED" : "ACTIVE", staffCount: 1 + Math.floor(Math.random() * 4), productCount: 10 + Math.floor(Math.random() * 90) }]
-          : [],
-      families:
-        familyCount > 0
-          ? [{ id: `fam-acct-${index + 1}`, name: `${name.split(" ")[1] ?? name} Pariwar`, status: "ACTIVE", memberCount: 2 + Math.floor(Math.random() * 4) }]
-          : [],
-    },
+    // Placeholders — see file header comment.
+    workspaces: { businesses: [], families: [] },
     subscription: {
       id: `sub-${index + 1}`,
+      accountId: `acct-${index + 1}`,
+      accountEmail: emailFromName(name, index + 1),
       planName,
-      status: planName === "Free" ? "active" : Math.random() < 0.15 ? "trial" : "active",
-      billingCycle: Math.random() < 0.5 ? "monthly" : "yearly",
+      status: "active",
+      billingCycle: "monthly",
       startsAt: createdAt,
-      expiresAt: daysFromNowIso(15 + Math.floor(Math.random() * 300)),
-      events: [
-        { id: `sev-${index + 1}-1`, type: "CREATED", metadata: { planName }, createdAt },
-      ],
-      payments:
-        planName === "Free"
-          ? []
-          : [
-              {
-                id: `pay-acct-${index + 1}`,
-                orderId: `ORD-${1000 + index}`,
-                gatewayTxnId: `TXN-${2000 + index}`,
-                accountId: `acct-${index + 1}`,
-                accountEmail: emailFromName(name, index + 1),
-                planName,
-                gateway: Math.random() < 0.5 ? "ESEWA" : "KHALTI",
-                amount: planName === "Pro" ? 2499 : planName === "Enterprise" ? 7999 : 999,
-                status: "completed",
-                createdAt,
-                completedAt: createdAt,
-              },
-            ],
+      expiresAt: createdAt,
+      pendingDowngrade: null,
+      events: [],
+      payments: [],
     },
     usage: {
-      businesses: { used: businessCount, limit: planName === "Free" ? 1 : null },
-      staff: { used: Math.floor(Math.random() * 5), limit: planName === "Free" ? 1 : planName === "Basic" ? 3 : null },
-      products: { used: Math.floor(Math.random() * 200), limit: planName === "Free" ? 30 : null },
+      businesses: { used: 0, limit: planName === "Free" ? 1 : null },
+      staff: { used: 0, limit: planName === "Free" ? 1 : planName === "Basic" ? 3 : null },
+      products: { used: 0, limit: planName === "Free" ? 30 : null },
     },
     sessions:
       status === "active"

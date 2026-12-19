@@ -26,6 +26,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getFamilyIncomeControllerCreateResponseMock = (overrideResponse: Partial<Extract<FamilyIncome, object>> = {}): FamilyIncome => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z', category: faker.string.alpha({length: {min: 10, max: 20}}), notes: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getFamilyIncomeControllerFindAllResponseMock = (overrideResponse?: FamilyIncome[]): FamilyIncome[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z', category: faker.string.alpha({length: {min: 10, max: 20}}), notes: faker.string.alpha({length: {min: 10, max: 20}})})))
@@ -36,7 +38,7 @@ export const getFamilyIncomeControllerUpdateResponseMock = (overrideResponse: Pa
 
 
 export const getFamilyIncomeControllerCreateMockHandler = (overrideResponse?: FamilyIncome | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateFamilyIncomeDto>>[0]) => Promise<FamilyIncome> | FamilyIncome), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateFamilyIncomeDto>('*/families/:familyId/incomes', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateFamilyIncomeDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateFamilyIncomeDto>(`${TENANT_API_BASE}/families/:familyId/incomes`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateFamilyIncomeDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,7 +50,7 @@ export const getFamilyIncomeControllerCreateMockHandler = (overrideResponse?: Fa
 }
 
 export const getFamilyIncomeControllerFindAllMockHandler = (overrideResponse?: FamilyIncome[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<FamilyIncome[]> | FamilyIncome[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/incomes', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/incomes`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,7 +62,7 @@ export const getFamilyIncomeControllerFindAllMockHandler = (overrideResponse?: F
 }
 
 export const getFamilyIncomeControllerGetMemberSummaryMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/incomes/summary', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/incomes/summary`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -70,7 +72,7 @@ export const getFamilyIncomeControllerGetMemberSummaryMockHandler = (overrideRes
 }
 
 export const getFamilyIncomeControllerFindOneMockHandler = (overrideResponse?: FamilyIncome | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<FamilyIncome> | FamilyIncome), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/incomes/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/incomes/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -82,7 +84,7 @@ export const getFamilyIncomeControllerFindOneMockHandler = (overrideResponse?: F
 }
 
 export const getFamilyIncomeControllerUpdateMockHandler = (overrideResponse?: FamilyIncome | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateFamilyIncomeDto>>[0]) => Promise<FamilyIncome> | FamilyIncome), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateFamilyIncomeDto>('*/families/:familyId/incomes/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateFamilyIncomeDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateFamilyIncomeDto>(`${TENANT_API_BASE}/families/:familyId/incomes/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateFamilyIncomeDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -94,7 +96,7 @@ export const getFamilyIncomeControllerUpdateMockHandler = (overrideResponse?: Fa
 }
 
 export const getFamilyIncomeControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/incomes/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/incomes/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

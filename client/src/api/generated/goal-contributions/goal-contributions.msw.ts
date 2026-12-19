@@ -25,13 +25,15 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getGoalContributionControllerFindAllResponseMock = (overrideResponse?: GoalContribution[]): GoalContribution[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), goalId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
 
 export const getGoalContributionControllerCreateResponseMock = (overrideResponse: Partial<Extract<GoalContribution, object>> = {}): GoalContribution => ({id: faker.string.alpha({length: {min: 10, max: 20}}), goalId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), date: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 
 export const getGoalContributionControllerFindAllMockHandler = (overrideResponse?: GoalContribution[] | ((info: Parameters<HttpResponseResolver<{ goalId: string }>>[0]) => Promise<GoalContribution[]> | GoalContribution[]), options?: RequestHandlerOptions) => {
-  return http.get<{ goalId: string }>('*/goals/:goalId/contributions', async (info: Parameters<HttpResponseResolver<{ goalId: string }>>[0]) => {await delay(0);
+  return http.get<{ goalId: string }>(`${TENANT_API_BASE}/goals/:goalId/contributions`, async (info: Parameters<HttpResponseResolver<{ goalId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -43,7 +45,7 @@ export const getGoalContributionControllerFindAllMockHandler = (overrideResponse
 }
 
 export const getGoalContributionControllerCreateMockHandler = (overrideResponse?: GoalContribution | ((info: Parameters<HttpResponseResolver<{ goalId: string }, CreateGoalContributionDto>>[0]) => Promise<GoalContribution> | GoalContribution), options?: RequestHandlerOptions) => {
-  return http.post<{ goalId: string }, CreateGoalContributionDto>('*/goals/:goalId/contributions', async (info: Parameters<HttpResponseResolver<{ goalId: string }, CreateGoalContributionDto>>[0]) => {await delay(0);
+  return http.post<{ goalId: string }, CreateGoalContributionDto>(`${TENANT_API_BASE}/goals/:goalId/contributions`, async (info: Parameters<HttpResponseResolver<{ goalId: string }, CreateGoalContributionDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -55,7 +57,7 @@ export const getGoalContributionControllerCreateMockHandler = (overrideResponse?
 }
 
 export const getGoalContributionControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ goalId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ goalId: string; id: string }>('*/goals/:goalId/contributions/:id', async (info: Parameters<HttpResponseResolver<{ goalId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ goalId: string; id: string }>(`${TENANT_API_BASE}/goals/:goalId/contributions/:id`, async (info: Parameters<HttpResponseResolver<{ goalId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

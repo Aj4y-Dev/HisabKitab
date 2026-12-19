@@ -17,6 +17,7 @@
  * first walking through the invite-creation UI.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError } from "./scenario-responses";
@@ -130,7 +131,7 @@ function effectiveState(invite: StoredInvite): InviteState {
 
 export function invitesHandlers(): RequestHandler[] {
   return [
-    http.get("*/invite/:token", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/invite/:token`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("invite-get");
       const invite = invites[String(params.token)];
@@ -149,7 +150,7 @@ export function invitesHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.post("*/invite/:token/accept", async ({ params }) => {
+    http.post(`${TENANT_API_BASE}/invite/:token/accept`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("invite-accept");
       const invite = invites[String(params.token)];
@@ -168,7 +169,7 @@ export function invitesHandlers(): RequestHandler[] {
       });
     }),
 
-    http.post("*/invite/:token/decline", async ({ params }) => {
+    http.post(`${TENANT_API_BASE}/invite/:token/decline`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("invite-decline");
       const invite = invites[String(params.token)];

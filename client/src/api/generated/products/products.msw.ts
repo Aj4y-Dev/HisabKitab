@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getProductControllerCreateResponseMock = (overrideResponse: Partial<Extract<Product, object>> = {}): Product => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), categoryId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), category: {...{id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])},}, name: faker.string.alpha({length: {min: 10, max: 20}}), sku: faker.string.alpha({length: {min: 10, max: 20}}), barcode: faker.string.alpha({length: {min: 10, max: 20}}), brand: faker.string.alpha({length: {min: 10, max: 20}}), unit: faker.string.alpha({length: {min: 10, max: 20}}), purchasePrice: faker.number.float({fractionDigits: 2}), sellingPrice: faker.number.float({fractionDigits: 2}), taxRate: faker.number.float({fractionDigits: 2}), description: faker.string.alpha({length: {min: 10, max: 20}}), images: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), currentStock: faker.number.float({fractionDigits: 2}), minStock: faker.number.float({fractionDigits: 2}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE','DISCONTINUED'] as const), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getProductControllerFindAllResponseMock = (): ProductControllerFindAll200 => ({...{data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), categoryId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), category: {...{id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])},}, name: faker.string.alpha({length: {min: 10, max: 20}}), sku: faker.string.alpha({length: {min: 10, max: 20}}), barcode: faker.string.alpha({length: {min: 10, max: 20}}), brand: faker.string.alpha({length: {min: 10, max: 20}}), unit: faker.string.alpha({length: {min: 10, max: 20}}), purchasePrice: faker.number.float({fractionDigits: 2}), sellingPrice: faker.number.float({fractionDigits: 2}), taxRate: faker.number.float({fractionDigits: 2}), description: faker.string.alpha({length: {min: 10, max: 20}}), images: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), currentStock: faker.number.float({fractionDigits: 2}), minStock: faker.number.float({fractionDigits: 2}), status: faker.helpers.arrayElement(['ACTIVE','INACTIVE','DISCONTINUED'] as const), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), undefined]), meta: faker.helpers.arrayElement([{page: 1, limit: 20, total: 0}, undefined])},})
@@ -37,7 +39,7 @@ export const getProductControllerUpdateResponseMock = (overrideResponse: Partial
 
 
 export const getProductControllerCreateMockHandler = (overrideResponse?: Product | ((info: Parameters<HttpResponseResolver<{ businessId: string }, CreateProductDto>>[0]) => Promise<Product> | Product), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string }, CreateProductDto>('*/businesses/:businessId/products', async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateProductDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string }, CreateProductDto>(`${TENANT_API_BASE}/businesses/:businessId/products`, async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateProductDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -49,7 +51,7 @@ export const getProductControllerCreateMockHandler = (overrideResponse?: Product
 }
 
 export const getProductControllerFindAllMockHandler = (overrideResponse?: ProductControllerFindAll200 | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<ProductControllerFindAll200> | ProductControllerFindAll200), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/products', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/products`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -61,7 +63,7 @@ export const getProductControllerFindAllMockHandler = (overrideResponse?: Produc
 }
 
 export const getProductControllerFindOneMockHandler = (overrideResponse?: Product | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<Product> | Product), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; id: string }>('*/businesses/:businessId/products/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/products/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -73,7 +75,7 @@ export const getProductControllerFindOneMockHandler = (overrideResponse?: Produc
 }
 
 export const getProductControllerUpdateMockHandler = (overrideResponse?: Product | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateProductDto>>[0]) => Promise<Product> | Product), options?: RequestHandlerOptions) => {
-  return http.patch<{ businessId: string; id: string }, UpdateProductDto>('*/businesses/:businessId/products/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateProductDto>>[0]) => {await delay(0);
+  return http.patch<{ businessId: string; id: string }, UpdateProductDto>(`${TENANT_API_BASE}/businesses/:businessId/products/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateProductDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -85,7 +87,7 @@ export const getProductControllerUpdateMockHandler = (overrideResponse?: Product
 }
 
 export const getProductControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ businessId: string; id: string }>('*/businesses/:businessId/products/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/products/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

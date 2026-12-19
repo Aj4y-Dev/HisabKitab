@@ -21,6 +21,7 @@
  * `POST /auth/delete-account` has no real endpoint either (gap #38).
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError, validationError } from "./scenario-responses";
@@ -73,7 +74,7 @@ export function revokeOtherSessionsForPasswordChange(): void {
 
 export function securityHandlers(): RequestHandler[] {
   return [
-    http.get("*/auth/sessions", async () => {
+    http.get(`${TENANT_API_BASE}/auth/sessions`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("sessions-list");
       const sorted = [...sessions].sort(
@@ -82,7 +83,7 @@ export function securityHandlers(): RequestHandler[] {
       return HttpResponse.json(sorted);
     }),
 
-    http.delete("*/auth/sessions/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/auth/sessions/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("session-revoke");
       const idx = sessions.findIndex((s) => s.id === params.id);
@@ -102,7 +103,7 @@ export function securityHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: "Session revoked." });
     }),
 
-    http.get("*/auth/security-events", async ({ request }) => {
+    http.get(`${TENANT_API_BASE}/auth/security-events`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("security-events");
       const url = new URL(request.url);
@@ -118,7 +119,7 @@ export function securityHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.post("*/auth/delete-account", async ({ request }) => {
+    http.post(`${TENANT_API_BASE}/auth/delete-account`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ password: "Current password is incorrect." });
       const body = (await request.json().catch(() => ({}))) as { email?: string; password?: string };

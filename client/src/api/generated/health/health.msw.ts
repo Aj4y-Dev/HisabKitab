@@ -17,8 +17,10 @@ import type {
 
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getAppControllerGetHelloMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get('*/', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

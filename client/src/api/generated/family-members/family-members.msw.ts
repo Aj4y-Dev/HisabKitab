@@ -26,6 +26,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getFamilyMembersControllerCreateResponseMock = (overrideResponse: Partial<Extract<FamilyMember, object>> = {}): FamilyMember => ({id: faker.string.alpha({length: {min: 10, max: 20}}), family_id: faker.string.alpha({length: {min: 10, max: 20}}), account_id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), relationship: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), phone: faker.string.alpha({length: {min: 10, max: 20}}), dob: faker.date.past().toISOString().slice(0, 19) + 'Z', occupation: faker.string.alpha({length: {min: 10, max: 20}}), monthly_income: faker.number.float({fractionDigits: 2}), role: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.string.alpha({length: {min: 10, max: 20}}), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getFamilyMembersControllerFindAllResponseMock = (overrideResponse?: FamilyMember[]): FamilyMember[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), family_id: faker.string.alpha({length: {min: 10, max: 20}}), account_id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), relationship: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), phone: faker.string.alpha({length: {min: 10, max: 20}}), dob: faker.date.past().toISOString().slice(0, 19) + 'Z', occupation: faker.string.alpha({length: {min: 10, max: 20}}), monthly_income: faker.number.float({fractionDigits: 2}), role: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.string.alpha({length: {min: 10, max: 20}}), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
@@ -36,7 +38,7 @@ export const getFamilyMembersControllerUpdateResponseMock = (overrideResponse: P
 
 
 export const getFamilyMembersControllerCreateMockHandler = (overrideResponse?: FamilyMember | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateFamilyMemberDto>>[0]) => Promise<FamilyMember> | FamilyMember), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateFamilyMemberDto>('*/families/:familyId/members', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateFamilyMemberDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateFamilyMemberDto>(`${TENANT_API_BASE}/families/:familyId/members`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateFamilyMemberDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,7 +50,7 @@ export const getFamilyMembersControllerCreateMockHandler = (overrideResponse?: F
 }
 
 export const getFamilyMembersControllerFindAllMockHandler = (overrideResponse?: FamilyMember[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<FamilyMember[]> | FamilyMember[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/members', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/members`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,7 +62,7 @@ export const getFamilyMembersControllerFindAllMockHandler = (overrideResponse?: 
 }
 
 export const getFamilyMembersControllerFindOneMockHandler = (overrideResponse?: FamilyMember | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<FamilyMember> | FamilyMember), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/members/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/members/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -72,7 +74,7 @@ export const getFamilyMembersControllerFindOneMockHandler = (overrideResponse?: 
 }
 
 export const getFamilyMembersControllerUpdateMockHandler = (overrideResponse?: FamilyMember | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateFamilyMemberDto>>[0]) => Promise<FamilyMember> | FamilyMember), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateFamilyMemberDto>('*/families/:familyId/members/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateFamilyMemberDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateFamilyMemberDto>(`${TENANT_API_BASE}/families/:familyId/members/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateFamilyMemberDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -84,7 +86,7 @@ export const getFamilyMembersControllerUpdateMockHandler = (overrideResponse?: F
 }
 
 export const getFamilyMembersControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/members/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/members/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

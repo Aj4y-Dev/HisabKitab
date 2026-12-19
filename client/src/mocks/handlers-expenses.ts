@@ -5,6 +5,7 @@
  * client-side), plus a real `GET .../expenses/summary` category breakdown.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Expense } from "@/api/generated/models/expense";
 import { getDataset, nextMockId } from "./business-dataset";
@@ -18,7 +19,7 @@ function round2(n: number): number {
 
 export function expensesHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/expenses/summary", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/expenses/summary`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("expenses-summary");
       const dataset = getDataset(String(params.businessId));
@@ -40,7 +41,7 @@ export function expensesHandlers(): RequestHandler[] {
       return HttpResponse.json({ byCategory, grandTotal });
     }),
 
-    http.get("*/businesses/:businessId/expenses", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/expenses`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("expenses-list");
@@ -55,7 +56,7 @@ export function expensesHandlers(): RequestHandler[] {
       return HttpResponse.json(items);
     }),
 
-    http.get("*/businesses/:businessId/expenses/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/expenses/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("expense-one");
       const dataset = getDataset(String(params.businessId));
@@ -64,7 +65,7 @@ export function expensesHandlers(): RequestHandler[] {
       return HttpResponse.json(expense);
     }),
 
-    http.post("*/businesses/:businessId/expenses", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/expenses`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const businessId = String(params.businessId);
@@ -87,7 +88,7 @@ export function expensesHandlers(): RequestHandler[] {
       return HttpResponse.json(expense, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/expenses/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/expenses/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a valid amount." });
       const dataset = getDataset(String(params.businessId));
@@ -100,7 +101,7 @@ export function expensesHandlers(): RequestHandler[] {
       return HttpResponse.json(expense);
     }),
 
-    http.delete("*/businesses/:businessId/expenses/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/businesses/:businessId/expenses/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const idx = dataset.expenses.findIndex((e) => e.id === params.id);

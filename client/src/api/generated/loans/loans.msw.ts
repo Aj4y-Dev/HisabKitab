@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getLoanControllerCreateResponseMock = (overrideResponse: Partial<Extract<Loan, object>> = {}): Loan => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), type: faker.string.alpha({length: {min: 10, max: 20}}), lender: faker.string.alpha({length: {min: 10, max: 20}}), principal: faker.number.float({fractionDigits: 2}), interestRate: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), emiAmount: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), remaining: faker.number.float({fractionDigits: 2}), dueDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), status: faker.helpers.arrayElement(['ACTIVE','CLOSED','DEFAULTED'] as const), ...overrideResponse})
 
 export const getLoanControllerFindAllResponseMock = (overrideResponse?: Loan[]): Loan[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), memberId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), type: faker.string.alpha({length: {min: 10, max: 20}}), lender: faker.string.alpha({length: {min: 10, max: 20}}), principal: faker.number.float({fractionDigits: 2}), interestRate: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), emiAmount: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), remaining: faker.number.float({fractionDigits: 2}), dueDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), status: faker.helpers.arrayElement(['ACTIVE','CLOSED','DEFAULTED'] as const)})))
@@ -39,7 +41,7 @@ export const getLoanControllerRecordPaymentResponseMock = (overrideResponse: Par
 
 
 export const getLoanControllerCreateMockHandler = (overrideResponse?: Loan | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateLoanDto>>[0]) => Promise<Loan> | Loan), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateLoanDto>('*/families/:familyId/loans', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateLoanDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateLoanDto>(`${TENANT_API_BASE}/families/:familyId/loans`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateLoanDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,7 +53,7 @@ export const getLoanControllerCreateMockHandler = (overrideResponse?: Loan | ((i
 }
 
 export const getLoanControllerFindAllMockHandler = (overrideResponse?: Loan[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<Loan[]> | Loan[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/loans', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/loans`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -63,7 +65,7 @@ export const getLoanControllerFindAllMockHandler = (overrideResponse?: Loan[] | 
 }
 
 export const getLoanControllerFindOneMockHandler = (overrideResponse?: Loan | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<Loan> | Loan), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/loans/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/loans/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -75,7 +77,7 @@ export const getLoanControllerFindOneMockHandler = (overrideResponse?: Loan | ((
 }
 
 export const getLoanControllerUpdateMockHandler = (overrideResponse?: Loan | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateLoanDto>>[0]) => Promise<Loan> | Loan), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateLoanDto>('*/families/:familyId/loans/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateLoanDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateLoanDto>(`${TENANT_API_BASE}/families/:familyId/loans/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateLoanDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -87,7 +89,7 @@ export const getLoanControllerUpdateMockHandler = (overrideResponse?: Loan | ((i
 }
 
 export const getLoanControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/loans/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/loans/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -97,7 +99,7 @@ export const getLoanControllerRemoveMockHandler = (overrideResponse?: void | ((i
 }
 
 export const getLoanControllerRecordPaymentMockHandler = (overrideResponse?: Loan | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, RecordLoanPaymentDto>>[0]) => Promise<Loan> | Loan), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string; id: string }, RecordLoanPaymentDto>('*/families/:familyId/loans/:id/payments', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, RecordLoanPaymentDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string; id: string }, RecordLoanPaymentDto>(`${TENANT_API_BASE}/families/:familyId/loans/:id/payments`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, RecordLoanPaymentDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined

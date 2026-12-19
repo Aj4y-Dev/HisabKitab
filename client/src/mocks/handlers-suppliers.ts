@@ -6,6 +6,7 @@
  * pattern as handlers-customers.ts.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Supplier } from "@/api/generated/models/supplier";
 import { getDataset, nextMockId, type BusinessDataset } from "./business-dataset";
@@ -57,7 +58,7 @@ export function recordSupplierLedgerEntry(
 
 export function suppliersHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/suppliers", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/suppliers`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("suppliers-list");
@@ -95,7 +96,7 @@ export function suppliersHandlers(): RequestHandler[] {
       return HttpResponse.json({ data: items.slice(start, start + limit), meta: { page, limit, total } });
     }),
 
-    http.get("*/businesses/:businessId/suppliers/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("supplier-one");
       const dataset = getDataset(String(params.businessId));
@@ -104,7 +105,7 @@ export function suppliersHandlers(): RequestHandler[] {
       return HttpResponse.json(supplier);
     }),
 
-    http.post("*/businesses/:businessId/suppliers", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/suppliers`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a supplier name." });
       const businessId = String(params.businessId);
@@ -132,7 +133,7 @@ export function suppliersHandlers(): RequestHandler[] {
       return HttpResponse.json(supplier, { status: 201 });
     }),
 
-    http.patch("*/businesses/:businessId/suppliers/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ name: "Enter a supplier name." });
       const dataset = getDataset(String(params.businessId));
@@ -152,7 +153,7 @@ export function suppliersHandlers(): RequestHandler[] {
       return HttpResponse.json(supplier);
     }),
 
-    http.delete("*/businesses/:businessId/suppliers/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getDataset(String(params.businessId));
       const idx = dataset.suppliers.findIndex((s) => s.id === params.id);
@@ -164,7 +165,7 @@ export function suppliersHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: "Supplier deleted." });
     }),
 
-    http.post("*/businesses/:businessId/suppliers/:id/adjustment", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:id/adjustment`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ reason: "A reason is required." });
       const businessId = String(params.businessId);
@@ -186,7 +187,7 @@ export function suppliersHandlers(): RequestHandler[] {
     }),
 
     // docs/backend-gaps.md gap #4 — real contract, not in the generated client yet.
-    http.get("*/businesses/:businessId/suppliers/:supplierId/ledger", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/suppliers/:supplierId/ledger`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("supplier-ledger");
       const dataset = getDataset(String(params.businessId));

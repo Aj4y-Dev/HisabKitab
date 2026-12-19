@@ -7,6 +7,7 @@
  * agrees with those other pages for the same date range by construction.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getDataset } from "./business-dataset";
 import { getScenario } from "./scenario";
@@ -32,7 +33,7 @@ function startOfWeek(d: Date): Date {
 
 export function reportsHandlers(): RequestHandler[] {
   return [
-    http.get("*/businesses/:businessId/reports", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/businesses/:businessId/reports`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("reports-summary");

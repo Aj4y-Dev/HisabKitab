@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getPermissionControllerCreateResponseMock = (overrideResponse: Partial<Extract<Permission, object>> = {}): Permission => ({id: faker.string.alpha({length: {min: 10, max: 20}}), staffId: faker.string.alpha({length: {min: 10, max: 20}}), resource: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), granted: faker.datatype.boolean(), ...overrideResponse})
 
 export const getPermissionControllerFindAllResponseMock = (overrideResponse?: Permission[]): Permission[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), staffId: faker.string.alpha({length: {min: 10, max: 20}}), resource: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), granted: faker.datatype.boolean()})))
@@ -37,7 +39,7 @@ export const getPermissionControllerUpdateResponseMock = (overrideResponse: Part
 
 
 export const getPermissionControllerCreateMockHandler = (overrideResponse?: Permission | ((info: Parameters<HttpResponseResolver<{ staffId: string }, CreatePermissionDto>>[0]) => Promise<Permission> | Permission), options?: RequestHandlerOptions) => {
-  return http.post<{ staffId: string }, CreatePermissionDto>('*/staff/:staffId/permissions', async (info: Parameters<HttpResponseResolver<{ staffId: string }, CreatePermissionDto>>[0]) => {await delay(0);
+  return http.post<{ staffId: string }, CreatePermissionDto>(`${TENANT_API_BASE}/staff/:staffId/permissions`, async (info: Parameters<HttpResponseResolver<{ staffId: string }, CreatePermissionDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -49,7 +51,7 @@ export const getPermissionControllerCreateMockHandler = (overrideResponse?: Perm
 }
 
 export const getPermissionControllerFindAllMockHandler = (overrideResponse?: Permission[] | ((info: Parameters<HttpResponseResolver<{ staffId: string }>>[0]) => Promise<Permission[]> | Permission[]), options?: RequestHandlerOptions) => {
-  return http.get<{ staffId: string }>('*/staff/:staffId/permissions', async (info: Parameters<HttpResponseResolver<{ staffId: string }>>[0]) => {await delay(0);
+  return http.get<{ staffId: string }>(`${TENANT_API_BASE}/staff/:staffId/permissions`, async (info: Parameters<HttpResponseResolver<{ staffId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -61,7 +63,7 @@ export const getPermissionControllerFindAllMockHandler = (overrideResponse?: Per
 }
 
 export const getPermissionControllerBulkUpsertMockHandler = (overrideResponse?: Permission[] | ((info: Parameters<HttpResponseResolver<{ staffId: string }, BulkUpsertPermissionDto>>[0]) => Promise<Permission[]> | Permission[]), options?: RequestHandlerOptions) => {
-  return http.post<{ staffId: string }, BulkUpsertPermissionDto>('*/staff/:staffId/permissions/bulk', async (info: Parameters<HttpResponseResolver<{ staffId: string }, BulkUpsertPermissionDto>>[0]) => {await delay(0);
+  return http.post<{ staffId: string }, BulkUpsertPermissionDto>(`${TENANT_API_BASE}/staff/:staffId/permissions/bulk`, async (info: Parameters<HttpResponseResolver<{ staffId: string }, BulkUpsertPermissionDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -73,7 +75,7 @@ export const getPermissionControllerBulkUpsertMockHandler = (overrideResponse?: 
 }
 
 export const getPermissionControllerUpdateMockHandler = (overrideResponse?: Permission | ((info: Parameters<HttpResponseResolver<{ staffId: string; id: string }, UpdatePermissionDto>>[0]) => Promise<Permission> | Permission), options?: RequestHandlerOptions) => {
-  return http.patch<{ staffId: string; id: string }, UpdatePermissionDto>('*/staff/:staffId/permissions/:id', async (info: Parameters<HttpResponseResolver<{ staffId: string; id: string }, UpdatePermissionDto>>[0]) => {await delay(0);
+  return http.patch<{ staffId: string; id: string }, UpdatePermissionDto>(`${TENANT_API_BASE}/staff/:staffId/permissions/:id`, async (info: Parameters<HttpResponseResolver<{ staffId: string; id: string }, UpdatePermissionDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -85,7 +87,7 @@ export const getPermissionControllerUpdateMockHandler = (overrideResponse?: Perm
 }
 
 export const getPermissionControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ staffId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ staffId: string; id: string }>('*/staff/:staffId/permissions/:id', async (info: Parameters<HttpResponseResolver<{ staffId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ staffId: string; id: string }>(`${TENANT_API_BASE}/staff/:staffId/permissions/:id`, async (info: Parameters<HttpResponseResolver<{ staffId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

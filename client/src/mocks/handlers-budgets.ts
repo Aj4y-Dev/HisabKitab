@@ -15,6 +15,7 @@
  * single source of truth rather than two parallel calculations.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Budget } from "@/api/generated/models/budget";
 import { getFamilyDataset, nextFamilyMockId, type FamilyDataset } from "./family-dataset";
@@ -87,7 +88,7 @@ export function budgetProgress(budget: Budget, dataset: FamilyDataset) {
 
 export function budgetsHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/budgets", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/budgets`, async ({ params }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("budgets-list");
@@ -97,7 +98,7 @@ export function budgetsHandlers(): RequestHandler[] {
       return HttpResponse.json(items);
     }),
 
-    http.get("*/families/:familyId/budgets/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/budgets/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("budget-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -106,7 +107,7 @@ export function budgetsHandlers(): RequestHandler[] {
       return HttpResponse.json(budget);
     }),
 
-    http.get("*/families/:familyId/budgets/:id/progress", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/budgets/:id/progress`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("budget-progress");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -115,7 +116,7 @@ export function budgetsHandlers(): RequestHandler[] {
       return HttpResponse.json(budgetProgress(budget, dataset));
     }),
 
-    http.post("*/families/:familyId/budgets", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/budgets`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ limitAmount: "Enter a limit greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -138,7 +139,7 @@ export function budgetsHandlers(): RequestHandler[] {
       return HttpResponse.json(budget, { status: 201 });
     }),
 
-    http.post("*/families/:familyId/budgets/copy-last-month", async ({ params }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/budgets/copy-last-month`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const now = new Date();
@@ -159,7 +160,7 @@ export function budgetsHandlers(): RequestHandler[] {
       return HttpResponse.json(created, { status: 201 });
     }),
 
-    http.patch("*/families/:familyId/budgets/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/budgets/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ limitAmount: "Enter a valid limit." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -171,7 +172,7 @@ export function budgetsHandlers(): RequestHandler[] {
       return HttpResponse.json(budget);
     }),
 
-    http.delete("*/families/:familyId/budgets/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/budgets/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.budgets.findIndex((b) => b.id === params.id);

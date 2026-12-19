@@ -11,12 +11,14 @@
  * re-login.
  */
 import { http, HttpResponse } from "msw";
+import { ADMIN_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError, validationError } from "./scenario-responses";
 import { getAdminViewRole } from "./admin-role";
 import { effectivePermissions } from "@/features/admin-permissions/matrix";
 import { MOCK_ADMIN_PROFILE } from "./mock-session";
+import { getCurrentAdminFromRoster } from "./handlers-admin-admins";
 import type { AdminLoginResponse, AdminSetupMfaResponse, AdminVerifyMfaResponse, AdminInviteDetails } from "@/api/admin-types";
 
 const PENDING_TOKEN = "mock-admin-pending-token";
@@ -35,7 +37,7 @@ function minutesLeft(until: number): number {
 
 export function adminAuthHandlers(): RequestHandler[] {
   return [
-    http.post("*/admin/v1/auth/login", async ({ request }) => {
+    http.post(`${ADMIN_API_BASE}/auth/login`, async ({ request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") {
@@ -78,7 +80,7 @@ export function adminAuthHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.post("*/admin/v1/auth/setup-mfa", async ({ request }) => {
+    http.post(`${ADMIN_API_BASE}/auth/setup-mfa`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-setup-mfa");
       const auth = request.headers.get("authorization");
@@ -92,7 +94,7 @@ export function adminAuthHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.post("*/admin/v1/auth/verify-mfa", async ({ request }) => {
+    http.post(`${ADMIN_API_BASE}/auth/verify-mfa`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return HttpResponse.json({ statusCode: 401, message: "Incorrect verification code." }, { status: 401 });
@@ -113,25 +115,34 @@ export function adminAuthHandlers(): RequestHandler[] {
       return HttpResponse.json(response);
     }),
 
-    http.post("*/admin/v1/auth/refresh", async () => {
+    http.post(`${ADMIN_API_BASE}/auth/refresh`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return HttpResponse.json({ statusCode: 401, message: "Session expired." }, { status: 401 });
       return HttpResponse.json({ accessToken: `admin-session-${Date.now()}` });
     }),
 
-    http.post("*/admin/v1/auth/logout", async () => {
+    http.post(`${ADMIN_API_BASE}/auth/logout`, async () => {
       await applySlowScenario();
       return HttpResponse.json({ message: "Logged out successfully." });
     }),
 
-    http.get("*/admin/v1/auth/me", async () => {
+    http.get(`${ADMIN_API_BASE}/auth/me`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-me");
       const role = getAdminViewRole();
-      return HttpResponse.json({ ...MOCK_ADMIN_PROFILE, roleName: role, permissions: effectivePermissions(role) });
+      // Overlay mfaEnabled/lastLoginAt from the live Admins roster so a
+      // reset-mfa or reactivate action taken against this same admin
+      // (admin-1) is reflected here too — see handlers-admin-admins.ts.
+      const self = getCurrentAdminFromRoster();
+      return HttpResponse.json({
+        ...MOCK_ADMIN_PROFILE,
+        roleName: role,
+        mfaEnabled: self?.mfaEnabled ?? MOCK_ADMIN_PROFILE.mfaEnabled,
+        permissions: effectivePermissions(role),
+      });
     }),
 
-    http.post("*/admin/v1/auth/change-password", async ({ request }) => {
+    http.post(`${ADMIN_API_BASE}/auth/change-password`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") {
         return HttpResponse.json({ statusCode: 401, message: "Current password is incorrect." }, { status: 401 });
@@ -148,7 +159,7 @@ export function adminAuthHandlers(): RequestHandler[] {
     // pattern (gap #2's real shape), but a fully separate token space
     // under /admin/invite/:token (never /invite/:token, which is the
     // tenant staff/family route from Phase 8).
-    http.get("*/admin/v1/admins/invite/:token", async ({ params }) => {
+    http.get(`${ADMIN_API_BASE}/admins/invite/:token`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-invite-get");
       const token = String(params.token);
@@ -171,7 +182,7 @@ export function adminAuthHandlers(): RequestHandler[] {
       return HttpResponse.json(invite);
     }),
 
-    http.post("*/admin/v1/admins/accept-invite", async ({ request }) => {
+    http.post(`${ADMIN_API_BASE}/admins/accept-invite`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ password: "Password must be at least 8 characters." });
       const body = (await request.json().catch(() => ({}))) as { token?: string; password?: string };

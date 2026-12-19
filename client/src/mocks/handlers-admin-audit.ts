@@ -1,17 +1,21 @@
 /**
  * Admin audit log — a fully separate table from the tenant audit_logs
  * (see docs/admin-overview.md), auto-populated for every mutating admin
- * route. The real backend never sets `before` yet (docs/admin-backend-
- * gaps.md gap #3), so `appendAdminAuditLog` below never accepts one
- * either — every mutating handler that calls it passes only `after`.
+ * route. The real backend now sets `before` too (docs/admin-backend-
+ * gaps.md gap #3, closed) — a manual snapshot for status-changing
+ * mutations, or a generic entity diff for everything else — so every
+ * mutating handler that calls `appendAdminAuditLog` is expected to pass
+ * a real `before` snapshot (taken immediately before mutating), not
+ * leave it null.
  *
  * Seeded with a mix of admin identities/actions beyond what Phase 2
  * alone produces (subscriptions, plans, payments, admins, jobs) so the
- * Audit Log page (Phase 4) and the Accounts detail Audit tab (Phase 2)
- * both have realistic data to filter/browse from day one, not just
- * whatever this session's own mutations create.
+ * Audit Log page (Phase 4) and the Accounts/Workspaces/etc. detail
+ * Audit tabs both have realistic data to filter/browse from day one,
+ * not just whatever this session's own mutations create.
  */
 import { http, HttpResponse } from "msw";
+import { ADMIN_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError } from "./scenario-responses";
@@ -63,15 +67,29 @@ const persistAuditLog = debouncedSave(ADMIN_AUDIT_KEY, () => auditLog);
 /**
  * Called by every mutating admin-* handler so the Audit Log page and the
  * Accounts/Workspaces/etc. detail "Audit" tabs reflect real session
- * activity, not just the static seed above. `before` is deliberately not
- * a parameter — see this file's header comment.
+ * activity, not just the static seed above. Pass a `before` snapshot
+ * whenever the target entity actually existed pre-mutation (omit only
+ * for routes with no natural entity to diff, e.g. a job trigger).
  */
+const REDACTED_KEY_PATTERN = /password|secret|token|mfa|otp|refreshtoken/i;
+
+/** Mirrors the real backend's own before/after redaction (docs/admin-backend-gaps.md gap #3) — any key matching this pattern is replaced with "[REDACTED]" rather than stored/returned as-is. */
+function redact(snapshot: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!snapshot) return snapshot ?? null;
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(snapshot)) {
+    result[key] = REDACTED_KEY_PATTERN.test(key) ? "[REDACTED]" : value;
+  }
+  return result;
+}
+
 export function appendAdminAuditLog(entry: {
   adminEmail: string;
   action: string;
   targetType: string | null;
   targetId: string | null;
   reason?: string | null;
+  before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
   outcome?: AdminAuditOutcome;
   statusCode?: number;
@@ -90,17 +108,22 @@ export function appendAdminAuditLog(entry: {
       createdAt: new Date().toISOString(),
       reason: entry.reason ?? null,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      before: null,
-      after: entry.after ?? null,
+      before: redact(entry.before),
+      after: redact(entry.after),
     },
     ...auditLog,
   ];
   persistAuditLog();
 }
 
+/** Read-only snapshot for other admin handlers (e.g. an Admin's own detail page's "recent audit actions") to derive data from the same live log rather than a second, drifting copy. */
+export function getAdminAuditLogSnapshot(): AdminAuditLogDetail[] {
+  return auditLog;
+}
+
 export function adminAuditLogHandlers(): RequestHandler[] {
   return [
-    http.get("*/admin/v1/audit", async ({ request }) => {
+    http.get(`${ADMIN_API_BASE}/audit`, async ({ request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-audit-list");
 
@@ -112,13 +135,17 @@ export function adminAuditLogHandlers(): RequestHandler[] {
       const adminId = url.searchParams.get("adminId");
       const action = url.searchParams.get("action");
       const outcome = url.searchParams.get("outcome");
+      const from = url.searchParams.get("from");
+      const to = url.searchParams.get("to");
 
-      let rows = [...auditLog];
+      let rows = [...auditLog].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       if (targetType) rows = rows.filter((r) => r.targetType === targetType);
       if (targetId) rows = rows.filter((r) => r.targetId === targetId);
       if (adminId) rows = rows.filter((r) => r.adminId === adminId);
       if (action) rows = rows.filter((r) => r.action.includes(action));
       if (outcome) rows = rows.filter((r) => r.outcome === outcome);
+      if (from) rows = rows.filter((r) => r.createdAt >= from);
+      if (to) rows = rows.filter((r) => r.createdAt <= to);
 
       const total = rows.length;
       const start = (page - 1) * limit;
@@ -138,7 +165,7 @@ export function adminAuditLogHandlers(): RequestHandler[] {
       return HttpResponse.json({ data, meta: { total, page, limit } });
     }),
 
-    http.get("*/admin/v1/audit/:id", async ({ params }) => {
+    http.get(`${ADMIN_API_BASE}/audit/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-audit-detail");
       const row = auditLog.find((r) => r.id === String(params.id));

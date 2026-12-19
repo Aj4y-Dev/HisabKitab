@@ -13,6 +13,7 @@
  * response — a true preview ("server decides"), not a client guess.
  */
 import { http, HttpResponse } from "msw";
+import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { FamilyExpense } from "@/api/generated/models/familyExpense";
 import { getFamilyDataset, nextFamilyMockId, type FamilyDataset } from "./family-dataset";
@@ -48,7 +49,7 @@ function budgetWarningsFor(dataset: FamilyDataset, expense: { category: string; 
 
 export function familyExpensesHandlers(): RequestHandler[] {
   return [
-    http.get("*/families/:familyId/expenses/summary", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/expenses/summary`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-expenses-summary");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -69,7 +70,7 @@ export function familyExpensesHandlers(): RequestHandler[] {
       return HttpResponse.json({ byCategory, grandTotal });
     }),
 
-    http.get("*/families/:familyId/expenses", async ({ params, request }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/expenses`, async ({ params, request }) => {
       await applySlowScenario();
       const scenario = getScenario();
       if (scenario === "errors") return rotatingError("family-expenses-list");
@@ -85,7 +86,7 @@ export function familyExpensesHandlers(): RequestHandler[] {
       return HttpResponse.json(visibleExpenses(items, viewer));
     }),
 
-    http.get("*/families/:familyId/expenses/:id", async ({ params }) => {
+    http.get(`${TENANT_API_BASE}/families/:familyId/expenses/:id`, async ({ params }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("family-expense-one");
       const dataset = getFamilyDataset(String(params.familyId));
@@ -97,7 +98,7 @@ export function familyExpensesHandlers(): RequestHandler[] {
       return HttpResponse.json(visible);
     }),
 
-    http.post("*/families/:familyId/expenses", async ({ params, request }) => {
+    http.post(`${TENANT_API_BASE}/families/:familyId/expenses`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter an amount greater than 0." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -123,7 +124,7 @@ export function familyExpensesHandlers(): RequestHandler[] {
       return HttpResponse.json({ ...expense, budgetWarnings }, { status: 201 });
     }),
 
-    http.patch("*/families/:familyId/expenses/:id", async ({ params, request }) => {
+    http.patch(`${TENANT_API_BASE}/families/:familyId/expenses/:id`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return validationError({ amount: "Enter a valid amount." });
       const dataset = getFamilyDataset(String(params.familyId));
@@ -137,7 +138,7 @@ export function familyExpensesHandlers(): RequestHandler[] {
       return HttpResponse.json({ ...expense, budgetWarnings });
     }),
 
-    http.delete("*/families/:familyId/expenses/:id", async ({ params }) => {
+    http.delete(`${TENANT_API_BASE}/families/:familyId/expenses/:id`, async ({ params }) => {
       await applySlowScenario();
       const dataset = getFamilyDataset(String(params.familyId));
       const idx = dataset.expenses.findIndex((e) => e.id === params.id);

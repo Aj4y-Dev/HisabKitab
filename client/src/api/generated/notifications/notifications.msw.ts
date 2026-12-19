@@ -17,8 +17,10 @@ import type {
 
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getNotificationsControllerListMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get('*/notifications', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/notifications`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -28,7 +30,7 @@ export const getNotificationsControllerListMockHandler = (overrideResponse?: voi
 }
 
 export const getNotificationsControllerUnreadCountMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.get('*/notifications/unread-count', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.get(`${TENANT_API_BASE}/notifications/unread-count`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -38,7 +40,7 @@ export const getNotificationsControllerUnreadCountMockHandler = (overrideRespons
 }
 
 export const getNotificationsControllerMarkReadMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.patch<{ id: string }>('*/notifications/:id/read', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
+  return http.patch<{ id: string }>(`${TENANT_API_BASE}/notifications/:id/read`, async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -48,7 +50,7 @@ export const getNotificationsControllerMarkReadMockHandler = (overrideResponse?:
 }
 
 export const getNotificationsControllerMarkAllReadMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post('*/notifications/read-all', async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
+  return http.post(`${TENANT_API_BASE}/notifications/read-all`, async (info: Parameters<HttpResponseResolver>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

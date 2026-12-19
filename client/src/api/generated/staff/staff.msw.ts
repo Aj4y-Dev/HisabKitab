@@ -26,6 +26,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getStaffControllerCreateResponseMock = (overrideResponse: Partial<Extract<Staff, object>> = {}): Staff => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), accountId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), name: faker.string.alpha({length: {min: 10, max: 20}}), phone: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['INVITED','ACTIVE','INACTIVE','REMOVED'] as const), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), staffId: faker.string.alpha({length: {min: 10, max: 20}}), resource: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), granted: faker.datatype.boolean()})), joinedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getStaffControllerFindAllResponseMock = (overrideResponse?: Staff[]): Staff[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), businessId: faker.string.alpha({length: {min: 10, max: 20}}), accountId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), name: faker.string.alpha({length: {min: 10, max: 20}}), phone: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['INVITED','ACTIVE','INACTIVE','REMOVED'] as const), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), staffId: faker.string.alpha({length: {min: 10, max: 20}}), resource: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), granted: faker.datatype.boolean()})), joinedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
@@ -36,7 +38,7 @@ export const getStaffControllerUpdateResponseMock = (overrideResponse: Partial<E
 
 
 export const getStaffControllerCreateMockHandler = (overrideResponse?: Staff | ((info: Parameters<HttpResponseResolver<{ businessId: string }, CreateStaffDto>>[0]) => Promise<Staff> | Staff), options?: RequestHandlerOptions) => {
-  return http.post<{ businessId: string }, CreateStaffDto>('*/businesses/:businessId/staff', async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateStaffDto>>[0]) => {await delay(0);
+  return http.post<{ businessId: string }, CreateStaffDto>(`${TENANT_API_BASE}/businesses/:businessId/staff`, async (info: Parameters<HttpResponseResolver<{ businessId: string }, CreateStaffDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,7 +50,7 @@ export const getStaffControllerCreateMockHandler = (overrideResponse?: Staff | (
 }
 
 export const getStaffControllerFindAllMockHandler = (overrideResponse?: Staff[] | ((info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => Promise<Staff[]> | Staff[]), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string }>('*/businesses/:businessId/staff', async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string }>(`${TENANT_API_BASE}/businesses/:businessId/staff`, async (info: Parameters<HttpResponseResolver<{ businessId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,7 +62,7 @@ export const getStaffControllerFindAllMockHandler = (overrideResponse?: Staff[] 
 }
 
 export const getStaffControllerFindOneMockHandler = (overrideResponse?: Staff | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<Staff> | Staff), options?: RequestHandlerOptions) => {
-  return http.get<{ businessId: string; id: string }>('*/businesses/:businessId/staff/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/staff/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -72,7 +74,7 @@ export const getStaffControllerFindOneMockHandler = (overrideResponse?: Staff | 
 }
 
 export const getStaffControllerUpdateMockHandler = (overrideResponse?: Staff | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateStaffDto>>[0]) => Promise<Staff> | Staff), options?: RequestHandlerOptions) => {
-  return http.patch<{ businessId: string; id: string }, UpdateStaffDto>('*/businesses/:businessId/staff/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateStaffDto>>[0]) => {await delay(0);
+  return http.patch<{ businessId: string; id: string }, UpdateStaffDto>(`${TENANT_API_BASE}/businesses/:businessId/staff/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }, UpdateStaffDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -84,7 +86,7 @@ export const getStaffControllerUpdateMockHandler = (overrideResponse?: Staff | (
 }
 
 export const getStaffControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ businessId: string; id: string }>('*/businesses/:businessId/staff/:id', async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ businessId: string; id: string }>(`${TENANT_API_BASE}/businesses/:businessId/staff/:id`, async (info: Parameters<HttpResponseResolver<{ businessId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

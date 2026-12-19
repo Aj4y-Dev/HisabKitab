@@ -26,6 +26,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getAllowanceControllerCreateResponseMock = (overrideResponse: Partial<Extract<Allowance, object>> = {}): Allowance => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), childId: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), period: faker.helpers.arrayElement(['WEEKLY','BIWEEKLY','MONTHLY'] as const), spendingLimit: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), startDate: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getAllowanceControllerFindAllResponseMock = (overrideResponse?: Allowance[]): Allowance[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), childId: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), period: faker.helpers.arrayElement(['WEEKLY','BIWEEKLY','MONTHLY'] as const), spendingLimit: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), startDate: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
@@ -36,7 +38,7 @@ export const getAllowanceControllerUpdateResponseMock = (overrideResponse: Parti
 
 
 export const getAllowanceControllerCreateMockHandler = (overrideResponse?: Allowance | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateAllowanceDto>>[0]) => Promise<Allowance> | Allowance), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateAllowanceDto>('*/families/:familyId/allowances', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateAllowanceDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateAllowanceDto>(`${TENANT_API_BASE}/families/:familyId/allowances`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateAllowanceDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -48,7 +50,7 @@ export const getAllowanceControllerCreateMockHandler = (overrideResponse?: Allow
 }
 
 export const getAllowanceControllerFindAllMockHandler = (overrideResponse?: Allowance[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<Allowance[]> | Allowance[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/allowances', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/allowances`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -60,7 +62,7 @@ export const getAllowanceControllerFindAllMockHandler = (overrideResponse?: Allo
 }
 
 export const getAllowanceControllerFindOneMockHandler = (overrideResponse?: Allowance | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<Allowance> | Allowance), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/allowances/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/allowances/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -72,7 +74,7 @@ export const getAllowanceControllerFindOneMockHandler = (overrideResponse?: Allo
 }
 
 export const getAllowanceControllerUpdateMockHandler = (overrideResponse?: Allowance | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateAllowanceDto>>[0]) => Promise<Allowance> | Allowance), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateAllowanceDto>('*/families/:familyId/allowances/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateAllowanceDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateAllowanceDto>(`${TENANT_API_BASE}/families/:familyId/allowances/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateAllowanceDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -84,7 +86,7 @@ export const getAllowanceControllerUpdateMockHandler = (overrideResponse?: Allow
 }
 
 export const getAllowanceControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/allowances/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/allowances/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

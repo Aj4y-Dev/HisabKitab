@@ -27,6 +27,8 @@ import type {
 } from '../models';
 
 
+import { TENANT_API_BASE } from "../../../mocks/api-base";
+
 export const getBillControllerCreateResponseMock = (overrideResponse: Partial<Extract<Bill, object>> = {}): Bill => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), frequency: faker.helpers.arrayElement(['ONE_TIME','WEEKLY','MONTHLY','QUARTERLY','YEARLY'] as const), dueDate: faker.date.past().toISOString().slice(0, 19) + 'Z', paidBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), status: faker.helpers.arrayElement(['PENDING','PAID','OVERDUE','CANCELLED'] as const), nextDue: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
 export const getBillControllerFindAllResponseMock = (overrideResponse?: Bill[]): Bill[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), familyId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2}), frequency: faker.helpers.arrayElement(['ONE_TIME','WEEKLY','MONTHLY','QUARTERLY','YEARLY'] as const), dueDate: faker.date.past().toISOString().slice(0, 19) + 'Z', paidBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), status: faker.helpers.arrayElement(['PENDING','PAID','OVERDUE','CANCELLED'] as const), nextDue: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})))
@@ -39,7 +41,7 @@ export const getBillControllerMarkAsPaidResponseMock = (overrideResponse: Partia
 
 
 export const getBillControllerCreateMockHandler = (overrideResponse?: Bill | ((info: Parameters<HttpResponseResolver<{ familyId: string }, CreateBillDto>>[0]) => Promise<Bill> | Bill), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string }, CreateBillDto>('*/families/:familyId/bills', async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateBillDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string }, CreateBillDto>(`${TENANT_API_BASE}/families/:familyId/bills`, async (info: Parameters<HttpResponseResolver<{ familyId: string }, CreateBillDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,7 +53,7 @@ export const getBillControllerCreateMockHandler = (overrideResponse?: Bill | ((i
 }
 
 export const getBillControllerFindAllMockHandler = (overrideResponse?: Bill[] | ((info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => Promise<Bill[]> | Bill[]), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string }>('*/families/:familyId/bills', async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string }>(`${TENANT_API_BASE}/families/:familyId/bills`, async (info: Parameters<HttpResponseResolver<{ familyId: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -63,7 +65,7 @@ export const getBillControllerFindAllMockHandler = (overrideResponse?: Bill[] | 
 }
 
 export const getBillControllerFindOneMockHandler = (overrideResponse?: Bill | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<Bill> | Bill), options?: RequestHandlerOptions) => {
-  return http.get<{ familyId: string; id: string }>('*/families/:familyId/bills/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.get<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/bills/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -75,7 +77,7 @@ export const getBillControllerFindOneMockHandler = (overrideResponse?: Bill | ((
 }
 
 export const getBillControllerUpdateMockHandler = (overrideResponse?: Bill | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateBillDto>>[0]) => Promise<Bill> | Bill), options?: RequestHandlerOptions) => {
-  return http.patch<{ familyId: string; id: string }, UpdateBillDto>('*/families/:familyId/bills/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateBillDto>>[0]) => {await delay(0);
+  return http.patch<{ familyId: string; id: string }, UpdateBillDto>(`${TENANT_API_BASE}/families/:familyId/bills/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, UpdateBillDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -87,7 +89,7 @@ export const getBillControllerUpdateMockHandler = (overrideResponse?: Bill | ((i
 }
 
 export const getBillControllerRemoveMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete<{ familyId: string; id: string }>('*/families/:familyId/bills/:id', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
+  return http.delete<{ familyId: string; id: string }>(`${TENANT_API_BASE}/families/:familyId/bills/:id`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }>>[0]) => {await delay(0);
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -97,7 +99,7 @@ export const getBillControllerRemoveMockHandler = (overrideResponse?: void | ((i
 }
 
 export const getBillControllerMarkAsPaidMockHandler = (overrideResponse?: Bill | ((info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, MarkBillPaidDto>>[0]) => Promise<Bill> | Bill), options?: RequestHandlerOptions) => {
-  return http.post<{ familyId: string; id: string }, MarkBillPaidDto>('*/families/:familyId/bills/:id/mark-paid', async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, MarkBillPaidDto>>[0]) => {await delay(0);
+  return http.post<{ familyId: string; id: string }, MarkBillPaidDto>(`${TENANT_API_BASE}/families/:familyId/bills/:id/mark-paid`, async (info: Parameters<HttpResponseResolver<{ familyId: string; id: string }, MarkBillPaidDto>>[0]) => {await delay(0);
 
 
     return HttpResponse.json(overrideResponse !== undefined
