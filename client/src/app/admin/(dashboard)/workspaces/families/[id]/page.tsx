@@ -13,6 +13,7 @@ import ErrorState from "@/components/ui/error-state";
 import { useToast } from "@/components/ui/toast";
 import ReasonConfirmDialog from "@/components/admin/reason-confirm-dialog";
 import Timestamp from "@/components/admin/timestamp";
+import AuditHistoryLink from "@/components/admin/audit-history-link";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
 import { useAdminFamily, useAdminFamilySuspend, useAdminFamilyReactivate } from "@/features/admin-workspaces/hooks";
 import { getErrorMessage } from "@/api/errors";
@@ -73,6 +74,7 @@ export default function AdminFamilyDetailPage() {
             label={family.status === "ACTIVE" ? "Active" : "Suspended"}
             className={family.status === "ACTIVE" ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold"}
           />
+          <AuditHistoryLink targetType="workspace" targetId={family.id} />
           {family.status === "ACTIVE" && canSuspend && (
             <Button size="sm" variant="outline" onClick={() => setDialog("suspend")}>
               <Ban size={14} />

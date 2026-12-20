@@ -1,11 +1,15 @@
 /**
- * Admin Dashboard (Phase 2) — GET /dashboard/stats and GET /system/health.
- * Stats are derived live from the same account seed handlers-admin-
- * accounts.ts mutates, rather than a second static copy, so suspending or
- * deleting an account from the Accounts page is visible here too. System
- * health's job list (Phase 4) isn't built yet — this handler only covers
- * the small health summary the Dashboard widget needs (docs/admin-
- * overview.md's 8 named jobs land with the System page in Phase 4).
+ * Admin Dashboard (Phase 2) — GET /dashboard/stats. Stats are derived live
+ * from the same account seed handlers-admin-accounts.ts mutates, rather
+ * than a second static copy, so suspending or deleting an account from
+ * the Accounts page is visible here too.
+ *
+ * GET /system/health used to live here too (a placeholder predating the
+ * System page), but now lives solely in handlers-admin-system.ts, which
+ * seeds a real per-job `lastSuccessfulRunByJob` (including the
+ * deliberately-stale `billOverdueSweep` demo case) instead of random
+ * noise — two handlers racing for the same path, with this file's
+ * registered first, silently shadowed the real one every time.
  */
 import { http, HttpResponse } from "msw";
 import { ADMIN_API_BASE } from "./api-base";
@@ -14,18 +18,7 @@ import { getScenario } from "./scenario";
 import { applySlowScenario, rotatingError } from "./scenario-responses";
 import { getAdminAccountsSnapshot } from "./handlers-admin-accounts";
 import { daysAgoIso } from "./fixtures/nepali";
-import type { AdminDashboardStats, AdminSystemHealth } from "@/api/admin-types";
-
-const JOB_NAMES = [
-  "reconcilePendingPayments",
-  "expireSubscriptions",
-  "billOverdueSweep",
-  "trialEndingReminders",
-  "sendPurgeReminders",
-  "cleanup",
-  "usageSnapshots",
-  "purgeDeletedAccounts",
-];
+import type { AdminDashboardStats } from "@/api/admin-types";
 
 function buildStats(): AdminDashboardStats {
   const accounts = getAdminAccountsSnapshot();
@@ -84,24 +77,12 @@ function buildStats(): AdminDashboardStats {
   };
 }
 
-function buildHealth(): AdminSystemHealth {
-  const lastSuccessfulRunByJob: Record<string, string | null> = {};
-  for (const name of JOB_NAMES) lastSuccessfulRunByJob[name] = daysAgoIso(Math.floor(Math.random() * 2));
-  return { databaseOk: true, failedAuditWrites: 0, lastSuccessfulRunByJob };
-}
-
 export function adminDashboardHandlers(): RequestHandler[] {
   return [
     http.get(`${ADMIN_API_BASE}/dashboard/stats`, async () => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-dashboard-stats");
       return HttpResponse.json(buildStats());
-    }),
-
-    http.get(`${ADMIN_API_BASE}/system/health`, async () => {
-      await applySlowScenario();
-      if (getScenario() === "errors") return rotatingError("admin-system-health");
-      return HttpResponse.json(buildHealth());
     }),
   ];
 }

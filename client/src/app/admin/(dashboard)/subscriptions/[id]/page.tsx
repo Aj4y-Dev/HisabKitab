@@ -19,6 +19,7 @@ import EmptyState from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import ReasonConfirmDialog from "@/components/admin/reason-confirm-dialog";
 import Timestamp from "@/components/admin/timestamp";
+import AuditHistoryLink from "@/components/admin/audit-history-link";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
 import { useAdminSubscription, useAdminSubscriptionOverride, useAdminSubscriptionExtendTrial, useAdminSubscriptionCancel } from "@/features/admin-subscriptions/hooks";
 import { formatMoney } from "@/utils/format";
@@ -148,6 +149,7 @@ export default function AdminSubscriptionDetailPage() {
       <PageHeader title={sub.accountEmail} description={`Subscription ${sub.id}`}>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={statusMeta.label} className={statusMeta.className} />
+          <AuditHistoryLink targetType="subscription" targetId={sub.id} />
           {canOverride && (
             <Button size="sm" variant="outline" onClick={() => { setOverridePlan(sub.planName); setOverrideExpiry(new Date(sub.expiresAt)); setOverrideOpen(true); }}>
               <SlidersHorizontal size={14} />

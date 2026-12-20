@@ -15,6 +15,7 @@ import DetailSkeleton from "@/components/ui/skeleton-detail";
 import ErrorState from "@/components/ui/error-state";
 import { useToast } from "@/components/ui/toast";
 import Timestamp from "@/components/admin/timestamp";
+import AuditHistoryLink from "@/components/admin/audit-history-link";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
 import { useAdminPayment, useAdminPaymentCheckStatus, useAdminPaymentMarkRefunded } from "@/features/admin-payments/hooks";
 import { formatMoney } from "@/utils/format";
@@ -104,6 +105,7 @@ export default function AdminPaymentDetailPage() {
       <PageHeader title={payment.orderId} description={payment.accountEmail}>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={statusMeta.label} className={statusMeta.className} />
+          <AuditHistoryLink targetType="payment" targetId={payment.id} />
           {payment.status === "pending" && (
             <Button size="sm" variant="outline" loading={checkStatus.isPending} onClick={handleCheckStatus}>
               <RefreshCw size={14} />
