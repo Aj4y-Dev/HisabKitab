@@ -28,6 +28,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import ReasonConfirmDialog from "@/components/admin/reason-confirm-dialog";
 import Timestamp from "@/components/admin/timestamp";
+import AuditHistoryLink from "@/components/admin/audit-history-link";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
 import {
   useAdminAccount,
@@ -316,7 +317,10 @@ export default function AdminAccountDetailPage() {
         </TabsContent>
 
         {canViewAudit && (
-          <TabsContent value="audit" className="mt-4">
+          <TabsContent value="audit" className="mt-4 flex flex-col gap-3">
+            <div className="flex justify-end">
+              <AuditHistoryLink targetType="account" targetId={id} />
+            </div>
             {auditQuery.isLoading ? (
               <p className="text-sm text-muted-foreground dark:text-dark-muted">Loading…</p>
             ) : !auditQuery.data?.data.length ? (

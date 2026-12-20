@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, UserPlus } from "lucide-react";
+import { ShieldCheck, UserPlus, Download } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/ui/search-input";
@@ -25,6 +25,7 @@ import {
 } from "@/features/admin-admins/hooks";
 import type { AdminAdminRow, AdminAdminRowStatus, AdminRoleName } from "@/api/admin-types";
 import { getErrorMessage } from "@/api/errors";
+import { buildCsv, downloadCsv } from "@/utils/csv";
 
 const STATUS_META: Record<AdminAdminRowStatus, { label: string; className: string }> = {
   active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
@@ -87,6 +88,21 @@ export default function AdminAdminsPage() {
     }
   }
 
+  function handleExport() {
+    const rows = data?.data ?? [];
+    if (!rows.length) return;
+    const csv = buildCsv(rows, [
+      { header: "Full name", value: (a) => a.fullName },
+      { header: "Email", value: (a) => a.email },
+      { header: "Role", value: (a) => ROLE_LABEL[a.roleName] },
+      { header: "Status", value: (a) => STATUS_META[a.status].label },
+      { header: "MFA enabled", value: (a) => (a.mfaEnabled ? "Yes" : "No") },
+      { header: "Last login at", value: (a) => a.lastLoginAt ?? "" },
+      { header: "Created at", value: (a) => a.createdAt },
+    ]);
+    downloadCsv(`admins-page-${page}.csv`, csv);
+  }
+
   const columns: DataTableColumn<AdminAdminRow>[] = [
     {
       key: "fullName",
@@ -110,12 +126,18 @@ export default function AdminAdminsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Admins" description="Other HisabKitab platform admins.">
-        {canInvite && (
-          <Button onClick={() => setInviteOpen(true)}>
-            <UserPlus size={14} />
-            Invite admin
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExport} disabled={!data?.data.length}>
+            <Download size={14} />
+            Export CSV
           </Button>
-        )}
+          {canInvite && (
+            <Button onClick={() => setInviteOpen(true)}>
+              <UserPlus size={14} />
+              Invite admin
+            </Button>
+          )}
+        </div>
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">

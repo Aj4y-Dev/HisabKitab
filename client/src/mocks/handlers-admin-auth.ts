@@ -142,18 +142,12 @@ export function adminAuthHandlers(): RequestHandler[] {
       });
     }),
 
-    http.post(`${ADMIN_API_BASE}/auth/change-password`, async ({ request }) => {
-      await applySlowScenario();
-      if (getScenario() === "errors") {
-        return HttpResponse.json({ statusCode: 401, message: "Current password is incorrect." }, { status: 401 });
-      }
-      const body = (await request.json().catch(() => ({}))) as { currentPassword?: string; newPassword?: string };
-      if (!body.currentPassword) return HttpResponse.json({ statusCode: 401, message: "Current password is incorrect." }, { status: 401 });
-      if (!body.newPassword || body.newPassword.length < 8) {
-        return validationError({ newPassword: "New password must be at least 8 characters." });
-      }
-      return HttpResponse.json({ message: "Password changed successfully. Every other session was signed out." });
-    }),
+    // POST /auth/change-password lives in handlers-admin-admins.ts (Phase
+    // 4's My Account feature) — it also clears the current admin's other
+    // sessions and logs an audit entry, which this route needs; a second,
+    // thinner placeholder for the same path used to live here too and
+    // silently shadowed it (registration-order collision, see the "no two
+    // hand-written mock handlers register the same method+path" test).
 
     // Admin invite accept flow — mirrors the tenant staff/family invite
     // pattern (gap #2's real shape), but a fully separate token space

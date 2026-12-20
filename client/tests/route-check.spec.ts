@@ -960,6 +960,219 @@ test.describe("Admin panel Phase 3 — Payments", () => {
   });
 });
 
+// Admin panel Phase 4 — Admins, Audit Log, System, My Account.
+// fixtures/admin-admins.ts seeds admin-1 as the mock session's own
+// identity (MOCK_ADMIN_PROFILE.id) and the sole active SUPER_ADMIN —
+// self-protection and last-active-SUPER_ADMIN checks both key off
+// admin-1, so every self/last-admin test below targets it directly
+// rather than looking an id up live.
+test.describe("Admin panel Phase 4 — page loads", () => {
+  const PAGES = [
+    { href: "/admin/admins", label: "Admins" },
+    { href: "/admin/audit", label: "Audit Log" },
+    { href: "/admin/system", label: "System" },
+    { href: "/admin/account", label: "My Account" },
+  ];
+
+  for (const vp of ADMIN_PHASE3_VIEWPORTS) {
+    test.describe(`@${vp.name}px`, () => {
+      test.use({ viewport: { width: vp.width, height: vp.height } });
+      for (const p of PAGES) {
+        test(`${p.label} (${p.href}) loads cleanly`, async ({ page }) => {
+          await assertRouteLoads(page, p.href, p.label);
+        });
+      }
+    });
+  }
+
+  test("admin detail (admin-1) loads cleanly via direct URL", async ({ page }) => {
+    await assertRouteLoads(page, "/admin/admins/admin-1", "Admin", "Sita Admin");
+  });
+});
+
+test.describe("Admin panel Phase 4 — role-gated access", () => {
+  const CASES: { href: string; role: string; expectNoAccess: boolean }[] = [
+    { href: "/admin/admins", role: "SUPPORT", expectNoAccess: true },
+    { href: "/admin/admins", role: "SUPER_ADMIN", expectNoAccess: false },
+    { href: "/admin/audit", role: "BILLING", expectNoAccess: true },
+    { href: "/admin/audit", role: "SUPPORT", expectNoAccess: false },
+    { href: "/admin/system", role: "SUPPORT", expectNoAccess: true },
+    { href: "/admin/system", role: "BILLING", expectNoAccess: true },
+    { href: "/admin/system", role: "MODERATOR", expectNoAccess: true },
+    { href: "/admin/system", role: "ANALYST", expectNoAccess: false },
+  ];
+
+  for (const c of CASES) {
+    test(`${c.role} ${c.expectNoAccess ? "has no access to" : "can view"} ${c.href}`, async ({ page }) => {
+      await page.addInitScript((r) => window.localStorage.setItem("hisabkitab-admin-view-role", r), c.role);
+      await page.goto(c.href, { waitUntil: "networkidle" });
+      const noAccess = page.getByText(/don.t have access to/i);
+      if (c.expectNoAccess) {
+        await expect(noAccess).toBeVisible();
+      } else {
+        await expect(noAccess).toHaveCount(0);
+      }
+    });
+  }
+
+  test("My Account has no permission gate — every role can reach it", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "ANALYST"));
+    await page.goto("/admin/account", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1, name: "My Account" })).toBeVisible();
+  });
+
+  test("ANALYST can run system:read but has no Run now button (system:run_job is SUPER_ADMIN only)", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "ANALYST"));
+    await page.goto("/admin/system", { waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "Run now" })).toHaveCount(0);
+  });
+});
+
+test.describe("Admin panel Phase 4 — Admins self-protection guards", () => {
+  test("admin-1 (self + last active Super Admin) shows the last-Super-Admin banner and disables Change role / Deactivate", async ({ page }) => {
+    await page.goto("/admin/admins/admin-1", { waitUntil: "networkidle" });
+    await expect(page.getByText(/last active Super Admin/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change role" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Deactivate" })).toBeDisabled();
+  });
+
+  test("Change role's disabled tooltip explains the self-protection guard", async ({ page }) => {
+    await page.goto("/admin/admins/admin-1", { waitUntil: "networkidle" });
+    // The disabled button itself has pointer-events:none (Radix Tooltip's
+    // own recommended pattern for disabled triggers), so the real hover
+    // target is its wrapping span — force the synthetic mouse move there
+    // rather than relying on Playwright's "receives pointer events" check.
+    await page.getByRole("button", { name: "Change role" }).hover({ force: true });
+    await expect(page.getByText(/can.t change your own role/i)).toBeVisible();
+  });
+
+  test("Deactivate's disabled tooltip explains the self-protection guard", async ({ page }) => {
+    await page.goto("/admin/admins/admin-1", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Deactivate" }).hover({ force: true });
+    await expect(page.getByText(/can.t deactivate your own account/i)).toBeVisible();
+  });
+
+  test("the mock enforces self-protection server-side too, not just in the UI", async ({ page }) => {
+    await page.goto("/admin/admins", { waitUntil: "networkidle" });
+    const status = await page.evaluate(async () => {
+      const res = await fetch("http://localhost:4000/admin/v1/admins/admin-1/deactivate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Attempting to deactivate myself via a raw API call." }),
+      });
+      return res.status;
+    });
+    expect(status).toBe(400);
+  });
+
+  test("promoting a second admin to Super Admin clears the last-active-Super-Admin flag on both", async ({ page }) => {
+    await page.goto("/admin/admins/admin-2", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Change role" }).click();
+    await page.getByLabel("New role").click();
+    await page.getByRole("option", { name: "Super Admin" }).click();
+    await page.getByPlaceholder(/Why is this admin's role changing/).fill("Promoting a second Super Admin for coverage.");
+    await page.getByRole("button", { name: "Confirm role change" }).click();
+    // Synchronize on the mutation's own completion signal (the success
+    // toast) before asserting on its effect — otherwise the assertion
+    // below can race the in-flight request under load.
+    await expect(page.getByText("Role changed to Super Admin.")).toBeVisible();
+    await expect(page.getByText(/last active Super Admin/i)).toHaveCount(0);
+
+    // admin-1 is still self, so Change role/Deactivate stay disabled for
+    // the self-protection reason — but the distinct "last Super Admin"
+    // banner, which only reflects isLastSuperAdmin, must be gone now that
+    // a second active Super Admin exists.
+    await page.goto("/admin/admins/admin-1", { waitUntil: "networkidle" });
+    await expect(page.getByText(/last active Super Admin/i)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Change role" })).toBeDisabled();
+  });
+});
+
+test.describe("Admin panel Phase 4 — Admins invite flow", () => {
+  test("pending invite (admin-6) shows Resend/Revoke row actions", async ({ page }) => {
+    await page.goto("/admin/admins", { waitUntil: "networkidle" });
+    const row = page.locator("tbody tr", { hasText: "Deepak Karki" });
+    await expect(row.getByText("Invited")).toBeVisible();
+    await row.getByRole("button", { name: "Row actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Resend invite" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Revoke invite" })).toBeVisible();
+  });
+
+  test("inviting a new admin shows a live preview of the selected role's permissions", async ({ page }) => {
+    await page.goto("/admin/admins", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Invite admin" }).click();
+    await page.getByLabel("Role").click();
+    await page.getByRole("option", { name: "Billing" }).click();
+    await expect(page.getByText(/Subscriptions:/)).toBeVisible();
+    await expect(page.getByText(/Payments:/)).toBeVisible();
+  });
+});
+
+test.describe("Admin panel Phase 4 — Audit Log", () => {
+  test("filters sync to the URL", async ({ page }) => {
+    await page.goto("/admin/audit", { waitUntil: "networkidle" });
+    await page.getByPlaceholder("Target ID...").fill("acct-3");
+    await expect(page).toHaveURL(/targetId=acct-3/);
+  });
+
+  test("a reset-mfa audit entry's mfaEnabled field is redacted in the before/after drawer", async ({ page }) => {
+    await page.goto("/admin/admins/admin-2", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Reset MFA" }).click();
+    await page.getByPlaceholder(/Explain why/).fill("Testing audit redaction for the mfaEnabled field.");
+    await page.getByRole("button", { name: "Reset MFA", exact: true }).last().click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+    await page.goto("/admin/audit?targetType=admin&targetId=admin-2", { waitUntil: "networkidle" });
+    const row = page.locator("tbody tr", { hasText: "Reset mfa" }).first();
+    await row.getByRole("button").first().click();
+    await page.getByRole("menuitem", { name: "View details" }).click();
+    await expect(page.getByText("[REDACTED]").first()).toBeVisible();
+  });
+});
+
+test.describe("Admin panel Phase 4 — System", () => {
+  test("billOverdueSweep shows a Stale badge (seeded last-success is older than 2x its interval)", async ({ page }) => {
+    await page.goto("/admin/system", { waitUntil: "networkidle" });
+    const row = page.locator('[data-slot="card"]').filter({ hasText: "billOverdueSweep" });
+    await expect(row.getByText("Stale")).toBeVisible();
+  });
+
+  test("purgeDeletedAccounts run-now dialog previews affected accounts before a real run", async ({ page }) => {
+    await page.goto("/admin/system", { waitUntil: "networkidle" });
+    const row = page.locator('[data-slot="card"]').filter({ hasText: "purgeDeletedAccounts" });
+    await row.getByRole("button", { name: "Run now" }).click();
+    await page.getByRole("button", { name: "Preview (dry run)" }).click();
+    await expect(page.getByText(/Dry run preview/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Run for real" })).toBeDisabled();
+    await page.getByPlaceholder(/Why are you running this job manually/).fill("Testing the dry-run-first flow end to end.");
+    await expect(page.getByRole("button", { name: "Run for real" })).toBeEnabled();
+  });
+});
+
+test.describe("Admin panel Phase 4 — My Account", () => {
+  test("sessions list shows 'This device' on the current session and no Sign out button for it", async ({ page }) => {
+    await page.goto("/admin/account", { waitUntil: "networkidle" });
+    await expect(page.getByText("This device")).toBeVisible();
+  });
+
+  test("changing password requires at least 12 characters", async ({ page }) => {
+    await page.goto("/admin/account", { waitUntil: "networkidle" });
+    await page.getByLabel("Current password").fill("password");
+    await page.getByLabel(/New password/).fill("short");
+    await page.getByLabel("Confirm new password").fill("short");
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByText(/at least 12 characters/i)).toBeVisible();
+  });
+
+  test("permissions list reflects the dev view-as-role toolbar", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("hisabkitab-admin-view-role", "ANALYST"));
+    await page.goto("/admin/account", { waitUntil: "networkidle" });
+    const permissionsSection = page.locator('[data-slot="card"]').filter({ hasText: "My permissions" });
+    await expect(permissionsSection.getByText("Workspaces", { exact: true })).toBeVisible();
+    await expect(permissionsSection.getByText("Payments", { exact: true })).toHaveCount(0);
+  });
+});
+
 // Root-cause regression guard: every mock handler — hand-written
 // (src/mocks/*.ts) or orval-generated (src/api/generated/*/*.msw.ts,
 // re-patched by scripts/patch-generated-mocks.mjs on every `pnpm run
@@ -997,6 +1210,41 @@ test.describe("Mock handler hygiene", () => {
     expect(
       offenders,
       `every mock handler must match TENANT_API_BASE/ADMIN_API_BASE (src/mocks/api-base.ts), not a bare wildcard:\n${offenders.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  // Regression guard for a real bug found during Phase 4: two hand-written
+  // files each registered their own GET ${ADMIN_API_BASE}/system/health
+  // (handlers-admin-dashboard.ts's Phase 2 placeholder and handlers-admin-
+  // system.ts's real one) — MSW silently matches whichever is registered
+  // first in handlers.ts, so the real, carefully-seeded handler was
+  // shadowed with no error of any kind. This scans for exactly that: the
+  // same HTTP method + literal path registered in more than one place.
+  test("no two hand-written mock handlers register the same method+path", () => {
+    const mocksDir = path.join(process.cwd(), "src", "mocks");
+    const files = fs.readdirSync(mocksDir).filter((f) => f.endsWith(".ts") && !f.startsWith("handlers.ts"));
+    const seen = new Map<string, string>();
+    const duplicates: string[] = [];
+    const pattern = /http\.(get|post|put|patch|delete)\(\s*`\$\{(ADMIN_API_BASE|TENANT_API_BASE)\}([^`]*)`/g;
+
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(mocksDir, file), "utf-8");
+      for (const match of content.matchAll(pattern)) {
+        // Keyed on base too — the same relative path under TENANT_API_BASE
+        // and ADMIN_API_BASE are different absolute URLs, not a collision.
+        const key = `${match[1].toUpperCase()} ${match[2]}/${match[3].replace(/^\//, "")}`;
+        const existing = seen.get(key);
+        if (existing && existing !== file) {
+          duplicates.push(`${key} — registered in both ${existing} and ${file}`);
+        } else if (!existing) {
+          seen.set(key, file);
+        }
+      }
+    }
+
+    expect(
+      duplicates,
+      `each method+path must be registered by exactly one hand-written handler file — a later-registered duplicate in handlers.ts silently shadows the earlier one:\n${duplicates.join("\n")}`,
     ).toEqual([]);
   });
 

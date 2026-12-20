@@ -251,6 +251,25 @@
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
   }
+  /* `scrollbar-gutter: stable` above already reserves the scrollbar's
+     track permanently, so the page never visibly shifts when a scrollbar
+     appears/disappears across navigation. Radix (via react-remove-scroll-
+     bar, used by every Dialog/DropdownMenu/Select/Sheet/Popover) doesn't
+     know that and ALSO injects its own `!important` compensation
+     (`body[data-scroll-locked] { margin-right: <scrollbar-width>px }`)
+     every time one of those opens, assuming the scrollbar is about to
+     vanish. With the gutter already reserved, that compensation is pure
+     double-counting: the body visibly shifts left and a gap opens on the
+     right edge for as long as the menu/dialog/sheet is open — the "right
+     padding" that shows up opening the user-profile dropdown (and
+     anywhere else a Radix overlay opens, e.g. the family/business
+     dashboards' own menus and dialogs). Neutralized here at higher
+     specificity than Radix's own rule so it wins regardless of which
+     `<style>` tag the browser inserted first. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
   /* Everything below used to live unlayered, which (same bug as the `a`
      rule above) let it always beat Tailwind utilities regardless of
      specificity or source order — e.g. `text-muted` always won over a
