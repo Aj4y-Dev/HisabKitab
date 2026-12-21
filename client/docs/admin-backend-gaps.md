@@ -9,6 +9,20 @@ what exists today and what the panel's UI assumes. Each is mocked in
 `src/mocks/handlers-admin-*.ts` to the target contract described, so wiring
 the real endpoint later should be close to a no-op for the UI.
 
+### Quick-reference table
+
+All five are confirmed real against the backend's own code/docs — none
+verified through an actual live integration run yet, since the admin panel
+is still mock-first end to end. Full context for each is below.
+
+| # | Title | Priority | Status |
+|---|---|---|---|
+| 1 | `/auth/me` doesn't return effective permissions | Low | done in backend |
+| 2 | No admin "list/revoke my own sessions" endpoints | Low | done in backend |
+| 3 | Admin audit log `before` is always `null` in practice | Low | done in backend |
+| 4 | No dedicated admin OpenAPI document | Low | done in backend |
+| 5 | CORS hardcoded to `localhost:3000` | Low | done in backend |
+
 ## 1. `/auth/me` doesn't return effective permissions — DONE (2026-12-15)
 
 `GET /admin/v1/auth/me` now returns `{ id, email, fullName, roleId,
@@ -32,9 +46,11 @@ generated client exists yet. See `server/docs/frontend-changes.md`.
 now real (`AdminAuthService.listSessions`/`revokeSession`), mirroring the
 tenant side's contract exactly: `{ id, device, ipAddress, lastActiveAt,
 createdAt, isCurrent }[]`, and revoking the session making the request
-itself is rejected with 400 (use Logout instead). No "My Account" page
-consumes this yet on the admin side (unlike the tenant Security page) —
-that UI is still Phase 4, unbuilt; this closes the backend half only.
+itself is rejected with 400 (use Logout instead). Phase 4's My Account page
+(`src/app/admin/(dashboard)/account/page.tsx`) now consumes this — the mock
+side was missing these two routes until Phase 4 added them to
+`handlers-admin-admins.ts` (same contract as above), so both halves are
+closed now.
 
 ## 3. Admin audit log `before` is always `null` in practice — DONE (2026-12-15), now generic across every admin mutation
 

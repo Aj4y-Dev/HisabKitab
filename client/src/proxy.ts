@@ -26,6 +26,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // /dev/components is an internal UI-kit showcase page with no nav link
+  // of its own — real in every dev/mock-preview build, but same bar as
+  // mock data and the scenario toolbar: never reachable from a real
+  // production deploy, regardless of how someone finds the URL.
+  if (request.nextUrl.pathname.startsWith("/dev")) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   const adminHost = process.env.NEXT_PUBLIC_ADMIN_HOST?.toLowerCase();
   const isAdminPath = request.nextUrl.pathname.startsWith("/admin");
   if (!adminHost) {

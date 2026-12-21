@@ -11,10 +11,10 @@
   --color-pale-blue-grey: #e8eef5;
   --color-charcoal: #1f2937;
   --color-marigold: #f5a623;
-  --color-marigold-dark: #d6890f;
+  --color-marigold-dark: #7a4a0a;
   --color-marigold-light: #fbcb7c;
   --color-border: #cbd5e1;
-  --color-muted-text: #64748b;
+  --color-muted-text: #475569;
 
   /* Dark mode surfaces */
   --color-dark-bg: #0f1720;
@@ -34,10 +34,10 @@
   --color-charcoal: #1f2937;
   --color-marigold: #f5a623;
   --color-navy-dark: #152b47;
-  --color-marigold-dark: #d6890f;
+  --color-marigold-dark: #7a4a0a;
   --color-marigold-light: #fbcb7c;
   --color-border: #cbd5e1;
-  --color-muted-text: #64748b;
+  --color-muted-text: #475569;
   --background: var(--color-white);
   --foreground: var(--color-charcoal);
   --card: var(--color-white);
@@ -52,12 +52,22 @@
   --muted-foreground: var(--color-muted-text);
   --accent: var(--color-marigold);
   --accent-foreground: var(--color-charcoal);
-  --destructive: #dc2626;
+  /* #dc2626 measured 4.83:1 as text on plain white but only 4.13:1 on
+     --color-pale-blue-grey (the dashboard shell's own canvas color, which
+     a section heading like "Danger zone" sits directly on with no card
+     behind it) — a real, reproducible AA failure, not a borderline one.
+     #b91c1c clears both (6.47:1 / 5.54:1) and still reads as the same red. */
+  --destructive: #b91c1c;
   --destructive-foreground: var(--color-white);
-  /* AA-safe text color for warning badges/alerts on tinted surfaces —
-     replaces --color-marigold-dark, which fails contrast (~1.9:1) on
-     --color-marigold-light backgrounds. */
-  --success: #15803d;
+  /* AA-safe text color for warning badges/alerts on tinted surfaces.
+     --color-marigold-dark (above) was also fixed directly (was #d6890f,
+     ~2.8:1 on white / ~1.9:1 on --color-marigold-light — both real AA
+     failures, not borderline; now #7a4a0a, ~7.5:1 / ~5.0:1) since it's
+     used as plain text in dozens of places beyond this semantic token. */
+  /* One step darker than a plain green-700 — #15803d measured ~4.37:1 as
+     `text-success` on a `bg-success/10` tinted badge (just under the 4.5
+     AA floor for normal text), this clears it with margin (~6.3:1). */
+  --success: #166534;
   --success-foreground: var(--color-white);
   --warning: #92400e;
   --warning-foreground: var(--color-white);
@@ -140,7 +150,13 @@
   --card-foreground: var(--color-dark-text);
   --popover: var(--color-dark-surface);
   --popover-foreground: var(--color-dark-text);
-  --primary: var(--color-sky-accent);
+  /* --color-sky-accent reads well as text/icon color against the dark
+     surfaces, but white text on top of it as a *filled* background (the
+     default Button variant, badges, switches, …) only hits ~3.4:1 — a
+     real AA failure, not borderline. --color-steel-blue (the light mode
+     primary) gives white text ~7:1 here, so it's reused instead of a new
+     color. */
+  --primary: var(--color-steel-blue);
   --primary-foreground: var(--color-white);
   --secondary: var(--color-dark-surface-2);
   --secondary-foreground: var(--color-dark-text);
@@ -211,7 +227,7 @@
   --muted-foreground: var(--color-muted-text);
   --accent: var(--color-marigold);
   --accent-foreground: var(--color-charcoal);
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
   --destructive-foreground: var(--color-white);
   --success: #15803d;
   --success-foreground: var(--color-white);

@@ -1,120 +1,31 @@
 "use client";
 
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  Line,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  type TooltipContentProps,
-} from "recharts";
+import { Suspense } from "react";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ChartWrapperProps } from "./chart-wrapper-impl";
 
-export interface ChartSeriesDef {
-  key: string;
-  label: string;
-  type?: "line" | "bar";
-}
+export type { ChartSeriesDef, ChartWrapperProps } from "./chart-wrapper-impl";
 
-export interface ChartWrapperProps {
-  data: Record<string, string | number>[];
-  xKey: string;
-  series: ChartSeriesDef[];
-  height?: number;
-}
+// recharts pulls in its own internal Redux store (@reduxjs/toolkit, redux,
+// react-redux, immer, reselect) plus victory-vendor/d3-shape — ~1.7MB
+// stat / ~490KB parsed, the single heaviest dependency in the app. Every
+// consumer imported this wrapper eagerly, so that cost loaded synchronously
+// on 7 routes (dashboard overview, reports, expenses) even though the chart
+// renders below the KPI cards and its data arrives async anyway. Loading
+// the real implementation on demand defers it to its own chunk, fetched
+// after the page's own JS, instead of blocking each route's First Load JS.
+const ChartWrapperImpl = dynamic(() => import("./chart-wrapper-impl"), {
+  ssr: false,
+});
 
-// Fixed hue order — the same validated categorical palette as --chart-1..5
-// in globals.css (dataviz skill: assign categorical hues in fixed order,
-// never cycle/reassign per filter).
-const SERIES_COLORS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-];
-
-function ChartTooltip({ active, payload, label }: TooltipContentProps) {
-  if (!active || !payload?.length) return null;
+export default function ChartWrapper({ height = 280, ...props }: ChartWrapperProps) {
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
-      <p className="mb-1 font-medium text-popover-foreground">{label}</p>
-      <div className="flex flex-col gap-0.5">
-        {payload.map((entry, i) => (
-          <div key={i} className="flex items-center gap-1.5">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: entry.color }}
-            />
-            <span className="text-muted-foreground">{entry.name}:</span>
-            <span className="font-medium tabular-nums text-popover-foreground">
-              {entry.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Recharts wrapper themed off the app's own CSS vars — same chart in light and dark with no separate config. */
-export default function ChartWrapper({
-  data,
-  xKey,
-  series,
-  height = 280,
-}: ChartWrapperProps) {
-  return (
-    <div style={{ width: "100%", height }}>
-      <ResponsiveContainer>
-        <ComposedChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-          <XAxis
-            dataKey={xKey}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            axisLine={{ stroke: "var(--border)" }}
-            tickLine={false}
-          />
-          <YAxis
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            axisLine={false}
-            tickLine={false}
-            width={56}
-          />
-          <Tooltip
-            content={ChartTooltip}
-            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-          />
-          {series.length > 1 && (
-            <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-          )}
-          {series.map((s, i) =>
-            s.type === "bar" ? (
-              <Bar
-                key={s.key}
-                dataKey={s.key}
-                name={s.label}
-                fill={SERIES_COLORS[i % SERIES_COLORS.length]}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={32}
-              />
-            ) : (
-              <Line
-                key={s.key}
-                type="monotone"
-                dataKey={s.key}
-                name={s.label}
-                stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
-                strokeWidth={2}
-                dot={false}
-              />
-            ),
-          )}
-        </ComposedChart>
-      </ResponsiveContainer>
-    </div>
+    // Suspense (not dynamic()'s own `loading` option, which can't see
+    // props) so the fallback matches the caller's own height — no layout
+    // shift once the chunk resolves and the real chart swaps in.
+    <Suspense fallback={<Skeleton className="w-full" style={{ height }} />}>
+      <ChartWrapperImpl height={height} {...props} />
+    </Suspense>
   );
 }

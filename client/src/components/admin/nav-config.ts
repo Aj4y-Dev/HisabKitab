@@ -17,6 +17,16 @@ export type AdminNavItem = {
   icon: IconComponent;
   /** Permission resource this item needs ANY action on to show at all — see features/admin-permissions. */
   resource: string | null;
+  /**
+   * Next.js prefetches every in-viewport `<Link>`'s route by default —
+   * since the whole sidebar sits in view on every admin page, that means
+   * every nav target's chunk loads on every page, not just the one you're
+   * on. Harmless for the small pages here, but Dashboard pulls in
+   * Recharts (~450KB uncompressed) — set false on any item that heavy so
+   * the other ~40 admin pages don't pay for a chart library they never
+   * render.
+   */
+  prefetch?: boolean;
 };
 
 export type AdminNavSection = {
@@ -33,7 +43,7 @@ export type AdminNavSection = {
 export const ADMIN_NAV: AdminNavSection[] = [
   {
     label: "Overview",
-    items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard, resource: "dashboard" }],
+    items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard, resource: "dashboard", prefetch: false }],
   },
   {
     label: "Users",

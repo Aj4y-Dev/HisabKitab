@@ -49,7 +49,7 @@ function LoginForm() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
-      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <AuthCard>
           <h1 className="text-2xl font-semibold tracking-tight text-charcoal dark:text-dark-text">Admin sign in</h1>
           <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">Internal platform access only.</p>
@@ -118,7 +118,7 @@ function LoginForm() {
             Forgot password? Contact a super admin.
           </p>
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

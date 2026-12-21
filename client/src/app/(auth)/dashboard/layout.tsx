@@ -2,6 +2,7 @@ import Sidebar from "@/components/dashboard/sidebar";
 import Topbar from "@/components/dashboard/topbar";
 import WorkspaceBanners from "@/components/dashboard/workspace-banners";
 import AuthGuard from "@/components/dashboard/auth-guard";
+import SkipLink from "@/components/ui/skip-link";
 import { GuardedNavProvider } from "@/lib/guarded-navigation";
 
 // WorkspaceProvider lives one level up (app/(auth)/layout.tsx) —
@@ -15,12 +16,13 @@ export default function DashboardLayout({
   return (
     <AuthGuard>
       <GuardedNavProvider>
+        <SkipLink />
         <div className="flex bg-pale-blue-grey dark:bg-dark-bg min-h-screen">
           <Sidebar />
-          <div className="flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col min-w-0">
             <Topbar />
             <WorkspaceBanners />
-            <main className="flex-1 p-6">{children}</main>
+            <main id="main-content" className="flex-1 p-6 min-w-0">{children}</main>
           </div>
         </div>
       </GuardedNavProvider>

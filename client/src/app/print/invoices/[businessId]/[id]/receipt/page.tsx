@@ -35,7 +35,7 @@ export default function InvoiceReceiptPrintPage() {
   }
 
   return (
-    <div className="mx-auto w-[80mm] bg-white p-3 font-mono text-[11px] leading-snug text-black print:p-0">
+    <main className="mx-auto w-[80mm] bg-white p-3 font-mono text-[11px] leading-snug text-black print:p-0">
       <style>{"@page { size: 80mm auto; margin: 2mm; }"}</style>
 
       <div className="mb-3 flex justify-center print:hidden">
@@ -82,6 +82,6 @@ export default function InvoiceReceiptPrintPage() {
 
       <p className="text-center">Thank you! Visit again.</p>
       <p className="mt-1 text-center text-[9px] text-black/60">{new Date().toLocaleString("en-US")}</p>
-    </div>
+    </main>
   );
 }

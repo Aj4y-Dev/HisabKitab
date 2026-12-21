@@ -189,7 +189,7 @@ function AdminAuditPageInner() {
       cell: (r) => (
         <StatusBadge
           label={`${r.outcome === "success" ? "Success" : "Failure"} (${r.statusCode})`}
-          className={r.outcome === "success" ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400"}
+          variant={r.outcome === "success" ? "success" : "danger"}
         />
       ),
     },

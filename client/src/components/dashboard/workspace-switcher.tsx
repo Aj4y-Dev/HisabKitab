@@ -81,11 +81,11 @@ export default function WorkspaceSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex items-center gap-2 rounded-lg border border-border bg-transparent px-3 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-pale-blue-grey dark:border-dark-border dark:text-dark-text dark:hover:bg-dark-surface-2 max-w-48"
+          className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-transparent px-3 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-pale-blue-grey dark:border-dark-border dark:text-dark-text dark:hover:bg-dark-surface-2 max-w-28 sm:max-w-48"
           aria-label="Switch workspace"
         >
           <ActiveIcon size={16} className="shrink-0 text-steel-blue dark:text-sky-accent" />
-          <span className="truncate">{activeWorkspace?.name ?? "Select workspace"}</span>
+          <span className="min-w-0 truncate">{activeWorkspace?.name ?? "Select workspace"}</span>
           <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground dark:text-dark-muted" />
         </button>
       </DropdownMenuTrigger>

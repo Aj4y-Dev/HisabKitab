@@ -3,6 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { usePageTitle } from "@/lib/use-page-title";
 import { ArrowLeft, User, Lock, ArrowRight, Loader2 } from "lucide-react";
 import BrandPanel from "@/components/auth/BrandPanel";
 import AuthCard from "@/components/auth/AuthCard";
@@ -13,6 +14,7 @@ import { useAuth } from "@/lib/auth-context";
 import type { AuthSession } from "@/api/manual-types";
 
 function LoginForm() {
+  usePageTitle("Log in");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setAccessToken, setUser } = useAuth();
@@ -87,7 +89,7 @@ function LoginForm() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <Link
           href="/"
           className="group absolute left-6 top-6 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-text transition-all hover:bg-pale-blue-grey hover:text-steel-blue dark:text-dark-muted dark:hover:bg-dark-surface-2 dark:hover:text-sky-accent"
@@ -179,7 +181,7 @@ function LoginForm() {
             </Link>
           </p>
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

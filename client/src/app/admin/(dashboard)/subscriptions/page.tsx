@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import DataTable, { type DataTableColumn } from "@/components/ui/data-table";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import NoViewAccess from "@/components/ui/no-view-access";
 import Timestamp from "@/components/admin/timestamp";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
@@ -15,11 +16,11 @@ import { useAdminSubscriptionsList } from "@/features/admin-subscriptions/hooks"
 import type { AdminSubscriptionRow, SubscriptionStatus } from "@/api/admin-types";
 import { buildCsv, downloadCsv } from "@/utils/csv";
 
-const STATUS_META: Record<SubscriptionStatus, { label: string; className: string }> = {
-  trial: { label: "Trial", className: "bg-pale-blue-grey dark:bg-dark-surface-2 text-steel-blue dark:text-sky-accent" },
-  active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  expired: { label: "Expired", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
-  cancelled: { label: "Cancelled", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
+const STATUS_META: Record<SubscriptionStatus, { label: string; variant: StatusBadgeVariant }> = {
+  trial: { label: "Trial", variant: "info" },
+  active: { label: "Active", variant: "success" },
+  expired: { label: "Expired", variant: "warning" },
+  cancelled: { label: "Cancelled", variant: "danger" },
 };
 
 const PLAN_OPTIONS = ["Free", "Basic", "Pro", "Enterprise"];
@@ -84,7 +85,7 @@ export default function AdminSubscriptionsPage() {
     },
     { key: "planName", header: "Plan", cell: (s) => s.planName },
     { key: "billingCycle", header: "Cycle", cell: (s) => <span className="capitalize">{s.billingCycle}</span> },
-    { key: "status", header: "Status", cell: (s) => <StatusBadge label={STATUS_META[s.status].label} className={STATUS_META[s.status].className} /> },
+    { key: "status", header: "Status", cell: (s) => <StatusBadge label={STATUS_META[s.status].label} variant={STATUS_META[s.status].variant} /> },
     { key: "startsAt", header: "Started", cell: (s) => <Timestamp iso={s.startsAt} /> },
     { key: "expiresAt", header: "Expires", cell: (s) => <Timestamp iso={s.expiresAt} /> },
     {

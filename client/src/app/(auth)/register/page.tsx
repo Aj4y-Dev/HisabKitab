@@ -10,6 +10,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { usePageTitle } from "@/lib/use-page-title";
 import { motion, AnimatePresence } from "motion/react";
 import {
   User,
@@ -42,6 +43,8 @@ import {
 } from "@/api/errors";
 import { useAuth } from "@/lib/auth-context";
 import { setPendingUpgrade } from "@/lib/pending-upgrade";
+import { useToast } from "@/components/ui/toast";
+import { useInvite, useAcceptInvite } from "@/features/invites/hooks";
 import type {
   AuthSession,
   ChoosePlanResponse,
@@ -78,9 +81,11 @@ function formatTime(totalSeconds: number) {
 }
 
 function RegisterPageInner() {
+  usePageTitle("Create an account");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setAccessToken, setUser } = useAuth();
+  const { toast } = useToast();
   const [step, setStep] = useState<Step>("register");
 
   // A plan picked on the Pricing page while signed out (?plan=pro&cycle=yearly)
@@ -90,6 +95,16 @@ function RegisterPageInner() {
   const [pendingCycle] = useState<"monthly" | "yearly">(() =>
     searchParams.get("cycle") === "yearly" ? "yearly" : "monthly",
   );
+
+  // Arrived via /invite/[token]'s "Create an account" link
+  // (?invite=<token>) — carried through every step as plain component
+  // state (this is a single page, so it never has to survive a
+  // navigation), then used at the very end to accept the invite instead
+  // of sending the new account into "create your first workspace".
+  const [inviteToken] = useState(() => searchParams.get("invite"));
+  const { data: invite } = useInvite(inviteToken ?? "");
+  const acceptInviteMutation = useAcceptInvite(inviteToken ?? "");
+  const invitePending = !!inviteToken && invite?.state === "pending";
 
   const registerMutation = useAuthControllerRegister();
   const verifyOtpMutation = useAuthControllerVerifyOtp();
@@ -130,6 +145,10 @@ function RegisterPageInner() {
   );
 
   const [formError, setFormError] = useState<string | null>(null);
+  // Set only when an invite was actually accepted — swaps the success
+  // screen's copy from "set up your workspace" to naming where they're
+  // actually headed.
+  const [successDestination, setSuccessDestination] = useState<string | null>(null);
 
   // ---- OTP countdown ----
   const [secondsLeft, setSecondsLeft] = useState(OTP_DURATION_SECONDS);
@@ -309,6 +328,35 @@ function RegisterPageInner() {
       }
 
       setStep("success");
+
+      // An invite can expire (or get accepted/revoked elsewhere) in the
+      // minute or two it takes to click through registration — re-attempt
+      // acceptance fresh here rather than trusting the state fetched when
+      // the page first loaded, and fall back to normal onboarding if it
+      // no longer goes through instead of stranding the new account.
+      if (inviteToken) {
+        try {
+          const result = await acceptInviteMutation.mutateAsync();
+          setSuccessDestination(result.workspaceName);
+          setTimeout(() => {
+            window.location.href =
+              result.type === "staff"
+                ? `/dashboard/b/${result.workspaceId}`
+                : `/dashboard/f/${result.workspaceId}`;
+          }, 1200);
+          return;
+        } catch (err) {
+          toast({
+            title: "Couldn't join that invite",
+            description: getErrorMessage(
+              err,
+              "The invite may have expired while you were signing up — you can set up your own workspace instead.",
+            ),
+            variant: "error",
+          });
+        }
+      }
+
       setTimeout(() => {
         window.location.href = "/onboarding/create-workspace";
       }, 1200);
@@ -332,7 +380,7 @@ function RegisterPageInner() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         {step !== "success" && (
           <button
             type="button"
@@ -348,6 +396,11 @@ function RegisterPageInner() {
         )}
 
         <AuthCard>
+          {invitePending && step !== "success" && (
+            <div className="mb-5 rounded-lg border border-steel-blue/30 bg-pale-blue-grey px-3.5 py-2.5 text-sm text-charcoal dark:border-sky-accent/30 dark:bg-dark-surface-2 dark:text-dark-text">
+              Creating an account to join <strong>{invite.workspaceName}</strong> as {invite.role}.
+            </div>
+          )}
           {step !== "success" && (
             <div className="mb-8 flex items-center gap-1.5">
               {STEP_ORDER.map((s, i) => (
@@ -754,13 +807,15 @@ function RegisterPageInner() {
                   Account created
                 </h2>
                 <p className="mt-1 text-sm text-muted-text dark:text-dark-muted">
-                  Taking you to set up your workspace…
+                  {successDestination
+                    ? `Taking you to ${successDestination}…`
+                    : "Taking you to set up your workspace…"}
                 </p>
               </motion.div>
             )}
           </AnimatePresence>
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

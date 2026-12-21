@@ -35,7 +35,7 @@ export default function InvoiceA4PrintPage() {
   const taxableAmount = invoice.subtotal - invoice.discount;
 
   return (
-    <div className="mx-auto max-w-[210mm] bg-white p-10 text-black print:p-0">
+    <main className="mx-auto max-w-[210mm] bg-white p-10 text-black print:p-0">
       <style>{"@page { size: A4; margin: 15mm; }"}</style>
 
       <div className="mb-6 flex items-center justify-end print:hidden">
@@ -132,6 +132,6 @@ export default function InvoiceA4PrintPage() {
           <p className="mt-1 text-xs text-black/60">Authorized signature</p>
         </div>
       </footer>
-    </div>
+    </main>
   );
 }

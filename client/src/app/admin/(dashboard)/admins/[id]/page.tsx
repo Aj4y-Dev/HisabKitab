@@ -12,6 +12,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import DetailSkeleton from "@/components/ui/skeleton-detail";
 import ErrorState from "@/components/ui/error-state";
 import EmptyState from "@/components/ui/empty-state";
@@ -31,10 +32,10 @@ import {
 import type { AdminAdminRowStatus, AdminRoleName } from "@/api/admin-types";
 import { getErrorMessage } from "@/api/errors";
 
-const STATUS_META: Record<AdminAdminRowStatus, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  pending: { label: "Invited", className: "bg-pale-blue-grey dark:bg-dark-surface-2 text-steel-blue dark:text-sky-accent" },
-  deactivated: { label: "Deactivated", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
+const STATUS_META: Record<AdminAdminRowStatus, { label: string; variant: StatusBadgeVariant }> = {
+  active: { label: "Active", variant: "success" },
+  pending: { label: "Invited", variant: "info" },
+  deactivated: { label: "Deactivated", variant: "danger" },
 };
 
 const ROLE_OPTIONS: AdminRoleName[] = ["SUPER_ADMIN", "SUPPORT", "BILLING", "MODERATOR", "ANALYST"];
@@ -157,7 +158,7 @@ export default function AdminAdminDetailPage() {
 
       <PageHeader title={admin.fullName} description={admin.email}>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge label={statusMeta.label} className={statusMeta.className} />
+          <StatusBadge label={statusMeta.label} variant={statusMeta.variant} />
           {canChangeRole && (
             <GuardedButton
               size="sm"
@@ -259,7 +260,7 @@ export default function AdminAdminDetailPage() {
       </Card>
 
       <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>Change role for {admin.fullName}</DialogTitle></DialogHeader>
           <div className="flex flex-col gap-4">
             <div>

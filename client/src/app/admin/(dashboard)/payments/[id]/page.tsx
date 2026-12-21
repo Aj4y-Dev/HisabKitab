@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import DetailSkeleton from "@/components/ui/skeleton-detail";
 import ErrorState from "@/components/ui/error-state";
 import { useToast } from "@/components/ui/toast";
@@ -22,12 +23,12 @@ import { formatMoney } from "@/utils/format";
 import { getErrorMessage } from "@/api/errors";
 import type { AdminPaymentStatus, AdminPaymentEvent } from "@/api/admin-types";
 
-const STATUS_META: Record<AdminPaymentStatus, { label: string; className: string }> = {
-  completed: { label: "Completed", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  pending: { label: "Pending", className: "bg-pale-blue-grey dark:bg-dark-surface-2 text-steel-blue dark:text-sky-accent" },
-  failed: { label: "Failed", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
-  expired: { label: "Expired", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
-  refunded: { label: "Refunded", className: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" },
+const STATUS_META: Record<AdminPaymentStatus, { label: string; variant: StatusBadgeVariant }> = {
+  completed: { label: "Completed", variant: "success" },
+  pending: { label: "Pending", variant: "info" },
+  failed: { label: "Failed", variant: "danger" },
+  expired: { label: "Expired", variant: "warning" },
+  refunded: { label: "Refunded", variant: "purple" },
 };
 
 const EVENT_LABEL: Record<AdminPaymentEvent["type"], string> = {
@@ -104,7 +105,7 @@ export default function AdminPaymentDetailPage() {
 
       <PageHeader title={payment.orderId} description={payment.accountEmail}>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge label={statusMeta.label} className={statusMeta.className} />
+          <StatusBadge label={statusMeta.label} variant={statusMeta.variant} />
           <AuditHistoryLink targetType="payment" targetId={payment.id} />
           {payment.status === "pending" && (
             <Button size="sm" variant="outline" loading={checkStatus.isPending} onClick={handleCheckStatus}>

@@ -84,7 +84,7 @@ export default function LoanDetailPage() {
             </div>
             <StatusBadge
               label={isClosed ? "Closed" : loan.status === "DEFAULTED" ? "Defaulted" : "Active"}
-              className={isClosed ? "bg-muted text-muted-foreground" : loan.status === "DEFAULTED" ? "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400" : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"}
+              variant={isClosed ? "neutral" : loan.status === "DEFAULTED" ? "danger" : "success"}
             />
           </div>
 

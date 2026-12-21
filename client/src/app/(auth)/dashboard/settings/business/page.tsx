@@ -154,37 +154,38 @@ export default function BusinessSettingsPage() {
           <div className="p-4">
             <AvatarUpload name={draft.name} avatarUrl={draft.logoUrl || null} onChange={(url) => update("logoUrl", url ?? "")} />
           </div>
-          <SettingsRow label="Business name" stacked>
-            <Input value={draft.name} onChange={(e) => update("name", e.target.value)} className="max-w-sm" />
+          <SettingsRow label="Business name" stacked htmlFor="business-name">
+            <Input id="business-name" value={draft.name} onChange={(e) => update("name", e.target.value)} className="max-w-sm" />
           </SettingsRow>
-          <SettingsRow label="Business type">
+          <SettingsRow label="Business type" htmlFor="business-type">
             <Select value={draft.businessType} onValueChange={(v) => update("businessType", v)}>
-              <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="business-type" className="w-52"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {BUSINESS_TYPE_OPTIONS.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
               </SelectContent>
             </Select>
           </SettingsRow>
-          <SettingsRow label="Industry" stacked>
-            <Input value={draft.industry} onChange={(e) => update("industry", e.target.value)} className="max-w-sm" />
+          <SettingsRow label="Industry" stacked htmlFor="business-industry">
+            <Input id="business-industry" value={draft.industry} onChange={(e) => update("industry", e.target.value)} className="max-w-sm" />
           </SettingsRow>
-          <SettingsRow label="Address" stacked>
-            <Input value={draft.address} onChange={(e) => update("address", e.target.value)} className="max-w-sm" />
+          <SettingsRow label="Address" stacked htmlFor="business-address">
+            <Input id="business-address" value={draft.address} onChange={(e) => update("address", e.target.value)} className="max-w-sm" />
           </SettingsRow>
-          <SettingsRow label="Phone">
-            <Input type="tel" value={draft.contactNumber} onChange={(e) => update("contactNumber", e.target.value)} className="max-w-xs" />
+          <SettingsRow label="Phone" htmlFor="business-phone">
+            <Input id="business-phone" type="tel" value={draft.contactNumber} onChange={(e) => update("contactNumber", e.target.value)} className="max-w-xs" />
           </SettingsRow>
-          <SettingsRow label="Email">
-            <Input type="email" value={draft.email} onChange={(e) => update("email", e.target.value)} className="max-w-xs" />
+          <SettingsRow label="Email" htmlFor="business-email">
+            <Input id="business-email" type="email" value={draft.email} onChange={(e) => update("email", e.target.value)} className="max-w-xs" />
           </SettingsRow>
-          <SettingsRow label="Website">
-            <Input value={draft.website} onChange={(e) => update("website", e.target.value)} className="max-w-xs" placeholder="Optional" />
+          <SettingsRow label="Website" htmlFor="business-website">
+            <Input id="business-website" value={draft.website} onChange={(e) => update("website", e.target.value)} className="max-w-xs" placeholder="Optional" />
           </SettingsRow>
         </SettingsSection>
 
         <SettingsSection title="Tax and registration">
-          <SettingsRow label="PAN" helperText="9 digits." stacked>
+          <SettingsRow label="PAN" helperText="9 digits." stacked htmlFor="business-pan">
             <Input
+              id="business-pan"
               value={draft.panNumber}
               onChange={(e) => update("panNumber", e.target.value)}
               aria-invalid={!!panError}
@@ -194,17 +195,18 @@ export default function BusinessSettingsPage() {
             />
             {panError && <p id="pan-error" role="alert" className="mt-1.5 text-sm text-destructive">{panError}</p>}
           </SettingsRow>
-          <SettingsRow label="VAT registered" helperText="Switches invoice heading between Tax Invoice and Invoice.">
-            <Switch checked={draft.vatRegistered} onCheckedChange={(v) => update("vatRegistered", v)} aria-label="VAT registered" />
+          <SettingsRow label="VAT registered" helperText="Switches invoice heading between Tax Invoice and Invoice." htmlFor="business-vat-registered">
+            <Switch id="business-vat-registered" checked={draft.vatRegistered} onCheckedChange={(v) => update("vatRegistered", v)} aria-label="VAT registered" />
           </SettingsRow>
           {draft.vatRegistered && (
-            <SettingsRow label="VAT number" stacked>
-              <Input value={draft.vatNumber} onChange={(e) => update("vatNumber", e.target.value)} className="max-w-xs" />
+            <SettingsRow label="VAT number" stacked htmlFor="business-vat-number">
+              <Input id="business-vat-number" value={draft.vatNumber} onChange={(e) => update("vatNumber", e.target.value)} className="max-w-xs" />
             </SettingsRow>
           )}
-          <SettingsRow label="Default tax rate" helperText="Fallback rate for new products without their own.">
+          <SettingsRow label="Default tax rate" helperText="Fallback rate for new products without their own." htmlFor="business-tax-rate">
             <div className="relative w-24">
               <Input
+                id="business-tax-rate"
                 type="number"
                 min="0"
                 max="100"
@@ -218,35 +220,35 @@ export default function BusinessSettingsPage() {
         </SettingsSection>
 
         <SettingsSection title="Invoicing">
-          <SettingsRow label="Invoice prefix" helperText={`Next invoice will look like ${draft.invoiceNumberPrefix || "INV-"}00001.`}>
-            <Input value={draft.invoiceNumberPrefix} onChange={(e) => update("invoiceNumberPrefix", e.target.value)} className="w-28" />
+          <SettingsRow label="Invoice prefix" helperText={`Next invoice will look like ${draft.invoiceNumberPrefix || "INV-"}00001.`} htmlFor="business-invoice-prefix">
+            <Input id="business-invoice-prefix" value={draft.invoiceNumberPrefix} onChange={(e) => update("invoiceNumberPrefix", e.target.value)} className="w-28" />
           </SettingsRow>
-          <SettingsRow label="Footer note" stacked helperText="Shown at the bottom of printed invoices.">
-            <Textarea value={draft.invoiceFooterNote} onChange={(e) => update("invoiceFooterNote", e.target.value)} rows={2} className="max-w-sm" />
+          <SettingsRow label="Footer note" stacked helperText="Shown at the bottom of printed invoices." htmlFor="business-footer-note">
+            <Textarea id="business-footer-note" value={draft.invoiceFooterNote} onChange={(e) => update("invoiceFooterNote", e.target.value)} rows={2} className="max-w-sm" />
           </SettingsRow>
-          <SettingsRow label="Show BS date on invoices" helperText="Adds the Nepali Bikram Sambat date alongside AD.">
-            <Switch checked={draft.showBsDateOnInvoices} onCheckedChange={(v) => update("showBsDateOnInvoices", v)} aria-label="Show BS date on invoices" />
+          <SettingsRow label="Show BS date on invoices" helperText="Adds the Nepali Bikram Sambat date alongside AD." htmlFor="business-show-bs-date">
+            <Switch id="business-show-bs-date" checked={draft.showBsDateOnInvoices} onCheckedChange={(v) => update("showBsDateOnInvoices", v)} aria-label="Show BS date on invoices" />
           </SettingsRow>
         </SettingsSection>
 
         <SettingsSection title="Regional">
-          <SettingsRow label="Currency" helperText="Used across sales, purchases, and reports.">
-            <Input value={draft.currency} disabled className="w-24" />
+          <SettingsRow label="Currency" helperText="Used across sales, purchases, and reports." htmlFor="business-currency">
+            <Input id="business-currency" value={draft.currency} disabled className="w-24" />
           </SettingsRow>
-          <SettingsRow label="Timezone">
-            <Input value={draft.timezone} disabled className="w-40" />
+          <SettingsRow label="Timezone" htmlFor="business-timezone">
+            <Input id="business-timezone" value={draft.timezone} disabled className="w-40" />
           </SettingsRow>
-          <SettingsRow label="Fiscal year starts">
+          <SettingsRow label="Fiscal year starts" htmlFor="business-fiscal-year">
             <Select value={draft.fiscalYear || "Shrawan"} onValueChange={(v) => update("fiscalYear", v)}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="business-fiscal-year" className="w-32"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {NEPALI_FISCAL_MONTHS.map((m) => (<SelectItem key={m} value={m}>{m}</SelectItem>))}
               </SelectContent>
             </Select>
           </SettingsRow>
-          <SettingsRow label="Language">
+          <SettingsRow label="Language" htmlFor="business-language">
             <Select value={draft.language} onValueChange={(v) => update("language", v)}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="business-language" className="w-32"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="en">English</SelectItem>
                 <SelectItem value="ne">नेपाली</SelectItem>
@@ -261,12 +263,14 @@ export default function BusinessSettingsPage() {
               label="Deactivate this business"
               helperText="Staff lose access immediately. Data is kept, not deleted."
               stacked
+              htmlFor="business-deactivate-confirm"
             >
               <p className="text-sm text-muted-foreground">
                 Type <strong>{draft.name}</strong> to confirm.
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <Input
+                  id="business-deactivate-confirm"
                   value={deactivateConfirm}
                   onChange={(e) => setDeactivateConfirm(e.target.value)}
                   className="max-w-xs"

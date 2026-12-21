@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -70,6 +71,7 @@ export default function CustomerDetailPage() {
   const { can } = usePermissions(businessId);
 
   const { data: customer, isLoading, isError, refetch } = useCustomer(businessId, id);
+  usePageTitle(customer?.name);
   const updateCustomer = useUpdateCustomer(businessId);
   const invalidateCustomers = useInvalidateCustomers(businessId);
 

@@ -206,6 +206,57 @@ async function assertRouteLoads(
   return headingText;
 }
 
+/**
+ * Mobile 375px check: the page must never force the viewport itself to
+ * scroll sideways. A single element poking past the right edge (an
+ * un-truncated label, a table that didn't switch to a card layout, a
+ * fixed-width element) is the most common mobile regression, so this
+ * runs on every route at the 375 viewport rather than relying on manual
+ * screenshot review to catch it.
+ */
+async function assertNoHorizontalOverflow(page: Page, href: string): Promise<void> {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(
+    scrollWidth,
+    `${href}: page scrolls horizontally at 375px (scrollWidth ${scrollWidth} > viewport ${clientWidth})`,
+  ).toBeLessThanOrEqual(clientWidth);
+}
+
+// WCAG 2.5.5 (target size) is an AAA criterion, not AA, and plenty of
+// legitimate inline text links are smaller than 44px without being a real
+// usability problem — so this reports rather than hard-fails, as a triage
+// list for icon-only buttons/controls that genuinely need a bigger hit area.
+async function reportSmallTouchTargets(page: Page, href: string): Promise<void> {
+  const offenders = await page.evaluate(() => {
+    const MIN = 44;
+    const selector = 'button:not([disabled]), a[href], [role="button"], input[type="checkbox"], input[type="radio"]';
+    const found: string[] = [];
+    for (const el of Array.from(document.querySelectorAll(selector))) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.display === "none") continue;
+      // Icon-only controls (no visible text) are the real risk — a short
+      // text link that's merely short is not a touch-target bug at AA.
+      const hasVisibleText = (el.textContent ?? "").trim().length > 0;
+      if (hasVisibleText && el.tagName.toLowerCase() === "a") continue;
+      if (rect.width < MIN - 1 || rect.height < MIN - 1) {
+        const cls = Array.from(el.classList).slice(0, 2).join(".");
+        found.push(
+          `${el.tagName.toLowerCase()}${cls ? "." + cls : ""} (${Math.round(rect.width)}x${Math.round(rect.height)}) "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30)}"`,
+        );
+      }
+    }
+    return found;
+  });
+  if (offenders.length) {
+    test.info().annotations.push({ type: "small-touch-target", description: `${href}: ${offenders.join(" | ")}` });
+  }
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(() => {
@@ -489,6 +540,10 @@ for (const vp of VIEWPORTS) {
     for (const route of ALL_ROUTES) {
       test(`${route.label} (${route.href}) loads cleanly`, async ({ page }) => {
         await assertRouteLoads(page, route.href, route.label);
+        if (vp.name === "375") {
+          await assertNoHorizontalOverflow(page, route.href);
+          await reportSmallTouchTargets(page, route.href);
+        }
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
           fullPage: true,
@@ -506,6 +561,9 @@ for (const vp of VIEWPORTS) {
           /Failed to load resource.*404/,
         );
         await expect(page.getByRole("link", { name: "Back to dashboard" })).toBeVisible();
+        if (vp.name === "375") {
+          await assertNoHorizontalOverflow(page, route.href);
+        }
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
           fullPage: true,
@@ -516,12 +574,37 @@ for (const vp of VIEWPORTS) {
     for (const route of AUTH_ROUTES) {
       test(`${route.label} (${route.href}) loads cleanly`, async ({ page }) => {
         await assertRouteLoads(page, route.href, route.label);
+        if (vp.name === "375") {
+          await assertNoHorizontalOverflow(page, route.href);
+          await reportSmallTouchTargets(page, route.href);
+        }
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, vp.name, `${slugify(route.href)}.png`),
           fullPage: true,
         });
       });
     }
+
+    // Named explicitly in the Phase 9 mobile-sweep follow-up: customer
+    // detail isn't in ALL_ROUTES because its id/heading are looked up live
+    // (see the Phase 5 describe block above) — covered here too so 375px
+    // gets the same overflow/touch-target check as every other route.
+    test("Customer detail (/dashboard/b/biz-1/customers/cust-72) loads cleanly", async ({ page }) => {
+      await page.goto("/dashboard/b/biz-1", { waitUntil: "networkidle" });
+      const customer = await page.evaluate(async () => {
+        const res = await fetch("http://localhost:4000/businesses/biz-1/customers/cust-72");
+        return (await res.json()) as { name: string };
+      });
+      await assertRouteLoads(page, "/dashboard/b/biz-1/customers/cust-72", "Customer detail", customer.name);
+      if (vp.name === "375") {
+        await assertNoHorizontalOverflow(page, "/dashboard/b/biz-1/customers/cust-72");
+        await reportSmallTouchTargets(page, "/dashboard/b/biz-1/customers/cust-72");
+      }
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, vp.name, "customers_cust-72.png"),
+        fullPage: true,
+      });
+    });
   });
 }
 
@@ -563,6 +646,109 @@ test.describe("Phase 8 billing and invite routes", () => {
       );
     });
   }
+});
+
+// Tenant Phase 9 — invite-through-registration. /invite/[token]'s "Create
+// an account" link now carries ?invite=<token> through to /register, which
+// keeps it through every step and, on success, accepts the invite instead
+// of routing into "create your first workspace" — landing straight in the
+// invited workspace with the invited role.
+test.describe("Tenant Phase 9 — invite through registration", () => {
+  // Each case walks all 4 register steps plus the post-success accept
+  // round-trip and a deliberate 1200ms redirect delay — comfortably over
+  // the file's default 30s per-test budget.
+  test.describe.configure({ timeout: 60_000 });
+
+  async function fillOtp(page: Page) {
+    const otpInputs = page.locator('input[inputmode="numeric"], input[maxlength="1"]');
+    const code = "123456";
+    for (let i = 0; i < code.length; i++) {
+      await otpInputs.nth(i).fill(code[i]);
+    }
+  }
+
+  test("staff invite: register lands in the invited business with the invited role", async ({ page }) => {
+    await page.goto("/register?invite=demo-staff-pending", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Creating an account to join[\s\S]*Shrestha Kirana Pasal[\s\S]*as Cashier/)).toBeVisible();
+
+    await page.getByLabel("Full name").fill("New Staffer");
+    await page.getByLabel("Email address").fill("new.staffer@example.com");
+    await page.getByLabel("Phone number").fill("9811111111");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Verify your details" })).toBeVisible();
+    await fillOtp(page);
+    await page.getByRole("button", { name: "Verify" }).click();
+
+    await expect(page.getByRole("heading", { name: "What's this khata for?" })).toBeVisible();
+    await page.getByText("Business", { exact: true }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    await page.getByLabel("Confirm password").fill("supersecret1");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await expect(page.getByText(/Taking you to Shrestha Kirana Pasal/)).toBeVisible();
+    await page.waitForURL("**/dashboard/b/biz-1", { timeout: 20_000 });
+  });
+
+  test("family invite: register lands in the invited family with the invited role", async ({ page }) => {
+    await page.goto("/register?invite=demo-family-pending", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Creating an account to join[\s\S]*Shrestha Pariwar[\s\S]*as adult/)).toBeVisible();
+
+    await page.getByLabel("Full name").fill("New Family Member");
+    await page.getByLabel("Email address").fill("new.family@example.com");
+    await page.getByLabel("Phone number").fill("9822222222");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await fillOtp(page);
+    await page.getByRole("button", { name: "Verify" }).click();
+    await page.getByText("Family", { exact: true }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    await page.getByLabel("Confirm password").fill("supersecret1");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await expect(page.getByText(/Taking you to Shrestha Pariwar/)).toBeVisible();
+    await page.waitForURL("**/dashboard/f/fam-1", { timeout: 20_000 });
+  });
+
+  test("invite that expires mid-registration falls back to onboarding instead of stranding the new account", async ({ page }) => {
+    await page.goto("/register?invite=demo-staff-pending", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Creating an account to join/)).toBeVisible();
+
+    await page.getByLabel("Full name").fill("Late Signup");
+    await page.getByLabel("Email address").fill("late.signup@example.com");
+    await page.getByLabel("Phone number").fill("9833333333");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await fillOtp(page);
+    await page.getByRole("button", { name: "Verify" }).click();
+    await page.getByText("Business", { exact: true }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Password", { exact: true }).fill("supersecret1");
+    await page.getByLabel("Confirm password").fill("supersecret1");
+
+    // Simulate the invite's own 7-day window elapsing while the person was
+    // mid-registration — the mock computes expiry live from `Date.now()`
+    // (handlers-invites.ts's effectiveState), so fast-forwarding the
+    // page's clock past it is the real condition, not a storage poke.
+    await page.clock.install({ time: Date.now() });
+    await page.clock.fastForward(8 * 24 * 60 * 60 * 1000); // 8 days — past the 7-day expiry
+
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    // The error message appears as soon as the (real, MSW-intercepted)
+    // account-creation mutation rejects — not gated by any timer, so it's
+    // awaited in real time before touching the fake clock at all. The
+    // 1200ms redirect delay only starts counting down once this is up;
+    // fast-forwarding first risked racing ahead of the mutation's own
+    // promise settling and registering that setTimeout after the clock
+    // had already "moved past" it, so the timer then waited for an
+    // advancement that never came — which is what made this flaky.
+    await expect(page.getByText(/Couldn.t join that invite/)).toBeVisible();
+    await page.clock.fastForward(2000); // past the component's own 1200ms redirect delay
+    await page.waitForURL("**/onboarding/create-workspace", { timeout: 20_000 });
+  });
 });
 
 // Phase 8 privacy: global search must never hand back a row the viewer
@@ -1101,7 +1287,7 @@ test.describe("Admin panel Phase 4 — Admins invite flow", () => {
   test("inviting a new admin shows a live preview of the selected role's permissions", async ({ page }) => {
     await page.goto("/admin/admins", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Invite admin" }).click();
-    await page.getByLabel("Role").click();
+    await page.getByLabel("Role", { exact: true }).click();
     await page.getByRole("option", { name: "Billing" }).click();
     await expect(page.getByText(/Subscriptions:/)).toBeVisible();
     await expect(page.getByText(/Payments:/)).toBeVisible();

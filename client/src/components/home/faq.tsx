@@ -75,20 +75,20 @@ function FAQItem({
   return (
     <motion.div
       variants={item}
-      className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white"
+      className="overflow-hidden rounded-xl border border-gray-200 bg-white"
     >
       <button
         onClick={onToggle}
         aria-expanded={isOpen}
         className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
       >
-        <span className="text-sm font-semibold text-[#1a2b4a] sm:text-base">
+        <span className="text-sm font-semibold text-navy-dark sm:text-base">
           {question}
         </span>
         <motion.span
           animate={{ rotate: isOpen ? 45 : 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e8edf5] text-[#1a2b4a]"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-pale-blue-grey text-navy-dark"
         >
           <Plus size={15} />
         </motion.span>
@@ -102,7 +102,7 @@ function FAQItem({
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
-            <p className="px-5 pb-4 text-sm leading-relaxed text-[#6b7280]">
+            <p className="px-5 pb-4 text-sm leading-relaxed text-gray-500">
               {answer}
             </p>
           </motion.div>
@@ -123,7 +123,7 @@ export default function FAQ() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.6 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="text-center text-3xl font-bold tracking-tight text-[#1a2b4a] sm:text-4xl"
+          className="text-center text-3xl font-bold tracking-tight text-navy-dark sm:text-4xl"
         >
           Frequently Asked Questions
         </motion.h2>
@@ -155,7 +155,7 @@ export default function FAQ() {
         >
           <a
             href="/faq"
-            className="flex items-center gap-2 rounded-full border border-[#e5e7eb] px-5 py-2.5 text-sm font-medium text-[#1a2b4a] transition-colors hover:bg-[#e8edf5]"
+            className="flex items-center gap-2 rounded-full border border-gray-200 px-5 py-2.5 text-sm font-medium text-navy-dark transition-colors hover:bg-pale-blue-grey"
           >
             See All FAQs
             <ArrowRight size={15} />

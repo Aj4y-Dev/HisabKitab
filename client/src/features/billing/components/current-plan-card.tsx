@@ -3,16 +3,17 @@ import { ArrowRight, CalendarClock, RotateCw, TrendingDown } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import { Progress } from "@/components/ui/progress";
 import { formatMoney } from "@/utils/format";
 import { adToBs } from "@/utils/nepali-date";
 import type { Plan, SubscriptionMe } from "@/api/manual-types";
 
-const STATUS_BADGE: Record<SubscriptionMe["status"], { label: string; className: string }> = {
-  trial: { label: "Trial", className: "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent" },
-  active: { label: "Active", className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400" },
-  expired: { label: "Expired", className: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400" },
-  cancelled: { label: "Cancelled", className: "bg-muted text-muted-foreground" },
+const STATUS_BADGE: Record<SubscriptionMe["status"], { label: string; variant: StatusBadgeVariant }> = {
+  trial: { label: "Trial", variant: "info" },
+  active: { label: "Active", variant: "success" },
+  expired: { label: "Expired", variant: "danger" },
+  cancelled: { label: "Cancelled", variant: "neutral" },
 };
 
 function formatDatePair(iso: string): string {
@@ -53,7 +54,7 @@ export default function CurrentPlanCard({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold text-charcoal dark:text-dark-text">{subscription.plan.name}</h2>
-              <StatusBadge label={badge.label} className={badge.className} />
+              <StatusBadge label={badge.label} variant={badge.variant} />
             </div>
             <p className="mt-1 text-sm text-muted-foreground capitalize">
               {subscription.billingCycle} billing{price ? ` · ${price}` : ""}

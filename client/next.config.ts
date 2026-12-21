@@ -1,4 +1,12 @@
 import type { NextConfig } from "next";
+import withBundleAnalyzerInit from "@next/bundle-analyzer";
+
+// ANALYZE=true next build --webpack — @next/bundle-analyzer wraps the
+// webpack config, so it's a no-op under the default Turbopack build/dev;
+// it only does something on an explicit --webpack build run for this.
+const withBundleAnalyzer = withBundleAnalyzerInit({
+  enabled: process.env.ANALYZE === "true",
+});
 
 // Mocking is a UI-development aid — it ships a fixed mock session, a
 // Service Worker that fabricates API responses, and fixture data. None
@@ -34,8 +42,60 @@ if (isProductionBuild && !process.env.NEXT_PUBLIC_ADMIN_HOST?.trim()) {
   );
 }
 
+// Real backend origin for connect-src — same env var every API client in
+// this app already reads (src/mocks/api-base.ts, axios-instance.ts).
+// Falls back to same-origin (mock mode intercepts via Service Worker,
+// never a real network hop) when unset.
+const apiOrigin = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+// Official eSewa/Khalti domains a real checkout redirects to or posts a
+// payment form against — no live gateway integration exists yet (mock-
+// only, see docs/backend-gaps.md), so these are the two providers'
+// documented public domains, not something confirmed against this app's
+// own production traffic. Narrow this list once the real integration
+// lands and the exact redirect targets are known.
+const PAYMENT_GATEWAY_DOMAINS = [
+  "https://esewa.com.np",
+  "https://epay.esewa.com.np",
+  "https://rc-epay.esewa.com.np",
+  "https://khalti.com",
+  "https://a.khalti.com",
+  "https://pay.khalti.com",
+];
+
+const CSP_DIRECTIVES = [
+  `default-src 'self'`,
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval'`,
+  `style-src 'self' 'unsafe-inline'`,
+  `img-src 'self' data: blob:`,
+  `font-src 'self' data:`,
+  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}`,
+  `form-action 'self' ${PAYMENT_GATEWAY_DOMAINS.join(" ")}`,
+  `frame-src ${PAYMENT_GATEWAY_DOMAINS.join(" ")}`,
+  `frame-ancestors 'none'`,
+  `base-uri 'self'`,
+].join("; ");
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: CSP_DIRECTIVES },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+      {
+        // Belt-and-suspenders alongside the CSP frame-ancestors directive
+        // above — older browsers that ignore CSP still honor this one.
+        source: "/:path*",
+        headers: [{ key: "X-Frame-Options", value: "DENY" }],
+      },
+    ];
+  },
 };
 
-export default nextConfig;
+export default withBundleAnalyzer(nextConfig);

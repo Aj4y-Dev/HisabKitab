@@ -72,7 +72,7 @@ export default function About() {
   return (
     <section
       id="about"
-      className="flex items-center bg-[#e8edf5]/40 lg:min-h-[calc(100vh-5rem)]"
+      className="flex items-center bg-pale-blue-grey/40 lg:min-h-[calc(100vh-5rem)]"
     >
       <div className="mx-auto w-full max-w-7xl px-6 py-12 sm:px-8 sm:py-16 lg:px-10">
         {/* Section heading */}
@@ -85,21 +85,21 @@ export default function About() {
         >
           <motion.span
             variants={item}
-            className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white px-3 py-1 text-xs font-medium text-[#1a2b4a]"
+            className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-navy-dark"
           >
             What is HisabKitab?
           </motion.span>
 
           <motion.h2
             variants={item}
-            className="mt-5 text-3xl font-bold tracking-tight text-[#1a2b4a] sm:text-4xl"
+            className="mt-5 text-3xl font-bold tracking-tight text-navy-dark sm:text-4xl"
           >
             The same khata you know, minus the guesswork.
           </motion.h2>
 
           <motion.p
             variants={item}
-            className="mt-4 text-lg leading-relaxed text-[#2d2d2d]/80"
+            className="mt-4 text-lg leading-relaxed text-charcoal/80"
           >
             HisabKitab is a business management app built for shops, traders,
             and small businesses in Nepal. It replaces the paper ledger, the
@@ -124,17 +124,17 @@ export default function About() {
                 variants={item}
                 whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className="rounded-2xl border border-[#e5e7eb] bg-white p-7"
+                className="rounded-2xl border border-gray-200 bg-white p-7"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f5a623]/15">
-                  <Icon size={24} className="text-[#d88c0f]" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-marigold/15">
+                  <Icon size={24} className="text-marigold-dark" />
                 </div>
 
-                <h3 className="mt-5 text-xl font-semibold text-[#1a2b4a]">
+                <h3 className="mt-5 text-xl font-semibold text-navy-dark">
                   {pillar.title}
                 </h3>
 
-                <p className="mt-2.5 max-w-md text-sm leading-relaxed text-[#6b7280]">
+                <p className="mt-2.5 max-w-md text-sm leading-relaxed text-gray-500">
                   {pillar.description}
                 </p>
               </motion.div>
@@ -158,17 +158,17 @@ export default function About() {
                 variants={item}
                 whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className="rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-sm"
+                className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8edf5]">
-                  <Icon size={17} className="text-[#1a2b4a]" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-pale-blue-grey">
+                  <Icon size={17} className="text-navy-dark" />
                 </div>
 
-                <h3 className="mt-4 text-sm font-semibold text-[#1a2b4a]">
+                <h3 className="mt-4 text-sm font-semibold text-navy-dark">
                   {pillar.title}
                 </h3>
 
-                <p className="mt-1.5 text-xs leading-relaxed text-[#6b7280]">
+                <p className="mt-1.5 text-xs leading-relaxed text-gray-500">
                   {pillar.description}
                 </p>
               </motion.div>

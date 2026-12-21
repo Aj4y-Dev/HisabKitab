@@ -11,6 +11,7 @@ import SearchInput from "@/components/ui/search-input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import DataTable, { type DataTableColumn } from "@/components/ui/data-table";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import NoViewAccess from "@/components/ui/no-view-access";
 import Timestamp from "@/components/admin/timestamp";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
@@ -18,16 +19,16 @@ import { useAdminBusinessesList, useAdminFamiliesList } from "@/features/admin-w
 import type { AdminBusinessRow, AdminFamilyRow, WorkspaceStatus } from "@/api/admin-types";
 import { buildCsv, downloadCsv } from "@/utils/csv";
 
-const STATUS_META: Record<WorkspaceStatus, { label: string; className: string }> = {
-  ACTIVE: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  SUSPENDED: { label: "Suspended", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
+const STATUS_META: Record<WorkspaceStatus, { label: string; variant: StatusBadgeVariant }> = {
+  ACTIVE: { label: "Active", variant: "success" },
+  SUSPENDED: { label: "Suspended", variant: "warning" },
 };
 
 const PLAN_OPTIONS = ["Free", "Basic", "Pro", "Enterprise"];
 const PAGE_SIZE = 25;
 
 function StatusCell({ status }: { status: WorkspaceStatus }) {
-  return <StatusBadge label={STATUS_META[status].label} className={STATUS_META[status].className} />;
+  return <StatusBadge label={STATUS_META[status].label} variant={STATUS_META[status].variant} />;
 }
 
 export default function AdminWorkspacesPage() {

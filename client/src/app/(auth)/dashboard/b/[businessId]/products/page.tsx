@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Package, PlusCircle } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import { Button, buttonVariants } from "@/components/ui/button";
 import SearchInput from "@/components/ui/search-input";
 import {
@@ -52,6 +53,7 @@ function StockCell({ product }: { product: ProductRow }) {
 }
 
 export default function ProductsPage() {
+  usePageTitle("Products");
   const { businessId } = useParams<{ businessId: string }>();
   const router = useRouter();
   const { toast } = useToast();

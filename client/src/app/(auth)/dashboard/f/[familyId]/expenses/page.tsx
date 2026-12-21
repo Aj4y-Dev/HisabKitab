@@ -113,7 +113,7 @@ export default function ExpensesPage() {
     {
       key: "shared",
       header: "Shared",
-      cell: (e) => (e.isShared ? <StatusBadge label="Shared" className="bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent" /> : "—"),
+      cell: (e) => (e.isShared ? <StatusBadge label="Shared" variant="info" /> : "—"),
     },
     { key: "method", header: "Method", cell: (e) => EXPENSE_PAYMENT_METHOD_LABELS[e.paymentMethod] ?? e.paymentMethod },
   ];
@@ -145,7 +145,7 @@ export default function ExpensesPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
-          <SelectTrigger className="w-44"><SelectValue placeholder="All categories" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by category" className="w-44"><SelectValue placeholder="All categories" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All categories</SelectItem>
             {EXPENSE_CATEGORIES.map((c) => (
@@ -154,7 +154,7 @@ export default function ExpensesPage() {
           </SelectContent>
         </Select>
         <Select value={memberFilter} onValueChange={(v) => { setMemberFilter(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue placeholder="All members" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by member" className="w-40"><SelectValue placeholder="All members" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All members</SelectItem>
             {(members ?? []).map((m) => (
@@ -163,7 +163,7 @@ export default function ExpensesPage() {
           </SelectContent>
         </Select>
         <Select value={methodFilter} onValueChange={(v) => { setMethodFilter(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue placeholder="All methods" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by payment method" className="w-40"><SelectValue placeholder="All methods" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All methods</SelectItem>
             {Object.entries(EXPENSE_PAYMENT_METHOD_LABELS).map(([key, label]) => (

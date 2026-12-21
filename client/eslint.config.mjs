@@ -73,6 +73,11 @@ const eslintConfig = defineConfig([
     // Generated/vendored — never hand-edited, never linted.
     "src/api/generated/**",
     "public/mockServiceWorker.js",
+    // Playwright's own output — trace .zips get unpacked here on inspection
+    // and bundle vendored (minified, third-party) JS resources that trip
+    // react-hooks/rules-of-hooks and other rules meant for our own code.
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

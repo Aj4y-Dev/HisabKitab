@@ -2,6 +2,7 @@
 
 import { Users, UserPlus, Activity, Percent, Wallet, TrendingUp, AlertTriangle, Database, ServerCog } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import StatCard from "@/components/ui/stat-card";
 import ChartWrapper from "@/components/ui/chart-wrapper";
 import CardsSkeleton from "@/components/ui/skeleton-cards";
@@ -14,6 +15,7 @@ import { useAdminDashboardStats, useAdminSystemHealth } from "@/features/admin-d
 import { formatMoney } from "@/utils/format";
 
 export default function AdminDashboardPage() {
+  usePageTitle("Dashboard");
   const { can } = useAdminPermissions();
   const canView = can("dashboard", "read");
 
