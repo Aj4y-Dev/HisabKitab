@@ -29,6 +29,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import DataTable, { type DataTableColumn } from "@/components/ui/data-table";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import { useToast } from "@/components/ui/toast";
 import {
   useFamilyBills,
@@ -52,11 +53,11 @@ const STATUS_LABEL: Record<Bill["status"], string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_BADGE: Record<Bill["status"], string> = {
-  PENDING: "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent",
-  OVERDUE: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400",
-  PAID: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
-  CANCELLED: "bg-muted text-muted-foreground",
+const STATUS_BADGE: Record<Bill["status"], StatusBadgeVariant> = {
+  PENDING: "info",
+  OVERDUE: "danger",
+  PAID: "success",
+  CANCELLED: "neutral",
 };
 
 export default function BillsPage() {
@@ -120,7 +121,7 @@ export default function BillsPage() {
       ),
     },
     { key: "paidBy", header: "Paid by", cell: (b) => memberName(b.paidBy) },
-    { key: "status", header: "Status", cell: (b) => <StatusBadge label={STATUS_LABEL[b.status]} className={STATUS_BADGE[b.status]} /> },
+    { key: "status", header: "Status", cell: (b) => <StatusBadge label={STATUS_LABEL[b.status]} variant={STATUS_BADGE[b.status]} /> },
   ];
 
   const calStart = startOfWeek(startOfMonth(calMonth));
@@ -188,7 +189,7 @@ export default function BillsPage() {
               </div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Due {new Date(b.dueDate).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}</span>
-                <StatusBadge label={STATUS_LABEL[b.status]} className={STATUS_BADGE[b.status]} />
+                <StatusBadge label={STATUS_LABEL[b.status]} variant={STATUS_BADGE[b.status]} />
               </div>
               {(b.status === "PENDING" || b.status === "OVERDUE") && (
                 <Button size="sm" variant="outline" onClick={() => setPayTarget(b)}>Mark paid</Button>

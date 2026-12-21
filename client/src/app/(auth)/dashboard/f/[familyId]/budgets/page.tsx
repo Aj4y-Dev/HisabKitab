@@ -123,7 +123,7 @@ export default function BudgetsPage() {
                     {progress && (
                       <StatusBadge
                         label={progress.pace === "over_pace" ? "Over pace" : "On pace"}
-                        className={progress.pace === "over_pace" ? "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400" : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"}
+                        variant={progress.pace === "over_pace" ? "danger" : "success"}
                       />
                     )}
                   </div>

@@ -230,12 +230,13 @@ export default function NewPurchasePage() {
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>Supplier</Label>
+                  <Label htmlFor="purchase-supplier">Supplier</Label>
                   <Button variant="ghost" size="icon-xs" aria-label="New supplier" onClick={() => setQuickCreateOpen(true)}>
                     <UserPlus size={14} />
                   </Button>
                 </div>
                 <Combobox
+                  id="purchase-supplier"
                   value={selectedSupplier ? { value: selectedSupplier.id, label: selectedSupplier.name } : null}
                   onChange={(opt) => setSupplierId(opt?.value ?? null)}
                   loadOptions={loadSupplierOptions}

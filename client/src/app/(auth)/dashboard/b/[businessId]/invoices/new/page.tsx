@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -100,6 +101,7 @@ function lineTotal(line: CartLine): number {
 }
 
 export default function NewSalePage() {
+  usePageTitle("New sale");
   const { businessId } = useParams<{ businessId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -329,7 +331,7 @@ export default function NewSalePage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-20 lg:pb-0">
       <PageHeader title="New sale" description="Ring up a sale and issue the invoice.">
         <Popover>
           <PopoverTrigger asChild>
@@ -433,7 +435,7 @@ export default function NewSalePage() {
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>Customer</Label>
+                  <Label htmlFor="invoice-customer">Customer</Label>
                   <SuspendedGuard>
                     <Button variant="ghost" size="icon-xs" aria-label="New customer" onClick={() => setQuickCreateOpen(true)}>
                       <UserPlus size={14} />
@@ -441,6 +443,7 @@ export default function NewSalePage() {
                   </SuspendedGuard>
                 </div>
                 <Combobox
+                  id="invoice-customer"
                   value={selectedCustomer ? { value: selectedCustomer.id, label: selectedCustomer.name } : null}
                   onChange={(opt) => setCustomerId(opt?.value ?? null)}
                   loadOptions={loadCustomerOptions}
@@ -533,6 +536,22 @@ export default function NewSalePage() {
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      {/* Sticky checkout bar — mobile only. On lg+ the right column's own
+          Payment card is already on-screen next to the cart; below lg it
+          sits beneath a potentially long item list, so the total + primary
+          action stay reachable without scrolling past the whole cart. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] lg:hidden dark:border-dark-border dark:bg-dark-surface">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground dark:text-dark-muted">Total</p>
+          <p className="truncate text-base font-semibold">{formatMoney(grandTotal)}</p>
+        </div>
+        <SuspendedGuard>
+          <Button onClick={handleIssue} loading={createInvoice.isPending} disabled={cart.length === 0}>
+            Issue (F9)
+          </Button>
+        </SuspendedGuard>
       </div>
 
       <Dialog open={quickCreateOpen} onOpenChange={setQuickCreateOpen}>

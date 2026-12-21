@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:routes": "playwright test",
+    "check:badge-contrast": "node scripts/check-status-badge-contrast.mjs",
     "api:fetch-spec": "curl -s http://localhost:4000/api/docs-json -o openapi/tenant-spec.raw.json",
     "api:sanitize-spec": "node scripts/sanitize-openapi.mjs",
     "api:generate": "pnpm run api:sanitize-spec && orval --config orval.config.ts && node scripts/patch-generated-mocks.mjs"
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@next/bundle-analyzer": "^16.5.3",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@tanstack/react-query-devtools": "^5.108.4",

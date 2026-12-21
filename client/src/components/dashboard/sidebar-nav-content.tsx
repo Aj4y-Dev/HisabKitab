@@ -56,7 +56,7 @@ export default function SidebarNavContent({
 
   return (
     <>
-      <nav className="flex-1 px-3 py-6 space-y-1">
+      <nav aria-label="Primary" className="flex-1 px-3 py-6 space-y-1">
         {items.map((item) => {
           const href = item.href(workspace.id);
           const active =

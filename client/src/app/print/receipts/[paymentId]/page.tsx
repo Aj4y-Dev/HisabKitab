@@ -27,7 +27,7 @@ export default function PaymentReceiptPrintPage() {
   const date = new Date(payment.completedAt ?? payment.createdAt);
 
   return (
-    <div className="mx-auto max-w-[210mm] bg-white p-10 text-black print:p-0">
+    <main className="mx-auto max-w-[210mm] bg-white p-10 text-black print:p-0">
       <style>{"@page { size: A4; margin: 15mm; }"}</style>
 
       <div className="mb-6 flex items-center justify-end print:hidden">
@@ -65,6 +65,6 @@ export default function PaymentReceiptPrintPage() {
         <p className="font-semibold">Thank you for your business!</p>
         <p className="mt-1 text-xs text-black/60">This is a system-generated receipt and does not require a signature.</p>
       </footer>
-    </div>
+    </main>
   );
 }

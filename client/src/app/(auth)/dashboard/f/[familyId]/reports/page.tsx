@@ -89,7 +89,7 @@ export default function FamilyReportsPage() {
       </PageHeader>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-        <TabsList>
+        <TabsList className="flex-wrap">
           {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
             <TabsTrigger key={t} value={t}>{TAB_LABEL[t]}</TabsTrigger>
           ))}

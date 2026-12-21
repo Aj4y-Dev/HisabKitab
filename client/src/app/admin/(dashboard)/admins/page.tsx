@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import DataTable, { type DataTableColumn, type DataTableSort } from "@/components/ui/data-table";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import NoViewAccess from "@/components/ui/no-view-access";
 import ReasonConfirmDialog from "@/components/admin/reason-confirm-dialog";
 import Timestamp from "@/components/admin/timestamp";
@@ -27,10 +28,10 @@ import type { AdminAdminRow, AdminAdminRowStatus, AdminRoleName } from "@/api/ad
 import { getErrorMessage } from "@/api/errors";
 import { buildCsv, downloadCsv } from "@/utils/csv";
 
-const STATUS_META: Record<AdminAdminRowStatus, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  pending: { label: "Invited", className: "bg-pale-blue-grey dark:bg-dark-surface-2 text-steel-blue dark:text-sky-accent" },
-  deactivated: { label: "Deactivated", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
+const STATUS_META: Record<AdminAdminRowStatus, { label: string; variant: StatusBadgeVariant }> = {
+  active: { label: "Active", variant: "success" },
+  pending: { label: "Invited", variant: "info" },
+  deactivated: { label: "Deactivated", variant: "danger" },
 };
 
 const ROLE_OPTIONS: AdminRoleName[] = ["SUPER_ADMIN", "SUPPORT", "BILLING", "MODERATOR", "ANALYST"];
@@ -117,7 +118,7 @@ export default function AdminAdminsPage() {
       ),
     },
     { key: "roleName", header: "Role", sortable: true, cell: (a) => ROLE_LABEL[a.roleName] },
-    { key: "status", header: "Status", sortable: true, cell: (a) => <StatusBadge label={STATUS_META[a.status].label} className={STATUS_META[a.status].className} /> },
+    { key: "status", header: "Status", sortable: true, cell: (a) => <StatusBadge label={STATUS_META[a.status].label} variant={STATUS_META[a.status].variant} /> },
     { key: "mfaEnabled", header: "MFA", cell: (a) => (a.mfaEnabled ? <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400" /> : <span className="text-xs text-muted-foreground">Off</span>) },
     { key: "lastLoginAt", header: "Last login", sortable: true, cell: (a) => <Timestamp iso={a.lastLoginAt} /> },
     { key: "createdAt", header: "Created", sortable: true, cell: (a) => <Timestamp iso={a.createdAt} /> },
@@ -143,7 +144,7 @@ export default function AdminAdminsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search by name or email..." />
         <Select value={role} onValueChange={(v) => { setRole(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by role" className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All roles</SelectItem>
             {ROLE_OPTIONS.map((r) => (
@@ -152,7 +153,7 @@ export default function AdminAdminsPage() {
           </SelectContent>
         </Select>
         <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by status" className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="active">Active</SelectItem>

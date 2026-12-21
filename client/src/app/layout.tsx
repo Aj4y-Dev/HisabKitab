@@ -10,9 +10,14 @@ import AppearanceBootstrap from "@/features/settings/components/AppearanceBootst
 import ScenarioToolbarGate from "@/mocks/scenario-toolbar-gate";
 import MockGate from "@/mocks/mock-gate";
 
+// Deny-by-default: almost everything in this app is a private, authenticated
+// workspace (dashboard, admin panel, account-state and billing pages) with
+// no reason to appear in search results — only the (site) route group's own
+// layout explicitly opts back into indexing for the public marketing pages.
 export const metadata: Metadata = {
-  title: "HisabKitab",
-  description: "Business Management System",
+  title: { template: "%s | HisabKitab", default: "HisabKitab" },
+  description: "Business and family budgeting, built for how Nepal actually keeps a khata.",
+  robots: { index: false, follow: false },
 };
 
 const geist = Geist({ subsets: ["latin"] });

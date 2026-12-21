@@ -72,7 +72,7 @@ export default function AdminBusinessDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge
             label={business.status === "ACTIVE" ? "Active" : "Suspended"}
-            className={business.status === "ACTIVE" ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold"}
+            variant={business.status === "ACTIVE" ? "success" : "warning"}
           />
           <AuditHistoryLink targetType="workspace" targetId={business.id} />
           {business.status === "ACTIVE" && canSuspend && (

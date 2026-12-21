@@ -32,6 +32,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import StatCard from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,6 +64,7 @@ function budgetBarColor(status: "green" | "amber" | "red") {
 }
 
 export default function FamilyDashboardPage() {
+  usePageTitle("Overview");
   const { familyId } = useParams<{ familyId: string }>();
   const router = useRouter();
   const { toast } = useToast();
@@ -142,7 +144,7 @@ export default function FamilyDashboardPage() {
             {dashboard.ownGoals.length === 0 ? <p className="text-sm text-muted-foreground">No goals of your own yet.</p> : dashboard.ownGoals.map((g) => (
               <div key={g.id}>
                 <div className="mb-1 flex items-center justify-between text-sm"><span className="font-medium">{g.name}</span><span className="text-muted-foreground">{g.percent}%</span></div>
-                <Progress value={Math.min(100, g.percent)} />
+                <Progress value={Math.min(100, g.percent)} aria-label={`${g.name}: ${g.percent}% saved`} />
               </div>
             ))}
           </CardContent>
@@ -153,7 +155,7 @@ export default function FamilyDashboardPage() {
             {dashboard.sharedGoals.length === 0 ? <p className="text-sm text-muted-foreground">No shared goals yet.</p> : dashboard.sharedGoals.map((g) => (
               <div key={g.id}>
                 <div className="mb-1 flex items-center justify-between text-sm"><span className="font-medium">{g.name}</span><span className="text-muted-foreground">{g.percent}%</span></div>
-                <Progress value={Math.min(100, g.percent)} />
+                <Progress value={Math.min(100, g.percent)} aria-label={`${g.name}: ${g.percent}% saved`} />
               </div>
             ))}
           </CardContent>
@@ -324,7 +326,7 @@ export default function FamilyDashboardPage() {
                     <div>
                       <p className={`flex items-center gap-1.5 text-sm font-medium ${b.isOverdue ? "text-red-600 dark:text-red-400" : "text-charcoal dark:text-dark-text"}`}>
                         {b.name}
-                        {b.isOverdue && <StatusBadge label="Overdue" className="bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400" />}
+                        {b.isOverdue && <StatusBadge label="Overdue" variant="danger" />}
                       </p>
                       <p className="text-xs text-muted-foreground">Due {new Date(b.dueDate).toLocaleDateString("en-US", { day: "numeric", month: "short" })} · {formatMoney(b.amount)}</p>
                     </div>
@@ -356,7 +358,7 @@ export default function FamilyDashboardPage() {
                   <span className="font-medium text-charcoal dark:text-dark-text">{b.category}</span>
                   <span className="text-muted-foreground">{Math.round(b.percent)}%</span>
                 </div>
-                <Progress value={Math.min(100, b.percent)} indicatorClassName={budgetBarColor(b.status)} />
+                <Progress value={Math.min(100, b.percent)} indicatorClassName={budgetBarColor(b.status)} aria-label={`${b.category} budget: ${Math.round(b.percent)}% used`} />
               </div>
             ))}
           </CardContent>
@@ -371,7 +373,7 @@ export default function FamilyDashboardPage() {
                   <span className="font-medium text-charcoal dark:text-dark-text">{g.name}</span>
                   <span className="text-muted-foreground">{g.percent}%</span>
                 </div>
-                <Progress value={Math.min(100, g.percent)} indicatorClassName="bg-steel-blue dark:bg-sky-accent" />
+                <Progress value={Math.min(100, g.percent)} indicatorClassName="bg-steel-blue dark:bg-sky-accent" aria-label={`${g.name}: ${g.percent}% saved`} />
               </div>
             ))}
           </CardContent>
@@ -388,7 +390,7 @@ export default function FamilyDashboardPage() {
                   <div className="flex items-center gap-2">
                     <StatusBadge
                       label={t.type === "income" ? "In" : "Out"}
-                      className={t.type === "income" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent"}
+                      variant={t.type === "income" ? "success" : "info"}
                     />
                     <div>
                       <p className="font-medium text-charcoal dark:text-dark-text">{t.label}</p>

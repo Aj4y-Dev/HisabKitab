@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import NoViewAccess from "@/components/ui/no-view-access";
 import ErrorState from "@/components/ui/error-state";
 import CardsSkeleton from "@/components/ui/skeleton-cards";
@@ -20,11 +21,11 @@ import { useAdminJobsList, useAdminJobRuns, useAdminRunJob } from "@/features/ad
 import { getErrorMessage } from "@/api/errors";
 import type { AdminJobRow, AdminJobRunRow, AdminJobRunStatus } from "@/api/admin-types";
 
-const RUN_STATUS_META: Record<AdminJobRunStatus, { label: string; className: string }> = {
-  RUNNING: { label: "Running", className: "bg-pale-blue-grey dark:bg-dark-surface-2 text-steel-blue dark:text-sky-accent" },
-  SUCCESS: { label: "Success", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  FAILED: { label: "Failed", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
-  SKIPPED: { label: "Skipped", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
+const RUN_STATUS_META: Record<AdminJobRunStatus, { label: string; variant: StatusBadgeVariant }> = {
+  RUNNING: { label: "Running", variant: "info" },
+  SUCCESS: { label: "Success", variant: "success" },
+  FAILED: { label: "Failed", variant: "danger" },
+  SKIPPED: { label: "Skipped", variant: "warning" },
 };
 
 function durationLabel(startedAt: string, finishedAt: string | null): string {
@@ -113,7 +114,7 @@ export default function AdminSystemPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       {stale && (
-                        <StatusBadge label="Stale" className="bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" />
+                        <StatusBadge label="Stale" variant="danger" />
                       )}
                       <Button size="sm" variant="outline" onClick={() => setHistoryTarget(job)}>History</Button>
                       {canRun && (
@@ -127,7 +128,7 @@ export default function AdminSystemPage() {
 
                   {run && (
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/30 p-3 text-sm dark:border-dark-border">
-                      {runStatusMeta && <StatusBadge label={runStatusMeta.label} className={runStatusMeta.className} />}
+                      {runStatusMeta && <StatusBadge label={runStatusMeta.label} variant={runStatusMeta.variant} />}
                       <span className="text-muted-foreground dark:text-dark-muted">Started <Timestamp iso={run.startedAt} /></span>
                       <span className="text-muted-foreground dark:text-dark-muted">Duration {durationLabel(run.startedAt, run.finishedAt)}</span>
                       <span className="text-muted-foreground dark:text-dark-muted">{run.rowsAffected ?? "—"} rows affected</span>
@@ -188,7 +189,7 @@ function RunJobDialog({ job, onClose }: { job: AdminJobRow; onClose: () => void 
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader><DialogTitle>Run {job.name}</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-4">
           {job.supportsDryRun && !dryRunResult && (
@@ -241,7 +242,7 @@ function JobHistoryDialog({ job, onClose }: { job: AdminJobRow; onClose: () => v
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>Run history — {job.name}</DialogTitle></DialogHeader>
         {isLoading ? (
           <p className="text-sm text-muted-foreground dark:text-dark-muted">Loading…</p>
@@ -253,7 +254,7 @@ function JobHistoryDialog({ job, onClose }: { job: AdminJobRow; onClose: () => v
               const meta = RUN_STATUS_META[run.status];
               return (
                 <div key={`${job.name}-${run.startedAt}`} className="flex flex-wrap items-center gap-3 border-b border-border pb-2 text-sm last:border-0 dark:border-dark-border">
-                  <StatusBadge label={meta.label} className={meta.className} />
+                  <StatusBadge label={meta.label} variant={meta.variant} />
                   <Timestamp iso={run.startedAt} className="text-xs text-muted-foreground dark:text-dark-muted" />
                   <span className="text-xs text-muted-foreground dark:text-dark-muted">{durationLabel(run.startedAt, run.finishedAt)}</span>
                   <span className="text-xs text-muted-foreground dark:text-dark-muted">{run.rowsAffected ?? "—"} rows</span>

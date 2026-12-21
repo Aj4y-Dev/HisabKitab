@@ -6,6 +6,7 @@ import { Printer, Receipt, RotateCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import EmptyState from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import { usePaymentHistory, useCheckPaymentStatus, useInvalidateBilling } from "@/features/billing/hooks";
@@ -14,12 +15,12 @@ import { formatMoney } from "@/utils/format";
 import type { PaymentStatus } from "@/api/manual-types";
 
 const GATEWAY_LABEL: Record<string, string> = { ESEWA: "eSewa", KHALTI: "Khalti" };
-const STATUS_BADGE: Record<PaymentStatus, { label: string; className: string }> = {
-  completed: { label: "Completed", className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400" },
-  pending: { label: "Pending", className: "bg-marigold-light text-marigold-dark dark:bg-marigold/15 dark:text-marigold" },
-  failed: { label: "Failed", className: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400" },
-  expired: { label: "Expired", className: "bg-muted text-muted-foreground" },
-  refunded: { label: "Refunded", className: "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent" },
+const STATUS_BADGE: Record<PaymentStatus, { label: string; variant: StatusBadgeVariant }> = {
+  completed: { label: "Completed", variant: "success" },
+  pending: { label: "Pending", variant: "warning" },
+  failed: { label: "Failed", variant: "danger" },
+  expired: { label: "Expired", variant: "neutral" },
+  refunded: { label: "Refunded", variant: "info" },
 };
 
 const PAGE_SIZE = 8;
@@ -62,7 +63,55 @@ export default function PaymentHistory() {
         ) : payments.length === 0 ? (
           <EmptyState icon={Receipt} title="No payments yet" description="Your payment history will appear here once you upgrade." />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Card layout — below sm, matching DataTable's responsive pattern
+                so a dense multi-column table doesn't get squeezed on mobile. */}
+            <div className="flex flex-col gap-2.5 sm:hidden">
+              {payments.map((p) => (
+                <div key={p.id} className="rounded-xl border border-border bg-card p-3.5 dark:border-dark-border">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{p.planName} · <span className="capitalize text-muted-foreground">{p.billingCycle}</span></p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(p.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-right text-sm font-semibold tabular-nums">{formatMoney(p.amount)}</p>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <StatusBadge label={STATUS_BADGE[p.status].label} variant={STATUS_BADGE[p.status].variant} />
+                    <p className="min-w-0 truncate text-xs text-muted-foreground">
+                      {GATEWAY_LABEL[p.gateway] ?? p.gateway} · <span className="font-mono">{p.orderId}</span>
+                    </p>
+                  </div>
+                  {(p.status === "pending" || p.status === "completed") && (
+                    <div className="mt-2.5 flex justify-end">
+                      {p.status === "pending" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          loading={checkStatus.isPending}
+                          onClick={() => handleCheckStatus(p.id)}
+                        >
+                          <RotateCw size={13} />
+                          Check status
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href={`/print/receipts/${p.id}`} target="_blank">
+                            <Printer size={13} />
+                            View receipt
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Table layout — sm and up */}
+            <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground dark:border-dark-border">
@@ -85,7 +134,7 @@ export default function PaymentHistory() {
                     <td className="py-2.5 pr-3">{GATEWAY_LABEL[p.gateway] ?? p.gateway}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatMoney(p.amount)}</td>
                     <td className="py-2.5 pr-3">
-                      <StatusBadge label={STATUS_BADGE[p.status].label} className={STATUS_BADGE[p.status].className} />
+                      <StatusBadge label={STATUS_BADGE[p.status].label} variant={STATUS_BADGE[p.status].variant} />
                     </td>
                     <td className="py-2.5 pr-3 font-mono text-xs text-muted-foreground">{p.orderId}</td>
                     <td className="py-2.5 text-right">
@@ -114,7 +163,8 @@ export default function PaymentHistory() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
 
         {totalPages > 1 && (

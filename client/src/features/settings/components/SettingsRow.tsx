@@ -7,7 +7,7 @@ interface SettingsRowProps {
   /** Render children stacked full-width (e.g. for a text input row) instead
    * of as a right-aligned control. */
   stacked?: boolean;
-  /** Stacked rows only — id of the single form control `children` renders, so the label is programmatically associated with it (not just visually adjacent). */
+  /** id of the single form control `children` renders, so the label is programmatically associated with it (not just visually adjacent) in both the stacked and side-by-side layouts. */
   htmlFor?: string;
 }
 
@@ -37,7 +37,7 @@ export default function SettingsRow({
   return (
     <div className="settings-row flex flex-col gap-3 border-b border-border p-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-foreground">{label}</p>
+        <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">{label}</label>
         {helperText && (
           <p className="mt-0.5 text-sm text-muted-foreground">{helperText}</p>
         )}

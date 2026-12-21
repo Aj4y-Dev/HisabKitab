@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { Slot } from "radix-ui"
 import {
   Controller,
   FormProvider,
@@ -98,11 +99,16 @@ function FormLabel({
   )
 }
 
-function FormControl({ ...props }: React.ComponentProps<"div">) {
+function FormControl({ ...props }: React.ComponentProps<typeof Slot.Root>) {
   const { error, formItemId, formDescriptionId, formMessageId } =
     useFormField()
+  // Slot merges these onto the one real form control rendered inside
+  // (Input/Select/Textarea/…) instead of a wrapping `<div>` — a wrapping
+  // div's id is useless to `FormLabel`'s `htmlFor`, since a label can only
+  // associate with an actual form control, not a div. A bare div here
+  // silently broke that association for every field in the app.
   return (
-    <div
+    <Slot.Root
       data-slot="form-control"
       id={formItemId}
       aria-describedby={

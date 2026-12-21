@@ -119,7 +119,7 @@ function LedgerCard() {
             </div>
             <span
               className={`text-sm font-semibold tabular-nums ${
-                row.value < 0 ? "text-red-500" : "text-navy"
+                row.value < 0 ? "text-red-600" : "text-navy"
               }`}
             >
               {row.value < 0 ? "-" : "+"}Rs{" "}
@@ -161,7 +161,11 @@ export default function Hero() {
     show: {
       opacity: 1,
       y: 0,
-      transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const },
+      // staggerChildren above already goes to 0 under reduced motion, but
+      // each child's OWN 0.5s fade was still running regardless — axe's
+      // color-contrast check could catch a child mid-fade (a real,
+      // reproducible flake on this exact element, not test noise).
+      transition: reduceMotion ? { duration: 0 } : { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const },
     },
   };
 

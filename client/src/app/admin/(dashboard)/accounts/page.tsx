@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Users, Download } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/ui/search-input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import DataTable, { type DataTableColumn, type DataTableSort } from "@/components/ui/data-table";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import NoViewAccess from "@/components/ui/no-view-access";
 import Timestamp from "@/components/admin/timestamp";
 import { useAdminPermissions } from "@/features/admin-permissions/use-admin-permissions";
@@ -16,16 +18,17 @@ import { useAdminAccountsList } from "@/features/admin-accounts/hooks";
 import type { AdminAccountRow, AccountStatus } from "@/api/admin-types";
 import { buildCsv, downloadCsv } from "@/utils/csv";
 
-const STATUS_META: Record<AccountStatus, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  suspended: { label: "Suspended", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
-  deleted: { label: "Deleted", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
+const STATUS_META: Record<AccountStatus, { label: string; variant: StatusBadgeVariant }> = {
+  active: { label: "Active", variant: "success" },
+  suspended: { label: "Suspended", variant: "warning" },
+  deleted: { label: "Deleted", variant: "danger" },
 };
 
 const PLAN_OPTIONS = ["Free", "Basic", "Pro", "Enterprise"];
 const PAGE_SIZE = 25;
 
 export default function AdminAccountsPage() {
+  usePageTitle("Accounts");
   const router = useRouter();
   const { can } = useAdminPermissions();
   const canView = can("accounts", "list");
@@ -88,7 +91,7 @@ export default function AdminAccountsPage() {
       key: "status",
       header: "Status",
       sortable: true,
-      cell: (a) => <StatusBadge label={STATUS_META[a.status].label} className={STATUS_META[a.status].className} />,
+      cell: (a) => <StatusBadge label={STATUS_META[a.status].label} variant={STATUS_META[a.status].variant} />,
     },
     { key: "createdAt", header: "Created", sortable: true, cell: (a) => <Timestamp iso={a.createdAt} /> },
     { key: "lastLoginAt", header: "Last login", sortable: true, cell: (a) => <Timestamp iso={a.lastLoginAt} /> },
@@ -106,7 +109,7 @@ export default function AdminAccountsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search by name, email, or phone..." />
         <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by status" className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="active">Active</SelectItem>
@@ -115,7 +118,7 @@ export default function AdminAccountsPage() {
           </SelectContent>
         </Select>
         <Select value={planName} onValueChange={(v) => { setPlanName(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by plan" className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All plans</SelectItem>
             {PLAN_OPTIONS.map((p) => (
@@ -146,7 +149,7 @@ export default function AdminAccountsPage() {
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <p className="font-medium text-charcoal dark:text-dark-text">{a.fullName}</p>
-              <StatusBadge label={STATUS_META[a.status].label} className={STATUS_META[a.status].className} />
+              <StatusBadge label={STATUS_META[a.status].label} variant={STATUS_META[a.status].variant} />
             </div>
             <p className="text-xs text-muted-foreground dark:text-dark-muted">{a.email}</p>
             <div className="flex items-center justify-between text-sm">

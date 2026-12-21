@@ -32,7 +32,7 @@ export default function AdminSidebarNavContent({
   }
 
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-6">
+    <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-6">
       {ADMIN_NAV.map((section) => {
         const items = section.items.filter((item) => !item.resource || canAny(item.resource));
         if (items.length === 0) return null;
@@ -51,6 +51,7 @@ export default function AdminSidebarNavContent({
                   <Link
                     key={item.label}
                     href={item.href}
+                    prefetch={item.prefetch}
                     onClick={onNavigate}
                     title={collapsed ? item.label : undefined}
                     aria-current={active ? "page" : undefined}

@@ -303,6 +303,7 @@ export default function ProductForm({
                       <Input
                         {...field}
                         id="barcode-input"
+                        aria-label="Barcode"
                         placeholder="Scan or type barcode"
                       />
                     </FormControl>
@@ -382,7 +383,7 @@ export default function ProductForm({
           </div>
           <div className="rounded-lg border border-border bg-pale-blue-grey/50 px-4 py-3 text-sm dark:border-dark-border dark:bg-dark-surface-2">
             Margin: <span className="font-semibold">{formatMoney(marginAmount)}</span>{" "}
-            <span className={marginPercent >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500 dark:text-red-400"}>
+            <span className={marginPercent >= 0 ? "text-emerald-800 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>
               ({marginPercent}%)
             </span>
           </div>
@@ -438,6 +439,7 @@ export default function ProductForm({
             name="status"
             render={({ field }) => (
               <FormItem className="max-w-xs">
+                <FormLabel>Status</FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger className="w-full">

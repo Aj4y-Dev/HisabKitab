@@ -65,7 +65,7 @@ const item: Variants = {
 
 function TestimonialCard({ t }: { t: (typeof testimonials)[number] }) {
   return (
-    <div className="flex w-[260px] shrink-0 flex-col rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-sm sm:w-[320px] sm:p-6 lg:w-[360px]">
+    <div className="flex w-[260px] shrink-0 flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:w-[320px] sm:p-6 lg:w-[360px]">
       <div className="flex items-center gap-1">
         {Array.from({ length: 5 }).map((_, i) => (
           <Star
@@ -73,27 +73,27 @@ function TestimonialCard({ t }: { t: (typeof testimonials)[number] }) {
             size={14}
             className={
               i < t.rating
-                ? "fill-[#f5a623] text-[#f5a623]"
-                : "fill-[#e8edf5] text-[#e8edf5]"
+                ? "fill-marigold text-marigold"
+                : "fill-pale-blue-grey text-pale-blue-grey"
             }
           />
         ))}
       </div>
 
-      <p className="mt-4 flex-1 text-sm leading-relaxed text-[#2d2d2d]/85">
+      <p className="mt-4 flex-1 text-sm leading-relaxed text-charcoal/85">
         &quot;{t.quote}&quot;
       </p>
 
-      <div className="mt-5 flex items-center gap-3 border-t border-[#e5e7eb] pt-4">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a2b4a] text-sm font-semibold text-white">
+      <div className="mt-5 flex items-center gap-3 border-t border-gray-200 pt-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-dark text-sm font-semibold text-white">
           {t.name.charAt(0)}
         </span>
         <div>
-          <p className="flex items-center gap-1 text-sm font-semibold text-[#1a2b4a]">
+          <p className="flex items-center gap-1 text-sm font-semibold text-navy-dark">
             {t.name}
-            <BadgeCheck size={14} className="text-[#f5a623]" />
+            <BadgeCheck size={14} className="text-marigold" />
           </p>
-          <p className="text-xs text-[#6b7280]">{t.business}</p>
+          <p className="text-xs text-gray-500">{t.business}</p>
         </div>
       </div>
     </div>
@@ -112,7 +112,7 @@ export default function Testimonials() {
   const [paused, setPaused] = useState(false);
 
   return (
-    <section className="overflow-hidden bg-[#e8edf5]/40 py-14 sm:py-20 lg:py-28">
+    <section className="overflow-hidden bg-pale-blue-grey/40 py-14 sm:py-20 lg:py-28">
       <style>{`
         @keyframes hk-marquee-left {
           from { transform: translateX(0); }
@@ -145,21 +145,21 @@ export default function Testimonials() {
       >
         <motion.span
           variants={item}
-          className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white px-3 py-1 text-xs font-medium text-[#1a2b4a]"
+          className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-navy-dark"
         >
           Testimonials
         </motion.span>
 
         <motion.h2
           variants={item}
-          className="mt-5 text-3xl font-bold tracking-tight text-[#1a2b4a] sm:text-4xl"
+          className="mt-5 text-3xl font-bold tracking-tight text-navy-dark sm:text-4xl"
         >
           Hear from our trusted business owners
         </motion.h2>
 
         <motion.p
           variants={item}
-          className="mt-4 text-lg leading-relaxed text-[#2d2d2d]/80"
+          className="mt-4 text-lg leading-relaxed text-charcoal/80"
         >
           Real shops, real khatas, real time saved every single day.
         </motion.p>
@@ -168,7 +168,7 @@ export default function Testimonials() {
           variants={item}
           onClick={() => setPaused((p) => !p)}
           aria-pressed={paused}
-          className="mx-auto mt-5 flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white px-4 py-2 text-xs font-medium text-[#1a2b4a] transition-colors hover:bg-[#e8edf5]"
+          className="mx-auto mt-5 flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-navy-dark transition-colors hover:bg-pale-blue-grey"
         >
           {paused ? <Play size={13} /> : <Pause size={13} />}
           {paused ? "Resume scrolling" : "Pause scrolling"}

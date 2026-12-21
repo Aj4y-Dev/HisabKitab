@@ -24,9 +24,9 @@ function KpiCard({
 }) {
   const toneClasses: Record<string, string> = {
     blue: "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent",
-    green: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+    green: "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400",
     marigold: "bg-marigold-light/40 text-marigold-dark dark:bg-marigold/20 dark:text-marigold",
-    red: "bg-red-50 text-red-500 dark:bg-red-500/15 dark:text-red-400",
+    red: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400",
   };
 
   const content = (
@@ -39,8 +39,8 @@ function KpiCard({
           <span
             className={`flex items-center gap-0.5 text-xs font-semibold ${
               change.percent >= 0
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-red-500 dark:text-red-400"
+                ? "text-emerald-800 dark:text-emerald-400"
+                : "text-red-700 dark:text-red-400"
             }`}
           >
             {change.percent >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
@@ -76,7 +76,7 @@ function CashCreditCard({ cash, credit }: { cash: number; credit: number }) {
 
   return (
     <div className="rounded-xl border border-border bg-white p-4 dark:border-dark-border dark:bg-dark-surface">
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400">
         <Banknote size={18} />
       </div>
       <div className="mt-3 flex items-end justify-between gap-2">

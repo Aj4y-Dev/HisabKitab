@@ -13,6 +13,7 @@ import CardsSkeleton from "@/components/ui/skeleton-cards";
 import { Skeleton } from "@/components/ui/skeleton";
 import SuspendedGuard from "@/components/ui/suspended-guard";
 import { useDashboardSummary, useSetupChecklist } from "@/features/dashboard/hooks";
+import { usePageTitle } from "@/lib/use-page-title";
 import { usePermissions } from "@/features/permissions/use-permissions";
 import KpiRow, { KpiRowSkeleton } from "@/features/dashboard/components/kpi-row";
 import SalesTrendCard from "@/features/dashboard/components/sales-trend-card";
@@ -31,6 +32,7 @@ const DASHBOARD_PRESETS = [
 ];
 
 export default function BusinessOverviewPage() {
+  usePageTitle("Overview");
   const { businessId } = useParams<{ businessId: string }>();
   const [range, setRange] = useState<DateRange>(() => DASHBOARD_PRESETS[0].getRange());
 

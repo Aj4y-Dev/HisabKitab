@@ -13,7 +13,7 @@ export default function AccountDeletedPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <AuthCard>
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 dark:bg-red-400/10">
             <Trash2
@@ -61,7 +61,7 @@ export default function AccountDeletedPage() {
             Back to login
           </Link>
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

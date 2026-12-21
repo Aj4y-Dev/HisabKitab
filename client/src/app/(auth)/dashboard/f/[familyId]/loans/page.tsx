@@ -73,7 +73,7 @@ export default function LoansPage() {
       cell: (l) => (
         <StatusBadge
           label={l.status === "CLOSED" ? "Closed" : l.status === "DEFAULTED" ? "Defaulted" : "Active"}
-          className={l.status === "CLOSED" ? "bg-muted text-muted-foreground" : l.status === "DEFAULTED" ? "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400" : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"}
+          variant={l.status === "CLOSED" ? "neutral" : l.status === "DEFAULTED" ? "danger" : "success"}
         />
       ),
     },

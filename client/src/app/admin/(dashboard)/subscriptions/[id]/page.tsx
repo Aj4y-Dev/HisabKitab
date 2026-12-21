@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import DatePicker from "@/components/ui/date-picker";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import DetailSkeleton from "@/components/ui/skeleton-detail";
 import ErrorState from "@/components/ui/error-state";
 import EmptyState from "@/components/ui/empty-state";
@@ -26,11 +27,11 @@ import { formatMoney } from "@/utils/format";
 import { getErrorMessage } from "@/api/errors";
 import type { SubscriptionStatus, AdminSubscriptionEvent } from "@/api/admin-types";
 
-const STATUS_META: Record<SubscriptionStatus, { label: string; className: string }> = {
-  trial: { label: "Trial", className: "bg-pale-blue-grey dark:bg-dark-surface-2 text-steel-blue dark:text-sky-accent" },
-  active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  expired: { label: "Expired", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
-  cancelled: { label: "Cancelled", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
+const STATUS_META: Record<SubscriptionStatus, { label: string; variant: StatusBadgeVariant }> = {
+  trial: { label: "Trial", variant: "info" },
+  active: { label: "Active", variant: "success" },
+  expired: { label: "Expired", variant: "warning" },
+  cancelled: { label: "Cancelled", variant: "danger" },
 };
 const PLAN_OPTIONS = ["Free", "Basic", "Pro", "Enterprise"];
 const MAX_TRIAL_DAYS = 90;
@@ -148,7 +149,7 @@ export default function AdminSubscriptionDetailPage() {
 
       <PageHeader title={sub.accountEmail} description={`Subscription ${sub.id}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge label={statusMeta.label} className={statusMeta.className} />
+          <StatusBadge label={statusMeta.label} variant={statusMeta.variant} />
           <AuditHistoryLink targetType="subscription" targetId={sub.id} />
           {canOverride && (
             <Button size="sm" variant="outline" onClick={() => { setOverridePlan(sub.planName); setOverrideExpiry(new Date(sub.expiresAt)); setOverrideOpen(true); }}>

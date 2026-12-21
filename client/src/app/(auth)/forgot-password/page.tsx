@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
 
-      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <Link
           href="/login"
           className="absolute left-6 top-6 flex items-center gap-1.5 text-sm font-medium text-muted-text transition-colors hover:text-steel-blue dark:text-dark-muted dark:hover:text-sky-accent"
@@ -143,7 +143,7 @@ export default function ForgotPasswordPage() {
             </>
           )}
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

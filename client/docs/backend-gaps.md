@@ -47,6 +47,52 @@ nullable-field type #11) — is now fully real and e2e-tested. The
 `""`-instead-of-`null` counterparts can both be retired once the
 client regenerates against the real spec.
 
+### Quick-reference table
+
+"Status" here means confirmed real against the backend's own code/docs — none of this has been verified through an actual live integration run yet, since the frontend is still mock-first end to end. `n/a` rows were never real gaps (a deliberate UI scope note). Full context for every row is in its numbered section below.
+
+| # | Title | Priority | Status |
+|---|---|---|---|
+| 1 | Public plans listing | Low | done in backend |
+| 2 | Staff invite flow | Low | done in backend |
+| 3 | Permission catalog + effective permissions | Low | done in backend |
+| 4 | Supplier ledger | Low | done in backend |
+| 5 | Flat stock-transactions endpoint | Low | done in backend |
+| 6 | Family member `accountId` should be optional | Low | done in backend |
+| 7 | Business settings: VAT/tax + invoice prefix fields | Low | done in backend |
+| 8 | Notification preferences — channel matrix hidden | N/A | n/a |
+| 9 | Family expense split — equal only | N/A | n/a |
+| 10 | Missing Swagger response types (`@ApiResponse` gap) | Low | done in backend |
+| 11 | Nullable fields typed as required strings | Low | done in backend |
+| 12 | Customer list is not paginated (note, not a gap) | N/A | n/a |
+| 13 | Business overview dashboard aggregate | Low | done in backend |
+| 14 | Stock movements CSV export (superseded by #17/#18) | Low | open |
+| 15 | Bulk "create purchase" from low/out-of-stock selection | Medium | open |
+| 16 | Product delete doesn't check for history | Low | done in backend |
+| 17 | Feature flags not exposed on GET /subscription/me | Low | done in backend |
+| 18 | Stock movements CSV export is built client-side | Low | open |
+| 19 | CreateInvoiceDto has no line items at all | Low | done in backend |
+| 20 | Invoice has no amountPaid/due, and Customer has no lastActivity | Low | done in backend |
+| 21 | Recording a payment against a specific invoice has no documented link | Low | done in backend |
+| 22 | Invoice cancellation side effects aren't documented anywhere | Low | done in backend |
+| 23 | CreatePurchaseDto has no line items at all | Low | done in backend |
+| 24 | No reports aggregate endpoint exists | Low | done in backend |
+| 25 | No endpoint for editing a staff member's permissions | Low | done in backend |
+| 26 | Business has no VAT-registered toggle | Low | done in backend |
+| 27 | IRD-compliant invoicing (future, not built) | Low | open |
+| 28 | Family member role permissions + `privacyMode` enforcement | Low | done in backend |
+| 29 | Family overview dashboard aggregate | Low | done in backend |
+| 30 | "Invite to link account" has no real endpoint | Low | done in backend |
+| 31 | "Add every month" recurring-income reminder has no real endpoint | Medium | open |
+| 32 | `MarkBillPaidDto` is missing the mark-paid dialog's fields | Low | done in backend |
+| 33 | Billing: checkout/check-status responses are untyped, and payment history + scheduled downgrade have no endpoint at all | Low | done in backend |
+| 34 | Family member invite should use the same token flow as staff invites | Low | done in backend |
+| 35 | Global search has no endpoint | Low | done in backend |
+| 36 | `GET /auth/sessions` doesn't flag the caller's own session | Low | done in backend |
+| 37 | No account-level security/activity-log endpoint | Low | done in backend |
+| 38 | No tenant self-service "delete account" endpoint | Low | done in backend |
+| 39 | `GET /businesses` / `GET /families` don't say what role the caller holds | Low | done in backend |
+
 ## 1. Public plans listing — DONE (2026-12-10)
 
 `GET /plans` is live, matching the contract below exactly except: `slug`

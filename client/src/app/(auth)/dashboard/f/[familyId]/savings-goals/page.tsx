@@ -92,11 +92,11 @@ export default function SavingsGoalsPage() {
                     </div>
                     <StatusBadge
                       label={STATUS_LABEL[goal.status]}
-                      className={
-                        goal.status === "COMPLETED" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
-                        : goal.status === "PAUSED" ? "bg-marigold-light text-marigold-dark dark:bg-marigold/20 dark:text-marigold"
-                        : goal.status === "CANCELLED" ? "bg-muted text-muted-foreground"
-                        : "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent"
+                      variant={
+                        goal.status === "COMPLETED" ? "success"
+                        : goal.status === "PAUSED" ? "warning"
+                        : goal.status === "CANCELLED" ? "neutral"
+                        : "info"
                       }
                     />
                   </div>

@@ -74,7 +74,7 @@ export default function AdminPlansPage() {
                   <CardTitle>{plan.name}</CardTitle>
                   <StatusBadge
                     label={plan.isActive ? "Active" : "Deactivated"}
-                    className={plan.isActive ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400"}
+                    variant={plan.isActive ? "success" : "danger"}
                   />
                 </div>
               </CardHeader>
@@ -292,7 +292,7 @@ function EditPlanDialog({ plan, onClose }: { plan: AdminPlanRow; onClose: () => 
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>Edit {plan.name}</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">

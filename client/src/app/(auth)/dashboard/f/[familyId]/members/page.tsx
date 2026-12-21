@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import EmptyState from "@/components/ui/empty-state";
@@ -37,10 +38,10 @@ function initials(name: string): string {
   return (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "");
 }
 
-const ROLE_BADGE: Record<string, string> = {
-  admin: "bg-marigold-light text-marigold-dark dark:bg-marigold/20 dark:text-marigold",
-  adult: "bg-pale-blue-grey text-steel-blue dark:bg-dark-surface-2 dark:text-sky-accent",
-  child: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+const ROLE_BADGE: Record<string, StatusBadgeVariant> = {
+  admin: "warning",
+  adult: "info",
+  child: "success",
 };
 
 export default function MembersPage() {
@@ -118,14 +119,14 @@ export default function MembersPage() {
                       <p className="text-xs text-muted-foreground">{MEMBER_RELATIONSHIP_LABELS[member.relationship as keyof typeof MEMBER_RELATIONSHIP_LABELS] ?? member.relationship}</p>
                     </div>
                   </div>
-                  <StatusBadge label={MEMBER_ROLE_LABELS[member.role as keyof typeof MEMBER_ROLE_LABELS] ?? member.role} className={ROLE_BADGE[member.role] ?? ROLE_BADGE.adult} />
+                  <StatusBadge label={MEMBER_ROLE_LABELS[member.role as keyof typeof MEMBER_ROLE_LABELS] ?? member.role} variant={ROLE_BADGE[member.role] ?? ROLE_BADGE.adult} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   {member.account_id ? (
-                    <StatusBadge label="Linked account" className="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400" />
+                    <StatusBadge label="Linked account" variant="success" />
                   ) : (
-                    <StatusBadge label="No login" className="bg-muted text-muted-foreground" />
+                    <StatusBadge label="No login" variant="neutral" />
                   )}
                 </div>
 

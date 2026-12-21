@@ -91,21 +91,21 @@ export default function ContactPage() {
         >
           <motion.span
             variants={item}
-            className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-[#e8edf5] px-3 py-1 text-xs font-medium text-[#1a2b4a]"
+            className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-pale-blue-grey px-3 py-1 text-xs font-medium text-navy-dark"
           >
             Contact Us
           </motion.span>
 
           <motion.h1
             variants={item}
-            className="mt-5 text-3xl font-bold tracking-tight text-[#1a2b4a] sm:text-4xl"
+            className="mt-5 text-3xl font-bold tracking-tight text-navy-dark sm:text-4xl"
           >
             Get in touch with our team
           </motion.h1>
 
           <motion.p
             variants={item}
-            className="mt-4 text-lg leading-relaxed text-[#2d2d2d]/80"
+            className="mt-4 text-lg leading-relaxed text-charcoal/80"
           >
             Have a question about HisabKitab, need help setting up your
             business, or want to report an issue? Send us a message and
@@ -121,7 +121,7 @@ export default function ContactPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-sm sm:p-8"
+            className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8"
           >
             {status === "success" ? (
               <motion.div
@@ -130,13 +130,13 @@ export default function ContactPage() {
                 transition={{ duration: 0.35 }}
                 className="flex flex-col items-center justify-center py-12 text-center"
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f5a623]/15">
-                  <CheckCircle2 size={28} className="text-[#d88c0f]" />
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-marigold/15">
+                  <CheckCircle2 size={28} className="text-marigold-dark" />
                 </span>
-                <h3 className="mt-5 text-xl font-semibold text-[#1a2b4a]">
+                <h3 className="mt-5 text-xl font-semibold text-navy-dark">
                   Message sent
                 </h3>
-                <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#6b7280]">
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-gray-500">
                   Thank you for reaching out. Our team will get back to you at{" "}
                   {form.email} within one business day.
                 </p>
@@ -145,7 +145,7 @@ export default function ContactPage() {
                     setForm({ name: "", email: "", subject: "", message: "" });
                     setStatus("idle");
                   }}
-                  className="mt-6 text-sm font-medium text-[#1a2b4a] underline underline-offset-4 hover:text-[#f5a623]"
+                  className="mt-6 text-sm font-medium text-navy-dark underline underline-offset-4 hover:text-marigold"
                 >
                   Send another message
                 </button>
@@ -156,7 +156,7 @@ export default function ContactPage() {
                   <div>
                     <label
                       htmlFor="name"
-                      className="mb-1.5 block text-sm font-medium text-[#1a2b4a]"
+                      className="mb-1.5 block text-sm font-medium text-navy-dark"
                     >
                       Full Name
                     </label>
@@ -168,8 +168,8 @@ export default function ContactPage() {
                         setForm({ ...form, name: e.target.value })
                       }
                       placeholder="Sita Gurung"
-                      className={`w-full rounded-lg border px-4 py-2.5 text-sm text-[#2d2d2d] outline-none transition-colors focus:border-[#f5a623] ${
-                        errors.name ? "border-red-400" : "border-[#e5e7eb]"
+                      className={`w-full rounded-lg border px-4 py-2.5 text-sm text-charcoal outline-none transition-colors focus:border-marigold ${
+                        errors.name ? "border-red-400" : "border-gray-200"
                       }`}
                     />
                     {errors.name && (
@@ -182,7 +182,7 @@ export default function ContactPage() {
                   <div>
                     <label
                       htmlFor="email"
-                      className="mb-1.5 block text-sm font-medium text-[#1a2b4a]"
+                      className="mb-1.5 block text-sm font-medium text-navy-dark"
                     >
                       Email Address
                     </label>
@@ -194,8 +194,8 @@ export default function ContactPage() {
                         setForm({ ...form, email: e.target.value })
                       }
                       placeholder="sita@example.com"
-                      className={`w-full rounded-lg border px-4 py-2.5 text-sm text-[#2d2d2d] outline-none transition-colors focus:border-[#f5a623] ${
-                        errors.email ? "border-red-400" : "border-[#e5e7eb]"
+                      className={`w-full rounded-lg border px-4 py-2.5 text-sm text-charcoal outline-none transition-colors focus:border-marigold ${
+                        errors.email ? "border-red-400" : "border-gray-200"
                       }`}
                     />
                     {errors.email && (
@@ -209,7 +209,7 @@ export default function ContactPage() {
                 <div>
                   <label
                     htmlFor="subject"
-                    className="mb-1.5 block text-sm font-medium text-[#1a2b4a]"
+                    className="mb-1.5 block text-sm font-medium text-navy-dark"
                   >
                     Subject
                   </label>
@@ -221,8 +221,8 @@ export default function ContactPage() {
                       setForm({ ...form, subject: e.target.value })
                     }
                     placeholder="How can we help?"
-                    className={`w-full rounded-lg border px-4 py-2.5 text-sm text-[#2d2d2d] outline-none transition-colors focus:border-[#f5a623] ${
-                      errors.subject ? "border-red-400" : "border-[#e5e7eb]"
+                    className={`w-full rounded-lg border px-4 py-2.5 text-sm text-charcoal outline-none transition-colors focus:border-marigold ${
+                      errors.subject ? "border-red-400" : "border-gray-200"
                     }`}
                   />
                   {errors.subject && (
@@ -235,7 +235,7 @@ export default function ContactPage() {
                 <div>
                   <label
                     htmlFor="message"
-                    className="mb-1.5 block text-sm font-medium text-[#1a2b4a]"
+                    className="mb-1.5 block text-sm font-medium text-navy-dark"
                   >
                     Message
                   </label>
@@ -247,8 +247,8 @@ export default function ContactPage() {
                       setForm({ ...form, message: e.target.value })
                     }
                     placeholder="Tell us a bit about your business and what you need help with..."
-                    className={`w-full resize-none rounded-lg border px-4 py-2.5 text-sm text-[#2d2d2d] outline-none transition-colors focus:border-[#f5a623] ${
-                      errors.message ? "border-red-400" : "border-[#e5e7eb]"
+                    className={`w-full resize-none rounded-lg border px-4 py-2.5 text-sm text-charcoal outline-none transition-colors focus:border-marigold ${
+                      errors.message ? "border-red-400" : "border-gray-200"
                     }`}
                   />
                   {errors.message && (
@@ -261,7 +261,7 @@ export default function ContactPage() {
                 <button
                   type="submit"
                   disabled={status === "submitting"}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#f5a623] px-6 py-3 text-sm font-semibold text-[#2d2d2d] transition-colors hover:bg-[#d88c0f] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-marigold px-6 py-3 text-sm font-semibold text-charcoal transition-colors hover:bg-marigold-dark disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
                   {status === "submitting" ? (
                     "Sending..."
@@ -290,16 +290,16 @@ export default function ContactPage() {
                 <motion.div
                   key={detail.label}
                   variants={item}
-                  className="flex items-start gap-4 rounded-2xl border border-[#e5e7eb] bg-[#e8edf5]/40 p-5"
+                  className="flex items-start gap-4 rounded-2xl border border-gray-200 bg-pale-blue-grey/40 p-5"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white">
-                    <Icon size={18} className="text-[#f5a623]" />
+                    <Icon size={18} className="text-marigold" />
                   </span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                       {detail.label}
                     </p>
-                    <p className="mt-1 text-sm font-medium text-[#1a2b4a]">
+                    <p className="mt-1 text-sm font-medium text-navy-dark">
                       {detail.value}
                     </p>
                   </div>
@@ -309,7 +309,7 @@ export default function ContactPage() {
 
             <motion.p
               variants={item}
-              className="px-1 text-xs leading-relaxed text-[#6b7280]"
+              className="px-1 text-xs leading-relaxed text-gray-500"
             >
               For account or billing issues, please include your registered
               business name so our team can locate your account faster.

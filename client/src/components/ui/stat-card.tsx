@@ -41,9 +41,9 @@ export default function StatCard({
     alert || tone === "marigold"
       ? "text-marigold-dark dark:text-marigold"
       : tone === "green"
-        ? "text-emerald-600 dark:text-emerald-400"
+        ? "text-emerald-800 dark:text-emerald-400"
         : tone === "red"
-          ? "text-red-500 dark:text-red-400"
+          ? "text-red-700 dark:text-red-400"
           : "text-steel-blue dark:text-sky-accent";
 
   return (
@@ -64,7 +64,7 @@ export default function StatCard({
           <span
             className={
               trend === "up"
-                ? "flex items-center gap-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+                ? "flex items-center gap-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-400"
                 : "flex items-center gap-0.5 text-xs font-semibold text-marigold-dark dark:text-marigold"
             }
           >

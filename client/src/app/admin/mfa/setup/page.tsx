@@ -70,7 +70,7 @@ export default function AdminMfaSetupPage() {
     return (
       <div className="grid min-h-screen lg:grid-cols-2">
         <BrandPanel />
-        <div className="flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+        <main className="flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
           <AuthCard>
             <h1 className="text-xl font-semibold text-charcoal dark:text-dark-text">Your sign-in session expired</h1>
             <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">Log in again to continue.</p>
@@ -81,7 +81,7 @@ export default function AdminMfaSetupPage() {
               Back to login
             </Link>
           </AuthCard>
-        </div>
+        </main>
       </div>
     );
   }
@@ -89,7 +89,7 @@ export default function AdminMfaSetupPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
-      <div className="flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <AuthCard>
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pale-blue-grey dark:bg-dark-surface-2">
             <ShieldCheck className="h-6 w-6 text-steel-blue dark:text-sky-accent" strokeWidth={2} />
@@ -158,7 +158,7 @@ export default function AdminMfaSetupPage() {
             </>
           )}
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

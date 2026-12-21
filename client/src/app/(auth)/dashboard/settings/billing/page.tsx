@@ -10,6 +10,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import PageHeader from "@/components/ui/page-header";
+import { usePageTitle } from "@/lib/use-page-title";
 import { useSubscriptionMeControllerMe } from "@/api/generated/subscription/subscription";
 import { usePlans } from "@/features/pricing/hooks/use-plans";
 import CurrentPlanCard from "@/features/billing/components/current-plan-card";
@@ -40,6 +41,7 @@ function SelectedPlanNotice() {
 }
 
 export default function BillingSettingsPage() {
+  usePageTitle("Billing & Plan");
   const { data: subscriptionData, isLoading } = useSubscriptionMeControllerMe();
   const { data: plans } = usePlans();
   const subscription = subscriptionData as unknown as SubscriptionMe | undefined;

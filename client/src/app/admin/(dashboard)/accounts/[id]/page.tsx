@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import StatusBadge from "@/components/ui/status-badge";
+import type { StatusBadgeVariant } from "@/components/ui/status-badge";
 import DetailSkeleton from "@/components/ui/skeleton-detail";
 import ErrorState from "@/components/ui/error-state";
 import EmptyState from "@/components/ui/empty-state";
@@ -44,10 +45,10 @@ import { useAdminAuditList } from "@/features/admin-audit/hooks";
 import { formatMoney } from "@/utils/format";
 import { getErrorMessage } from "@/api/errors";
 
-const STATUS_META: Record<string, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  suspended: { label: "Suspended", className: "bg-marigold-light dark:bg-marigold/20 text-marigold-dark dark:text-marigold" },
-  deleted: { label: "Deleted", className: "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400" },
+const STATUS_META: Record<string, { label: string; variant: StatusBadgeVariant }> = {
+  active: { label: "Active", variant: "success" },
+  suspended: { label: "Suspended", variant: "warning" },
+  deleted: { label: "Deleted", variant: "danger" },
 };
 
 type ActionDialog = "suspend" | "reactivate" | "force-logout" | "delete" | "restore" | "reset-password" | "resend-verification" | null;
@@ -123,7 +124,7 @@ export default function AdminAccountDetailPage() {
 
       <PageHeader title={account.fullName} description={account.email}>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge label={statusMeta.label} className={statusMeta.className} />
+          <StatusBadge label={statusMeta.label} variant={statusMeta.variant} />
           {account.status === "active" && canSuspend && (
             <Button size="sm" variant="outline" onClick={() => setDialog("suspend")}>
               <Ban size={14} />

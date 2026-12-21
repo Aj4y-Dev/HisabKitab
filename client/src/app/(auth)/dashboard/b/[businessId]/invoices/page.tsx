@@ -128,7 +128,7 @@ export default function InvoicesPage() {
       header: "Due",
       cell: (inv) => {
         const due = inv.total - inv.amountPaid;
-        return due > 0 ? <span className="font-semibold text-red-600 dark:text-red-400">{formatMoney(due)}</span> : formatMoney(0);
+        return due > 0 ? <span className="font-semibold text-red-700 dark:text-red-400">{formatMoney(due)}</span> : formatMoney(0);
       },
     },
     {
@@ -158,18 +158,18 @@ export default function InvoicesPage() {
         </CardContent></Card>
         <Card><CardContent className="flex flex-col gap-1">
           <p className="text-xs text-muted-foreground dark:text-dark-muted">Collected</p>
-          <p className="text-xl font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(data?.summary?.collected ?? 0)}</p>
+          <p className="text-xl font-semibold text-emerald-800 dark:text-emerald-400">{formatMoney(data?.summary?.collected ?? 0)}</p>
         </CardContent></Card>
         <Card><CardContent className="flex flex-col gap-1">
           <p className="text-xs text-muted-foreground dark:text-dark-muted">Due</p>
-          <p className="text-xl font-semibold text-red-600 dark:text-red-400">{formatMoney(data?.summary?.due ?? 0)}</p>
+          <p className="text-xl font-semibold text-red-700 dark:text-red-400">{formatMoney(data?.summary?.due ?? 0)}</p>
         </CardContent></Card>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search invoice # or customer..." />
         <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue placeholder="All status" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by status" className="w-40"><SelectValue placeholder="All status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All status</SelectItem>
             <SelectItem value="DRAFT">Draft</SelectItem>
@@ -180,7 +180,7 @@ export default function InvoicesPage() {
           </SelectContent>
         </Select>
         <Select value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v); setPage(1); }}>
-          <SelectTrigger className="w-40"><SelectValue placeholder="All methods" /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by payment method" className="w-40"><SelectValue placeholder="All methods" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All methods</SelectItem>
             {Object.entries(PAYMENT_METHOD_LABEL).map(([k, label]) => (

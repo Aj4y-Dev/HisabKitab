@@ -49,7 +49,7 @@ export default function AdminInvitePage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BrandPanel />
-      <div className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
+      <main className="relative flex items-center justify-center bg-white px-6 py-12 dark:bg-dark-bg">
         <AuthCard>
           {isLoading ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -111,7 +111,7 @@ export default function AdminInvitePage() {
             </>
           )}
         </AuthCard>
-      </div>
+      </main>
     </div>
   );
 }

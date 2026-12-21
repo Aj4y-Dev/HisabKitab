@@ -75,7 +75,7 @@ function InventoryPreview() {
           <div className="mb-1.5 flex items-center justify-between text-sm">
             <span className="font-medium text-charcoal">{product.name}</span>
             {product.level < 20 ? (
-              <span className="flex items-center gap-1 text-xs font-medium text-red-500">
+              <span className="flex items-center gap-1 text-xs font-medium text-red-700">
                 <AlertTriangle size={12} /> Low stock
               </span>
             ) : (
@@ -179,7 +179,7 @@ function KhataPreview() {
             </span>
             <span className="text-sm font-medium text-charcoal">{c.name}</span>
           </div>
-          <span className="text-sm font-semibold text-red-500 tabular-nums">
+          <span className="text-sm font-semibold text-red-600 tabular-nums">
             Owes Rs {c.due.toLocaleString("en-IN")}
           </span>
         </motion.div>
@@ -334,24 +334,28 @@ const previewMap: Record<FeatureId, () => React.JSX.Element> = {
   reports: ReportsPreview,
 };
 
-const container: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.1 } },
-};
-
-const item: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const },
-  },
-};
-
 export default function Features() {
   const [active, setActive] = useState<FeatureId>("inventory");
   const [paused, setPaused] = useState(false);
   const reduceMotion = useReducedMotion();
+
+  // Depends on reduceMotion (module-level constants couldn't): the
+  // staggerChildren delay going to 0 alone still left every child running
+  // its own 0.5s opacity fade, which a contrast checker can catch mid-
+  // transition — a real, reproducible flake, not tool noise.
+  const container: Variants = {
+    hidden: {},
+    show: { transition: { staggerChildren: reduceMotion ? 0 : 0.1 } },
+  };
+
+  const item: Variants = {
+    hidden: { opacity: 0, y: 20 },
+    show: {
+      opacity: 1,
+      y: 0,
+      transition: reduceMotion ? { duration: 0 } : { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const },
+    },
+  };
 
   useEffect(() => {
     if (paused || reduceMotion) return;

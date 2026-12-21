@@ -247,7 +247,7 @@ export default function ProductDetailPage() {
                       <p className="text-xs text-muted-foreground dark:text-dark-muted">{t.reason} · {t.performedBy} · {timeAgo(t.createdAt)}</p>
                     </div>
                     <div className="text-right">
-                      <p className={`font-semibold tabular-nums ${t.quantity >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500 dark:text-red-400"}`}>
+                      <p className={`font-semibold tabular-nums ${t.quantity >= 0 ? "text-emerald-800 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                         {t.quantity >= 0 ? "+" : ""}{t.quantity}
                       </p>
                       <p className="text-xs text-muted-foreground dark:text-dark-muted">{t.prevStock} → {t.newStock}</p>
