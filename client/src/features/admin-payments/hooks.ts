@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { customInstance } from "@/api/axios-instance";
+import { ADMIN_API_PREFIX, customInstance } from "@/api/axios-instance";
 import type { AdminPaymentDetail, AdminPaymentsListResult } from "@/api/admin-types";
 
 export interface AdminPaymentsListParams {
@@ -33,7 +33,7 @@ function toSearchParams(params: AdminPaymentsListParams): string {
 export function useAdminPaymentsList(params: AdminPaymentsListParams) {
   return useQuery({
     queryKey: ["admin-payments", params],
-    queryFn: () => customInstance<AdminPaymentsListResult>({ url: `/admin/v1/payments?${toSearchParams(params)}`, method: "GET" }),
+    queryFn: () => customInstance<AdminPaymentsListResult>({ url: `${ADMIN_API_PREFIX}/payments?${toSearchParams(params)}`, method: "GET" }),
     placeholderData: (prev) => prev,
   });
 }
@@ -41,7 +41,7 @@ export function useAdminPaymentsList(params: AdminPaymentsListParams) {
 export function useAdminPayment(id: string) {
   return useQuery({
     queryKey: ["admin-payments", "one", id],
-    queryFn: () => customInstance<AdminPaymentDetail>({ url: `/admin/v1/payments/${id}`, method: "GET" }),
+    queryFn: () => customInstance<AdminPaymentDetail>({ url: `${ADMIN_API_PREFIX}/payments/${id}`, method: "GET" }),
     enabled: !!id,
   });
 }
@@ -49,7 +49,7 @@ export function useAdminPayment(id: string) {
 export function useAdminPaymentCheckStatus(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => customInstance<AdminPaymentDetail>({ url: `/admin/v1/payments/${id}/check-status`, method: "POST" }),
+    mutationFn: () => customInstance<AdminPaymentDetail>({ url: `${ADMIN_API_PREFIX}/payments/${id}/check-status`, method: "POST" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-payments"] }),
   });
 }
@@ -58,7 +58,7 @@ export function useAdminPaymentMarkRefunded(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: { reason: string; keepAccess: boolean }) =>
-      customInstance<AdminPaymentDetail>({ url: `/admin/v1/payments/${id}/mark-refunded`, method: "POST", data }),
+      customInstance<AdminPaymentDetail>({ url: `${ADMIN_API_PREFIX}/payments/${id}/mark-refunded`, method: "POST", data }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-payments"] }),
   });
 }

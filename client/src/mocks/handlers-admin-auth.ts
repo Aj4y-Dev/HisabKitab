@@ -99,8 +99,9 @@ export function adminAuthHandlers(): RequestHandler[] {
       if (getScenario() === "errors") {
         return HttpResponse.json({ statusCode: 401, message: "Incorrect verification code." }, { status: 401 });
       }
-      const body = (await request.json().catch(() => ({}))) as { pendingToken?: string; code?: string };
-      if (body.pendingToken !== PENDING_TOKEN) {
+      const auth = request.headers.get("authorization");
+      const body = (await request.json().catch(() => ({}))) as { code?: string };
+      if (auth !== `Bearer ${PENDING_TOKEN}`) {
         return HttpResponse.json({ statusCode: 401, message: "Your sign-in session expired. Log in again." }, { status: 401 });
       }
       if (body.code !== DEMO_TOTP_CODE) {

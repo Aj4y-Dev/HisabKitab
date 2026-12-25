@@ -13,7 +13,7 @@ import { TENANT_API_BASE } from "./api-base";
 import type { RequestHandler } from "msw";
 import type { Staff } from "@/api/generated/models/staff";
 import type { Permission } from "@/api/generated/models/permission";
-import { getDataset, nextMockId } from "./business-dataset";
+import { findStaffAcrossBusinesses, getDataset, nextMockId } from "./business-dataset";
 import { getScenario } from "./scenario";
 import { applySlowScenario, conflictError, planLimitReachedError, rotatingError, validationError } from "./scenario-responses";
 import { ROLE_PRESETS, type RolePreset } from "@/features/staff/role-presets";
@@ -186,6 +186,41 @@ export function staffHandlers(): RequestHandler[] {
       }
       if (!member.email) return validationError({ email: "No email on file for this invite." });
       return HttpResponse.json({ message: "Invite resent." });
+    }),
+
+    // Real PermissionController routes (PUT /staff/:staffId/permissions &
+    // POST /staff/:staffId/permissions/reset-to-role-defaults).
+    http.put(`${TENANT_API_BASE}/staff/:staffId/permissions`, async ({ params, request }) => {
+      await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("staff-permissions-put");
+      const member = findStaffAcrossBusinesses(String(params.staffId));
+      if (!member) return HttpResponse.json({ statusCode: 404, message: "Staff member not found" }, { status: 404 });
+      if (member.role === "Owner") return conflictError("The owner's access can't be edited.");
+
+      const body = (await request.json().catch(() => ({}))) as {
+        permissions?: { resource: string; action: string; granted: boolean }[];
+      };
+      if (!Array.isArray(body.permissions)) {
+        return validationError({ permissions: "A permissions array is required." });
+      }
+      member.permissions = body.permissions.map((p) => ({
+        id: nextMockId("perm"),
+        staffId: member.id,
+        resource: p.resource,
+        action: p.action,
+        granted: Boolean(p.granted),
+      }));
+      return HttpResponse.json(member.permissions);
+    }),
+
+    http.post(`${TENANT_API_BASE}/staff/:staffId/permissions/reset-to-role-defaults`, async ({ params }) => {
+      await applySlowScenario();
+      if (getScenario() === "errors") return rotatingError("staff-permissions-reset");
+      const member = findStaffAcrossBusinesses(String(params.staffId));
+      if (!member) return HttpResponse.json({ statusCode: 404, message: "Staff member not found" }, { status: 404 });
+      if (member.role === "Owner") return conflictError("The owner's access can't be edited.");
+      member.permissions = flattenRole(member.id, member.role || "Custom");
+      return HttpResponse.json(member.permissions);
     }),
   ];
 }

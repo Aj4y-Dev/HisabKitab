@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { customInstance } from "@/api/axios-instance";
+import { ADMIN_API_PREFIX, customInstance } from "@/api/axios-instance";
 import type { AdminAdminDetail, AdminAdminRow, AdminRoleName, PaginatedResult } from "@/api/admin-types";
 
 export interface AdminAdminsListParams {
@@ -25,7 +25,7 @@ function toSearchParams(params: AdminAdminsListParams): string {
 export function useAdminAdminsList(params: AdminAdminsListParams) {
   return useQuery({
     queryKey: ["admin-admins", params],
-    queryFn: () => customInstance<PaginatedResult<AdminAdminRow>>({ url: `/admin/v1/admins?${toSearchParams(params)}`, method: "GET" }),
+    queryFn: () => customInstance<PaginatedResult<AdminAdminRow>>({ url: `${ADMIN_API_PREFIX}/admins?${toSearchParams(params)}`, method: "GET" }),
     placeholderData: (prev) => prev,
   });
 }
@@ -33,7 +33,7 @@ export function useAdminAdminsList(params: AdminAdminsListParams) {
 export function useAdminAdmin(id: string) {
   return useQuery({
     queryKey: ["admin-admins", "one", id],
-    queryFn: () => customInstance<AdminAdminDetail>({ url: `/admin/v1/admins/${id}`, method: "GET" }),
+    queryFn: () => customInstance<AdminAdminDetail>({ url: `${ADMIN_API_PREFIX}/admins/${id}`, method: "GET" }),
     enabled: !!id,
   });
 }
@@ -42,7 +42,7 @@ export function useAdminAdminInvite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: { email: string; role: AdminRoleName }) =>
-      customInstance<AdminAdminDetail>({ url: "/admin/v1/admins/invite", method: "POST", data }),
+      customInstance<AdminAdminDetail>({ url: `${ADMIN_API_PREFIX}/admins/invite`, method: "POST", data }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }
@@ -51,7 +51,7 @@ export function useAdminAdminInvite() {
 export function useAdminAdminResendInvite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => customInstance<{ message: string }>({ url: `/admin/v1/admins/${id}/resend-invite`, method: "POST" }),
+    mutationFn: (id: string) => customInstance<{ message: string }>({ url: `${ADMIN_API_PREFIX}/admins/${id}/resend-invite`, method: "POST" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }
@@ -60,7 +60,7 @@ export function useAdminAdminRevokeInvite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      customInstance<{ message: string }>({ url: `/admin/v1/admins/${id}/revoke-invite`, method: "POST", data: { reason } }),
+      customInstance<{ message: string }>({ url: `${ADMIN_API_PREFIX}/admins/${id}/revoke-invite`, method: "POST", data: { reason } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }
@@ -69,7 +69,7 @@ export function useAdminAdminChangeRole(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: { reason: string; roleName: AdminRoleName }) =>
-      customInstance<AdminAdminDetail>({ url: `/admin/v1/admins/${id}/change-role`, method: "POST", data }),
+      customInstance<AdminAdminDetail>({ url: `${ADMIN_API_PREFIX}/admins/${id}/role`, method: "PATCH", data }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }
@@ -77,7 +77,7 @@ export function useAdminAdminChangeRole(id: string) {
 export function useAdminAdminDeactivate(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (reason: string) => customInstance<AdminAdminDetail>({ url: `/admin/v1/admins/${id}/deactivate`, method: "POST", data: { reason } }),
+    mutationFn: (reason: string) => customInstance<AdminAdminDetail>({ url: `${ADMIN_API_PREFIX}/admins/${id}/deactivate`, method: "POST", data: { reason } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }
@@ -85,7 +85,7 @@ export function useAdminAdminDeactivate(id: string) {
 export function useAdminAdminReactivate(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (reason: string) => customInstance<AdminAdminDetail>({ url: `/admin/v1/admins/${id}/reactivate`, method: "POST", data: { reason } }),
+    mutationFn: (reason: string) => customInstance<AdminAdminDetail>({ url: `${ADMIN_API_PREFIX}/admins/${id}/reactivate`, method: "POST", data: { reason } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }
@@ -93,7 +93,7 @@ export function useAdminAdminReactivate(id: string) {
 export function useAdminAdminResetMfa(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (reason: string) => customInstance<AdminAdminDetail>({ url: `/admin/v1/admins/${id}/reset-mfa`, method: "POST", data: { reason } }),
+    mutationFn: (reason: string) => customInstance<AdminAdminDetail>({ url: `${ADMIN_API_PREFIX}/admins/${id}/reset-mfa`, method: "POST", data: { reason } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-admins"] }),
   });
 }

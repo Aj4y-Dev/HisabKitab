@@ -198,7 +198,7 @@ export function adminAccountsHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: `Verification email re-sent to ${account.email}.` });
     }),
 
-    http.post(`${ADMIN_API_BASE}/accounts/:id/delete`, async ({ params, request }) => {
+    http.post(`${ADMIN_API_BASE}/accounts/:id/soft-delete`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-account-delete");
       const account = accounts.find((a) => a.id === String(params.id));

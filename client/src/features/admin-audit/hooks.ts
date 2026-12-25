@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { customInstance } from "@/api/axios-instance";
+import { ADMIN_API_PREFIX, customInstance } from "@/api/axios-instance";
 import type { AdminAuditLogRow, AdminAuditLogDetail, PaginatedResult } from "@/api/admin-types";
 
 export interface AdminAuditListParams {
@@ -33,7 +33,7 @@ function toSearchParams(params: AdminAuditListParams): string {
 export function useAdminAuditList(params: AdminAuditListParams) {
   return useQuery({
     queryKey: ["admin-audit", params],
-    queryFn: () => customInstance<PaginatedResult<AdminAuditLogRow>>({ url: `/admin/v1/audit?${toSearchParams(params)}`, method: "GET" }),
+    queryFn: () => customInstance<PaginatedResult<AdminAuditLogRow>>({ url: `${ADMIN_API_PREFIX}/audit?${toSearchParams(params)}`, method: "GET" }),
     placeholderData: (prev) => prev,
   });
 }
@@ -41,7 +41,7 @@ export function useAdminAuditList(params: AdminAuditListParams) {
 export function useAdminAuditDetail(id: string) {
   return useQuery({
     queryKey: ["admin-audit", "one", id],
-    queryFn: () => customInstance<AdminAuditLogDetail>({ url: `/admin/v1/audit/${id}`, method: "GET" }),
+    queryFn: () => customInstance<AdminAuditLogDetail>({ url: `${ADMIN_API_PREFIX}/audit/${id}`, method: "GET" }),
     enabled: !!id,
   });
 }

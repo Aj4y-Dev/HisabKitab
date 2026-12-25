@@ -42,11 +42,16 @@ function LoginForm() {
     setErrors((e) => ({ ...e, [field]: undefined }));
   }
 
-  // Format checks disabled for mock testing — the mock accepts any
-  // non-empty identifier/password.
   function validate() {
-    setErrors({});
-    return true;
+    const next: typeof errors = {};
+    if (!form.identifier.trim()) {
+      next.identifier = "Enter your email or phone number.";
+    }
+    if (!form.password) {
+      next.password = "Enter your password.";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
   }
 
   async function handleSubmit(e: FormEvent) {

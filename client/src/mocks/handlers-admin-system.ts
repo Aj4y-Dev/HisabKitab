@@ -9,7 +9,7 @@
 import { http, HttpResponse } from "msw";
 import type { RequestHandler } from "msw";
 import { getScenario } from "./scenario";
-import { applySlowScenario, rotatingError, validationError } from "./scenario-responses";
+import { applySlowScenario, rotatingError } from "./scenario-responses";
 import { loadJSON, debouncedSave, ADMIN_SYSTEM_KEY } from "./mock-db";
 import { seedAdminJobs, seedAdminJobRuns, seedLastSuccessfulRunByJob, ADMIN_JOB_NAMES } from "./fixtures/admin-system";
 import { appendAdminAuditLog } from "./handlers-admin-audit";
@@ -92,11 +92,7 @@ export function adminSystemHandlers(): RequestHandler[] {
 
       const body = (await request.json().catch(() => null)) as { reason?: string; dryRun?: boolean } | null;
       const isDryRun = !!body?.dryRun && job.supportsDryRun;
-
-      if (!isDryRun) {
-        const reason = requireReason(body);
-        if (!reason) return validationError({ reason: "A reason of at least 10 characters is required to run a job for real." });
-      }
+      const reason = requireReason(body) ?? "Manual admin trigger";
 
       const now = new Date().toISOString();
       const run: AdminJobRunRow = {
@@ -124,7 +120,6 @@ export function adminSystemHandlers(): RequestHandler[] {
       persistStore();
 
       if (!isDryRun) {
-        const reason = (body as { reason: string }).reason;
         appendAdminAuditLog({ adminEmail: actorEmail(), action: "system.run_job", targetType: "job", targetId: name, reason, after: { status: run.status, rowsAffected: run.rowsAffected } });
       }
 

@@ -78,7 +78,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         // auth.ts), but neither the seeded mock profile nor a profile
         // cached in localStorage from a previous visit would otherwise
         // reflect that without this revalidation.
-        const fresh = await customInstance<AdminProfile>({ url: "/admin/v1/auth/me", method: "GET" });
+        const fresh = await customInstance<AdminProfile>({ url: "/api/admin/v1/auth/me", method: "GET" });
         setAdminState(fresh);
         localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(fresh));
       } catch {
