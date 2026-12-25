@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { getErrorBody, getErrorCode } from "@/api/errors";
+import { getErrorBody, getErrorCode, isCanceledError, isRetryableError } from "@/api/errors";
 import { publishApiError } from "@/lib/api-error-bus";
 import GlobalErrorEffects from "@/components/ui/global-error-effects";
 
@@ -14,6 +14,7 @@ import GlobalErrorEffects from "@/components/ui/global-error-effects";
  * wiring it up itself.
  */
 function reportToErrorBus(error: unknown): void {
+  if (isCanceledError(error)) return;
   const code = getErrorCode(error);
   if (!code) return;
   const body = getErrorBody(error);
@@ -35,7 +36,7 @@ function reportToErrorBus(error: unknown): void {
   } else if (code === "ACCOUNT_SUSPENDED" || code === "WORKSPACE_SUSPENDED") {
     publishApiError({
       code,
-      message: Array.isArray(body?.message) ? body.message[0] : (body?.message ?? ""),
+      message: Array.isArray(body?.message) ? (body.message[0] ?? "") : (body?.message ?? ""),
     });
   }
 }
@@ -53,8 +54,13 @@ export function QueryProvider({ children }: { children: ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 30_000,
-            retry: 1,
+            retry: (failureCount, error) => failureCount < 2 && isRetryableError(error),
+            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10_000),
             refetchOnWindowFocus: false,
+          },
+          mutations: {
+            // Never auto-retry non-idempotent mutations (POST/PATCH/DELETE).
+            retry: false,
           },
         },
         queryCache: new QueryCache({ onError: reportToErrorBus }),

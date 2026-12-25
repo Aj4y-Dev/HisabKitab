@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { customInstance } from "@/api/axios-instance";
+import { ADMIN_API_PREFIX, customInstance } from "@/api/axios-instance";
 import type { AdminAccountDetail, AdminAccountRow, PaginatedResult } from "@/api/admin-types";
 
 export interface AdminAccountsListParams {
@@ -29,7 +29,7 @@ function toSearchParams(params: AdminAccountsListParams): string {
 export function useAdminAccountsList(params: AdminAccountsListParams) {
   return useQuery({
     queryKey: ["admin-accounts", params],
-    queryFn: () => customInstance<PaginatedResult<AdminAccountRow>>({ url: `/admin/v1/accounts?${toSearchParams(params)}`, method: "GET" }),
+    queryFn: () => customInstance<PaginatedResult<AdminAccountRow>>({ url: `${ADMIN_API_PREFIX}/accounts?${toSearchParams(params)}`, method: "GET" }),
     placeholderData: (prev) => prev,
   });
 }
@@ -37,7 +37,7 @@ export function useAdminAccountsList(params: AdminAccountsListParams) {
 export function useAdminAccount(id: string) {
   return useQuery({
     queryKey: ["admin-accounts", "one", id],
-    queryFn: () => customInstance<AdminAccountDetail>({ url: `/admin/v1/accounts/${id}`, method: "GET" }),
+    queryFn: () => customInstance<AdminAccountDetail>({ url: `${ADMIN_API_PREFIX}/accounts/${id}`, method: "GET" }),
     enabled: !!id,
   });
 }
@@ -46,7 +46,7 @@ function useAdminAccountAction(id: string, action: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (reason?: string) =>
-      customInstance<AdminAccountDetail | { message: string }>({ url: `/admin/v1/accounts/${id}/${action}`, method: "POST", data: reason ? { reason } : undefined }),
+      customInstance<AdminAccountDetail | { message: string }>({ url: `${ADMIN_API_PREFIX}/accounts/${id}/${action}`, method: "POST", data: reason ? { reason } : undefined }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-accounts"] });
     },
@@ -69,7 +69,7 @@ export function useAdminAccountResendVerification(id: string) {
   return useAdminAccountAction(id, "resend-verification");
 }
 export function useAdminAccountDelete(id: string) {
-  return useAdminAccountAction(id, "delete");
+  return useAdminAccountAction(id, "soft-delete");
 }
 export function useAdminAccountRestore(id: string) {
   return useAdminAccountAction(id, "restore");

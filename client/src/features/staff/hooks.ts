@@ -32,7 +32,10 @@ export function useStaffMember(businessId: string, id: string) {
 
 export function useInvalidateStaff(businessId: string) {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ["staff", businessId] });
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ["staff", businessId] });
+    void queryClient.invalidateQueries({ queryKey: ["me-permissions", businessId] });
+  };
 }
 
 export function useCreateStaff(businessId: string) {
@@ -49,11 +52,45 @@ export function useUpdateStaff(businessId: string) {
   });
 }
 
-/** docs/backend-gaps.md gap #25 — no real endpoint for this; superset body on the same PATCH /staff/:id. */
+/**
+ * Replaces the full grant list for a staff member via the real
+ * PermissionController (`PUT /staff/:staffId/permissions`, OWNER-only).
+ */
 export function useUpdateStaffPermissions(businessId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, permissions }: { id: string; permissions: Omit<Permission, "id" | "staffId">[] }) =>
-      customInstance<Staff>({ url: `/businesses/${businessId}/staff/${id}`, method: "PATCH", data: { permissions } }),
+      customInstance<Permission[]>({
+        url: `/staff/${id}/permissions`,
+        method: "PUT",
+        data: {
+          permissions: permissions.map(({ resource, action, granted }) => ({
+            resource,
+            action,
+            granted,
+          })),
+        },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["staff", businessId] });
+      void queryClient.invalidateQueries({ queryKey: ["me-permissions", businessId] });
+    },
+  });
+}
+
+/** Resets a staff member's permissions to their current role's server-side preset. */
+export function useResetStaffPermissions(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      customInstance<Permission[]>({
+        url: `/staff/${id}/permissions/reset-to-role-defaults`,
+        method: "POST",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["staff", businessId] });
+      void queryClient.invalidateQueries({ queryKey: ["me-permissions", businessId] });
+    },
   });
 }
 

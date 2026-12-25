@@ -7,6 +7,7 @@ import BrandPanel from "@/components/auth/BrandPanel";
 import AuthCard from "@/components/auth/AuthCard";
 import FormField from "@/components/auth/FormField";
 import { useAuthControllerForgetPassword } from "@/api/generated/auth/auth";
+import { getErrorMessage, getErrorStatus, isNetworkError, isTimeoutError } from "@/api/errors";
 
 export default function ForgotPasswordPage() {
   const forgotPassword = useAuthControllerForgetPassword();
@@ -39,11 +40,15 @@ export default function ForgotPasswordPage() {
       await forgotPassword.mutateAsync({
         data: { identifier: identifier.trim() },
       });
-    } catch {
-      // Intentionally ignored: the backend always returns success here to
-      // avoid account enumeration, so a network/transport failure is the
-      // only way this can throw. Show the same success state either way.
-    } finally {
+      setSent(true);
+    } catch (err) {
+      const status = getErrorStatus(err);
+      // Surface real transport/rate-limit/server failures instead of falsely
+      // showing "Check your inbox"; keep anti-enumeration on 404/normal paths.
+      if (isNetworkError(err) || isTimeoutError(err) || status === 429 || (status !== undefined && status >= 500)) {
+        setError(getErrorMessage(err));
+        return;
+      }
       setSent(true);
     }
   }

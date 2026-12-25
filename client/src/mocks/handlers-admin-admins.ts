@@ -164,7 +164,7 @@ export function adminAdminsHandlers(): RequestHandler[] {
       return HttpResponse.json({ message: `Invite for ${removed.email} revoked.` });
     }),
 
-    http.post(`${ADMIN_API_BASE}/admins/:id/change-role`, async ({ params, request }) => {
+    http.patch(`${ADMIN_API_BASE}/admins/:id/role`, async ({ params, request }) => {
       await applySlowScenario();
       if (getScenario() === "errors") return rotatingError("admin-admin-change-role");
       const admin = admins.find((a) => a.id === String(params.id));

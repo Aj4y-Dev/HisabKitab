@@ -1,15 +1,58 @@
-import Axios, { type AxiosError, type AxiosRequestConfig } from "axios";
+import Axios, { AxiosHeaders, type AxiosError, type AxiosRequestConfig } from "axios";
+
+export const ADMIN_API_PREFIX = "/api/admin/v1";
 
 const ACCESS_TOKEN_KEY = "hisabkitab-access-token";
-// Admin (`/admin/v1/...`) is a fully separate identity system from
+const USER_STORAGE_KEY = "hisabkitab-user";
+
+// Admin (`/api/admin/v1/...`) is a fully separate identity system from
 // tenant auth (own platform_admins/admin_sessions tables on the real
 // backend — see docs/admin-overview.md) sharing this same app/instance,
 // so it gets its own token storage key rather than overwriting the
 // tenant session a browser tab might also be logged into.
 const ADMIN_ACCESS_TOKEN_KEY = "hisabkitab-admin-access-token";
+const ADMIN_PROFILE_STORAGE_KEY = "hisabkitab-admin-profile";
+
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 function isAdminUrl(url: string | undefined): boolean {
-  return !!url?.includes("/admin/v1/");
+  return !!url?.includes(`${ADMIN_API_PREFIX}/`);
+}
+
+function isAuthFlowUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  return (
+    url.includes("/auth/login") ||
+    url.includes("/auth/refresh") ||
+    url.includes("/auth/logout") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/verify-otp") ||
+    url.includes("/auth/resend-otp") ||
+    url.includes("/auth/choose-plan") ||
+    url.includes("/auth/set-password") ||
+    url.includes("/auth/forgot-password") ||
+    url.includes("/auth/reset-password") ||
+    url.includes("/auth/verify-mfa") ||
+    url.includes("/auth/setup-mfa") ||
+    url.includes("/admins/accept-invite")
+  );
+}
+
+function isOnPublicAuthPage(pathname: string, admin: boolean): boolean {
+  if (admin) {
+    return (
+      pathname.startsWith("/admin/login") ||
+      pathname.startsWith("/admin/mfa") ||
+      pathname.startsWith("/admin/invite")
+    );
+  }
+  return (
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/reset-password") ||
+    pathname.startsWith("/invite")
+  );
 }
 
 /**
@@ -22,6 +65,10 @@ function isAdminUrl(url: string | undefined): boolean {
 export const AXIOS_INSTANCE = Axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL,
   withCredentials: true, // the refresh token lives in an httpOnly cookie
+  timeout: DEFAULT_TIMEOUT_MS,
+  headers: {
+    Accept: "application/json",
+  },
 });
 
 function getStoredToken(url: string | undefined): string | null {
@@ -36,11 +83,29 @@ function setStoredToken(token: string | null, admin: boolean): void {
   else window.localStorage.removeItem(key);
 }
 
-AXIOS_INSTANCE.interceptors.request.use((config) => {
-  const token = getStoredToken(config.url);
-  if (token) {
-    config.headers.set("Authorization", `Bearer ${token}`);
+function clearStoredSession(admin: boolean): void {
+  if (typeof window === "undefined") return;
+  if (admin) {
+    window.localStorage.removeItem(ADMIN_ACCESS_TOKEN_KEY);
+    window.localStorage.removeItem(ADMIN_PROFILE_STORAGE_KEY);
+  } else {
+    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+    window.localStorage.removeItem(USER_STORAGE_KEY);
   }
+}
+
+AXIOS_INSTANCE.interceptors.request.use((config) => {
+  // Respect an explicit Authorization header supplied by the caller
+  // (e.g. pending MFA token during admin setup-mfa / verify-mfa) so a
+  // stale session token in localStorage never overwrites it.
+  const headers = AxiosHeaders.from(config.headers);
+  if (!headers.has("Authorization")) {
+    const token = getStoredToken(config.url);
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
+  config.headers = headers;
   return config;
 });
 
@@ -52,21 +117,30 @@ let refreshPromise: Promise<string | null> | null = null;
 let adminRefreshPromise: Promise<string | null> | null = null;
 
 async function refreshAccessToken(admin: boolean): Promise<string | null> {
-  const url = admin ? "/admin/v1/auth/refresh" : "/auth/refresh";
+  const url = admin ? `${ADMIN_API_PREFIX}/auth/refresh` : "/auth/refresh";
   const inFlight = admin ? adminRefreshPromise : refreshPromise;
   const promise =
     inFlight ??
     Axios.post<{ accessToken: string }>(
       url,
       {},
-      { baseURL: process.env.NEXT_PUBLIC_API_URL, withCredentials: true },
+      {
+        baseURL: process.env.NEXT_PUBLIC_API_URL,
+        withCredentials: true,
+        timeout: DEFAULT_TIMEOUT_MS,
+      },
     )
       .then((res) => {
-        setStoredToken(res.data.accessToken, admin);
-        return res.data.accessToken;
+        const nextToken = res.data?.accessToken;
+        if (!nextToken) {
+          clearStoredSession(admin);
+          return null;
+        }
+        setStoredToken(nextToken, admin);
+        return nextToken;
       })
       .catch(() => {
-        setStoredToken(null, admin);
+        clearStoredSession(admin);
         return null;
       })
       .finally(() => {
@@ -83,20 +157,31 @@ AXIOS_INSTANCE.interceptors.response.use(
   async (error: AxiosError) => {
     const original = error.config as (AxiosRequestConfig & { _retried?: boolean }) | undefined;
     const admin = isAdminUrl(original?.url);
-    const isAuthRoute =
-      original?.url?.includes("/auth/login") ||
-      original?.url?.includes("/auth/refresh") ||
-      original?.url?.includes("/auth/verify-mfa") ||
-      original?.url?.includes("/auth/setup-mfa");
 
-    if (error.response?.status === 401 && original && !original._retried && !isAuthRoute) {
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retried &&
+      !isAuthFlowUrl(original.url)
+    ) {
       original._retried = true;
       const newToken = await refreshAccessToken(admin);
       if (newToken) {
+        const headers = AxiosHeaders.from(original.headers as AxiosHeaders | undefined);
+        headers.set("Authorization", `Bearer ${newToken}`);
+        original.headers = headers;
         return AXIOS_INSTANCE(original);
       }
       if (typeof window !== "undefined") {
-        window.location.href = admin ? "/admin/login" : "/login";
+        const { pathname, search } = window.location;
+        if (!isOnPublicAuthPage(pathname, admin)) {
+          if (admin) {
+            window.location.href = "/admin/login";
+          } else {
+            const redirectTarget = encodeURIComponent(`${pathname}${search}`);
+            window.location.href = `/login?redirect=${redirectTarget}`;
+          }
+        }
       }
     }
 
@@ -117,7 +202,7 @@ export const customInstance = <T>(
   const promise = AXIOS_INSTANCE({
     ...config,
     ...options,
-    signal: controller.signal,
+    signal: options?.signal ?? config.signal ?? controller.signal,
   }).then(({ data }) => data);
 
   // @ts-expect-error — orval's generated hooks read this to support

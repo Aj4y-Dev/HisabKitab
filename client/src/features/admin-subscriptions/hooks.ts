@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { customInstance } from "@/api/axios-instance";
+import { ADMIN_API_PREFIX, customInstance } from "@/api/axios-instance";
 import type { AdminSubscriptionRow, AdminSubscriptionDetail, PaginatedResult } from "@/api/admin-types";
 
 export interface AdminSubscriptionsListParams {
@@ -25,7 +25,7 @@ function toSearchParams(params: AdminSubscriptionsListParams): string {
 export function useAdminSubscriptionsList(params: AdminSubscriptionsListParams) {
   return useQuery({
     queryKey: ["admin-subscriptions", params],
-    queryFn: () => customInstance<PaginatedResult<AdminSubscriptionRow>>({ url: `/admin/v1/subscriptions?${toSearchParams(params)}`, method: "GET" }),
+    queryFn: () => customInstance<PaginatedResult<AdminSubscriptionRow>>({ url: `${ADMIN_API_PREFIX}/subscriptions?${toSearchParams(params)}`, method: "GET" }),
     placeholderData: (prev) => prev,
   });
 }
@@ -33,7 +33,7 @@ export function useAdminSubscriptionsList(params: AdminSubscriptionsListParams) 
 export function useAdminSubscription(id: string) {
   return useQuery({
     queryKey: ["admin-subscriptions", "one", id],
-    queryFn: () => customInstance<AdminSubscriptionDetail>({ url: `/admin/v1/subscriptions/${id}`, method: "GET" }),
+    queryFn: () => customInstance<AdminSubscriptionDetail>({ url: `${ADMIN_API_PREFIX}/subscriptions/${id}`, method: "GET" }),
     enabled: !!id,
   });
 }
@@ -41,7 +41,7 @@ export function useAdminSubscription(id: string) {
 function useSubscriptionAction<TBody extends Record<string, unknown>>(id: string, action: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: TBody) => customInstance<AdminSubscriptionDetail>({ url: `/admin/v1/subscriptions/${id}/${action}`, method: "POST", data: body }),
+    mutationFn: (body: TBody) => customInstance<AdminSubscriptionDetail>({ url: `${ADMIN_API_PREFIX}/subscriptions/${id}/${action}`, method: "POST", data: body }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-accounts"] });

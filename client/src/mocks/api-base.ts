@@ -11,4 +11,4 @@
  * frontend navigation.
  */
 export const TENANT_API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
-export const ADMIN_API_BASE = `${TENANT_API_BASE}/admin/v1`;
+export const ADMIN_API_BASE = `${TENANT_API_BASE}/api/admin/v1`;

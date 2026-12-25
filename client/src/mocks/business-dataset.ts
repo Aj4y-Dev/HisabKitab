@@ -129,5 +129,20 @@ export function getDataset(businessId: string): BusinessDataset {
   return datasets.get(businessId)!;
 }
 
+export function findStaffAcrossBusinesses(staffId: string): Staff | undefined {
+  // Ensure the seeded demo business exists even if accessed before any business route.
+  if (!datasets.has(SEEDED_BUSINESS_ID)) {
+    datasets.set(SEEDED_BUSINESS_ID, buildSeededDataset());
+  }
+  for (const dataset of datasets.values()) {
+    const found = dataset.staff.find((s) => s.id === staffId);
+    if (found) {
+      scheduleSave();
+      return found;
+    }
+  }
+  return undefined;
+}
+
 let seq = 1;
 export const nextMockId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${seq++}`;
