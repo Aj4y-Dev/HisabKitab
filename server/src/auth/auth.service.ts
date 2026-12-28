@@ -50,6 +50,7 @@ export interface AuthRequestMeta extends SecurityEventMeta {
 }
 
 const BCRYPT_ROUNDS = 10;
+const DUMMY_HASH = bcrypt.hashSync('dummy-password', BCRYPT_ROUNDS);
 
 @Injectable()
 export class AuthService {
@@ -300,59 +301,38 @@ export class AuthService {
       .orWhere('user.phone = :identifier', { identifier })
       .getOne();
 
-    if (!user || user.deletedAt) {
-      // A soft-deleted account looks exactly like no account at all —
-      // same generic message, no hint that credentials would otherwise
-      // have been valid.
-      await this.securityEventsService.recordLoginFailed(meta);
-      throw new UnauthorizedException('Invalid email or password');
-    }
+    // Always run bcrypt so unknown users take about as long as real ones
+    const isMatch = await bcrypt.compare(
+      password,
+      user?.passwordHash ?? DUMMY_HASH,
+    );
 
     if (
+      !user ||
+      user.deletedAt ||
       user.registrationStatus !== RegistrationStatus.COMPLETED ||
-      !user.passwordHash
+      !user.passwordHash ||
+      !isMatch
     ) {
-      // Deliberately the same generic message as a wrong password below —
-      // revealing that this email is mid-registration (plus its userId and
-      // next step) let an attacker learn enough to drive someone else's
-      // registration to completion via set-password. The real owner
-      // resumes via POST /auth/register with the same email, which already
-      // picks the flow back up and issues a fresh registrationToken.
       await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    // Account state is revealed only after the password is correct
     if (!user.isActive) {
       await this.securityEventsService.recordLoginFailed(meta);
       throw new UnauthorizedException('Account is inactive');
     }
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-
-    if (!isMatch) {
-      await this.securityEventsService.recordLoginFailed(meta);
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    // Checked AFTER the password match (not before) — a suspended
-    // account shouldn't let an attacker learn its suspension state by
-    // trying arbitrary passwords; only someone who actually knows the
-    // real password gets this (more specific) rejection instead of the
-    // generic "Invalid email or password".
     if (user.suspendedAt) {
       throwAccountSuspended();
     }
 
-    // Must run before createSession below — "new device" is determined
-    // by whether any EXISTING session already has this device string.
+    // Must run before createSession ("new device" detection)
     await this.securityEventsService.recordLoginSuccess(user.id, meta);
 
     const refreshToken = await this.generateRefreshToken(user.id);
-
-    // Session must exist before the access token is minted — the token
-    // needs the session's own id (sid) embedded in it.
     const session = await this.createSession(user.id, refreshToken, meta);
-
     const accessToken = await this.generateAccessToken(user.id, session.id);
 
     return {
@@ -367,7 +347,6 @@ export class AuthService {
       },
     };
   }
-
   async verifyOtp(verifyOtpDto: VerifyOtpDto) {
     const { registrationToken, otp } = verifyOtpDto;
     const userId = await this.verifyRegistrationToken(registrationToken);
