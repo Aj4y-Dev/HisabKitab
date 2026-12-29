@@ -148,7 +148,9 @@ function RegisterPageInner() {
   // Set only when an invite was actually accepted — swaps the success
   // screen's copy from "set up your workspace" to naming where they're
   // actually headed.
-  const [successDestination, setSuccessDestination] = useState<string | null>(null);
+  const [successDestination, setSuccessDestination] = useState<string | null>(
+    null,
+  );
 
   // ---- OTP countdown ----
   const [secondsLeft, setSecondsLeft] = useState(OTP_DURATION_SECONDS);
@@ -239,7 +241,7 @@ function RegisterPageInner() {
     setOtpError(null);
     // Format check disabled for mock testing — the mock accepts any code.
     if (!registrationToken) {
-      setOtpError("Something went wrong — please restart registration.");
+      setOtpError("Something went wrong please restart registration.");
       return;
     }
 
@@ -285,7 +287,7 @@ function RegisterPageInner() {
       return;
     }
     if (!registrationToken) {
-      setPlanError("Something went wrong — please restart registration.");
+      setPlanError("Something went wrong please restart registration.");
       return;
     }
     setPlanError(null);
@@ -312,7 +314,7 @@ function RegisterPageInner() {
     setFormError(null);
     if (!validatePassword()) return;
     if (!registrationToken) {
-      setFormError("Something went wrong — please restart registration.");
+      setFormError("Something went wrong please restart registration.");
       return;
     }
 
@@ -350,7 +352,7 @@ function RegisterPageInner() {
             title: "Couldn't join that invite",
             description: getErrorMessage(
               err,
-              "The invite may have expired while you were signing up — you can set up your own workspace instead.",
+              "The invite may have expired while you were signing up you can set up your own workspace instead.",
             ),
             variant: "error",
           });
@@ -398,7 +400,8 @@ function RegisterPageInner() {
         <AuthCard>
           {invitePending && step !== "success" && (
             <div className="mb-5 rounded-lg border border-steel-blue/30 bg-pale-blue-grey px-3.5 py-2.5 text-sm text-charcoal dark:border-sky-accent/30 dark:bg-dark-surface-2 dark:text-dark-text">
-              Creating an account to join <strong>{invite.workspaceName}</strong> as {invite.role}.
+              Creating an account to join{" "}
+              <strong>{invite.workspaceName}</strong> as {invite.role}.
             </div>
           )}
           {step !== "success" && (
@@ -639,8 +642,8 @@ function RegisterPageInner() {
                   What&apos;s this khata for?
                 </h1>
                 <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
-                  Free for your first 14 days, either way — pick a plan
-                  anytime from the Pricing page afterwards.
+                  Free for your first 14 days, either way pick a plan anytime
+                  from the Pricing page afterwards.
                 </p>
 
                 <div className="mt-8 space-y-3">
@@ -718,7 +721,7 @@ function RegisterPageInner() {
                   Set a password
                 </h1>
                 <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
-                  Last step — secure your account.
+                  Last step secure your account.
                 </p>
 
                 <form
