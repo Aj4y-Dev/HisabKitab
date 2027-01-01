@@ -20,7 +20,6 @@ function formatRs(amount: number) {
 function yearlySavingsPercent(plan: Plan): number | null {
   if (plan.priceMonthly <= 0 || plan.priceYearly < 0) return null;
   const fullYear = plan.priceMonthly * 12;
-  if (fullYear === 0) return null;
   const pct = Math.round(((fullYear - plan.priceYearly) / fullYear) * 100);
   return pct > 0 ? pct : null;
 }
@@ -46,7 +45,7 @@ function BillingToggle({
           layout
           transition={{ type: "spring", stiffness: 400, damping: 32 }}
           className="absolute top-1 bottom-1 w-[104px] rounded-full bg-marigold"
-          style={{ left: isYearly ? 104 : 4 }}
+          style={{ left: isYearly ? 108 : 4 }}
         />
         {(
           [
@@ -56,6 +55,7 @@ function BillingToggle({
         ).map(([value, label]) => (
           <button
             key={value}
+            type="button"
             role="tab"
             aria-selected={cycle === value}
             onClick={() => onChange(value)}
@@ -141,7 +141,7 @@ function Price({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
             Rs {formatRs(price)}
           </span>
           <span className="pb-0.5 text-[11px] text-muted-text dark:text-dark-muted">
-            /mo
+            {cycle === "yearly" ? "/mo, billed yearly" : "/mo"}
           </span>
         </motion.div>
       </AnimatePresence>
@@ -175,12 +175,12 @@ function PlanCTA({
 
   if (plan.priceMonthly < 0) {
     return (
-      <a
+      <Link
         href="/contact"
         className={`${base} border border-navy text-navy hover:bg-navy hover:text-white focus-visible:outline-navy dark:border-dark-border dark:text-dark-text dark:hover:bg-dark-surface-2`}
       >
         Contact Sales
-      </a>
+      </Link>
     );
   }
 
@@ -190,9 +190,10 @@ function PlanCTA({
       ? "border border-steel-blue text-steel-blue hover:bg-steel-blue hover:text-white focus-visible:outline-steel-blue dark:border-sky-accent dark:text-sky-accent dark:hover:bg-sky-accent dark:hover:text-dark-bg"
       : "bg-steel-blue text-white hover:bg-sky-accent focus-visible:outline-steel-blue";
 
+  const query = `plan=${plan.slug}&cycle=${cycle}`;
   const href = isLoggedIn
-    ? "/dashboard/settings/billing"
-    : `/register?plan=${plan.slug}&cycle=${cycle}`;
+    ? `/dashboard/settings/billing?${query}`
+    : `/register?${query}`;
   const label = isLoggedIn
     ? "Switch plan"
     : plan.type === "free"
@@ -318,7 +319,11 @@ function ComparisonTable({ plans }: { plans: Plan[] }) {
           {rows.map((row, i) => (
             <tr
               key={row.key}
-              className={i % 2 === 0 ? "" : "bg-pale-blue-grey/40 dark:bg-dark-surface/60"}
+              className={
+                i % 2 === 0
+                  ? ""
+                  : "bg-pale-blue-grey/40 dark:bg-dark-surface/60"
+              }
             >
               <td className="px-4 py-2.5 text-charcoal dark:text-dark-text">
                 {row.label}
@@ -344,19 +349,16 @@ export default function PricingPage() {
   const { accessToken } = useAuth();
   const isLoggedIn = !!accessToken;
 
-  const { data: plans, isLoading, isError } = usePlans();
+  const { data: plans, isLoading, isError, refetch } = usePlans();
   const { data: subscription } = useSubscriptionMeControllerMe({
     query: { enabled: isLoggedIn },
   });
   const currentPlanType =
-    (subscription as SubscriptionMe | undefined)?.plan.type ?? null;
+    (subscription as SubscriptionMe | undefined)?.plan?.type ?? null;
 
   const savingsLabel = useMemo(() => {
     if (!plans) return null;
-    const best = Math.max(
-      0,
-      ...plans.map((p) => yearlySavingsPercent(p) ?? 0),
-    );
+    const best = Math.max(0, ...plans.map((p) => yearlySavingsPercent(p) ?? 0));
     return best > 0 ? `Save up to ${best}% with yearly billing` : null;
   }, [plans]);
 
@@ -397,19 +399,38 @@ export default function PricingPage() {
         </div>
 
         {isLoading && (
-          <div className="mt-10 flex items-center justify-center gap-2 text-sm text-muted-text dark:text-dark-muted">
+          <div
+            role="status"
+            className="mt-10 flex items-center justify-center gap-2 text-sm text-muted-text dark:text-dark-muted"
+          >
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading plans…
           </div>
         )}
 
         {isError && (
-          <div className="mt-10 text-center text-sm font-medium text-red-600 dark:text-red-400">
-            Couldn&apos;t load plans. Try again shortly.
+          <div
+            role="alert"
+            className="mt-10 text-center text-sm font-medium text-red-600 dark:text-red-400"
+          >
+            Couldn&apos;t load plans.{" "}
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="underline"
+            >
+              Try again
+            </button>
           </div>
         )}
 
-        {plans && (
+        {plans && plans.length === 0 && (
+          <div className="mt-10 text-center text-sm text-muted-text dark:text-dark-muted">
+            No plans are available right now.
+          </div>
+        )}
+
+        {plans && plans.length > 0 && (
           <>
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {plans.map((plan, i) => (
@@ -430,8 +451,8 @@ export default function PricingPage() {
 
         <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[10px] text-muted-text dark:text-dark-muted">
           <Minus className="h-3 w-3" />
-          Prices in Nepali Rupees. All plans include multi-user data
-          isolation and daily backups.
+          Prices in Nepali Rupees. All plans include multi-user data isolation
+          and daily backups.
         </p>
       </div>
     </section>
