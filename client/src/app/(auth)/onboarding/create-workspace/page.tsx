@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Store, Users, Loader2 } from "lucide-react";
@@ -9,47 +9,94 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useBusinessControllerCreate } from "@/api/generated/businesses/businesses";
 import { useFamilyControllerCreate } from "@/api/generated/families/families";
+import { useAuth } from "@/lib/auth-context";
 import { useWorkspace } from "@/lib/workspace-context";
 
-type Choice = "business" | "family" | null;
+type WorkspaceType = "business" | "family";
+type TenantType = WorkspaceType | "both";
+
+const OPTIONS = [
+  {
+    type: "business" as const,
+    icon: Store,
+    label: "Business",
+    desc: "Shop management",
+    fieldLabel: "Business name",
+    placeholder: "Shrestha Kirana Pasal",
+    fallbackName: "My Business",
+    path: "b",
+  },
+  {
+    type: "family" as const,
+    icon: Users,
+    label: "Family",
+    desc: "Household finance",
+    fieldLabel: "Family name",
+    placeholder: "Shrestha Family",
+    fallbackName: "My Family",
+    path: "f",
+  },
+];
 
 /**
- * Shown when the account owns zero workspaces — the resolver at
- * /dashboard redirects here instead of into a workspace that doesn't
- * exist yet.
+ * Shown when the account owns zero workspaces. Asks only for what was chosen
+ * at registration; shows the picker if no choice is available.
  */
 export default function CreateWorkspacePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { setActiveWorkspace } = useWorkspace();
-  const [choice, setChoice] = useState<Choice>(null);
-  const [name, setName] = useState("");
+  const { user } = useAuth();
+  const intended = (
+    user as { intendedTenantType?: TenantType } | null | undefined
+  )?.intendedTenantType;
+
+  const [choice, setChoice] = useState<WorkspaceType | null>(null);
+  const [names, setNames] = useState({ business: "", family: "" });
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // Remembers what was created, so a retry doesn't create duplicates
+  const created = useRef<
+    Partial<Record<WorkspaceType, { id: string; name: string }>>
+  >({});
 
   const createBusiness = useBusinessControllerCreate();
   const createFamily = useFamilyControllerCreate();
-  const pending = createBusiness.isPending || createFamily.isPending;
 
-  async function handleCreate() {
+  const needed: WorkspaceType[] =
+    intended === "both"
+      ? ["business", "family"]
+      : intended
+        ? [intended]
+        : choice
+          ? [choice]
+          : [];
+  const fields = OPTIONS.filter((option) => needed.includes(option.type));
+
+  async function handleCreate(e: { preventDefault: () => void }) {
+    e.preventDefault();
     setError(null);
-    // Required-name check disabled for mock testing — falls back to a
-    // placeholder name client-side instead of blocking submission.
-    const effectiveName = name.trim() || (choice === "business" ? "My Business" : "My Family");
+    setSubmitting(true);
 
     try {
-      if (choice === "business") {
-        const business = await createBusiness.mutateAsync({ data: { name: effectiveName } });
-        await queryClient.invalidateQueries();
-        setActiveWorkspace({ type: "business", id: business.id, name: business.name });
-        router.push(`/dashboard/b/${business.id}`);
-      } else if (choice === "family") {
-        const family = await createFamily.mutateAsync({ data: { name: effectiveName } });
-        await queryClient.invalidateQueries();
-        setActiveWorkspace({ type: "family", id: family.id, name: family.name });
-        router.push(`/dashboard/f/${family.id}`);
+      for (const field of fields) {
+        if (created.current[field.type]) continue;
+        const name = names[field.type].trim() || field.fallbackName;
+        const create =
+          field.type === "business" ? createBusiness : createFamily;
+        created.current[field.type] = await create.mutateAsync({
+          data: { name },
+        });
       }
+
+      const first = fields[0];
+      const { id, name } = created.current[first.type]!;
+      await queryClient.invalidateQueries();
+      setActiveWorkspace({ type: first.type, id, name });
+      router.push(`/dashboard/${first.path}/${id}`);
     } catch {
       setError("Couldn't create your workspace. Try again.");
+      setSubmitting(false);
     }
   }
 
@@ -64,76 +111,102 @@ export default function CreateWorkspacePage() {
 
       <div className="w-full max-w-xl text-center">
         <h1 className="text-2xl font-semibold text-charcoal dark:text-dark-text">
-          Let&apos;s set up your first workspace
+          {intended === "both"
+            ? "Let's set up your workspaces"
+            : "Let's set up your first workspace"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground dark:text-dark-muted">
           A Business tracks shop inventory, sales, and credit. A Family tracks
-          household income, budgets, and savings. You can add more of either
-          later.
+          household income, budgets, and savings.
         </p>
       </div>
 
-      <div className="grid w-full max-w-xl gap-4 sm:grid-cols-2">
-        {(
-          [
-            { type: "business" as const, icon: Store, label: "Business", desc: "Shop management" },
-            { type: "family" as const, icon: Users, label: "Family", desc: "Household finance" },
-          ]
-        ).map((option) => (
-          <button
-            key={option.type}
-            onClick={() => setChoice(option.type)}
-            className={`flex flex-col items-center gap-2 rounded-xl border p-6 text-center transition-colors ${
-              choice === option.type
-                ? "border-steel-blue bg-white dark:border-sky-accent dark:bg-dark-surface"
-                : "border-border bg-white/60 hover:border-steel-blue/50 dark:border-dark-border dark:bg-dark-surface/60"
-            }`}
-          >
-            <option.icon
-              size={28}
-              className={
+      {!intended && (
+        <div className="grid w-full max-w-xl gap-4 sm:grid-cols-2">
+          {OPTIONS.map((option) => (
+            <button
+              key={option.type}
+              type="button"
+              aria-pressed={choice === option.type}
+              disabled={submitting}
+              onClick={() => setChoice(option.type)}
+              className={`flex flex-col items-center gap-2 rounded-xl border p-6 text-center transition-colors ${
                 choice === option.type
-                  ? "text-steel-blue dark:text-sky-accent"
-                  : "text-charcoal/60 dark:text-dark-muted"
-              }
-            />
-            <span className="font-semibold text-charcoal dark:text-dark-text">
-              {option.label}
-            </span>
-            <span className="text-xs text-muted-foreground dark:text-dark-muted">{option.desc}</span>
-          </button>
-        ))}
-      </div>
-
-      {choice && (
-        <Card className="w-full max-w-xl">
-          <CardContent className="flex flex-col gap-4 pt-6">
-            <div>
-              <label
-                htmlFor="workspace-name"
-                className="mb-1.5 block text-sm font-medium text-charcoal dark:text-dark-text"
-              >
-                {choice === "business" ? "Business name" : "Family name"}
-              </label>
-              <Input
-                id="workspace-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={choice === "business" ? "Shrestha Kirana Pasal" : "Shrestha Family"}
-                aria-invalid={!!error}
+                  ? "border-steel-blue bg-white dark:border-sky-accent dark:bg-dark-surface"
+                  : "border-border bg-white/60 hover:border-steel-blue/50 dark:border-dark-border dark:bg-dark-surface/60"
+              }`}
+            >
+              <option.icon
+                size={28}
+                className={
+                  choice === option.type
+                    ? "text-steel-blue dark:text-sky-accent"
+                    : "text-charcoal/60 dark:text-dark-muted"
+                }
               />
-              {error && <p className="mt-1.5 text-xs font-medium text-destructive">{error}</p>}
-            </div>
-            <Button onClick={handleCreate} disabled={pending} className="self-start">
-              {pending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                "Create workspace"
+              <span className="font-semibold text-charcoal dark:text-dark-text">
+                {option.label}
+              </span>
+              <span className="text-xs text-muted-foreground dark:text-dark-muted">
+                {option.desc}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {fields.length > 0 && (
+        <Card className="w-full max-w-xl">
+          <CardContent className="pt-6">
+            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+              {fields.map((field) => (
+                <div key={field.type}>
+                  <label
+                    htmlFor={`${field.type}-name`}
+                    className="mb-1.5 block text-sm font-medium text-charcoal dark:text-dark-text"
+                  >
+                    {field.fieldLabel}
+                  </label>
+                  <Input
+                    id={`${field.type}-name`}
+                    value={names[field.type]}
+                    onChange={(e) =>
+                      setNames((current) => ({
+                        ...current,
+                        [field.type]: e.target.value,
+                      }))
+                    }
+                    placeholder={field.placeholder}
+                  />
+                </div>
+              ))}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
+                  {error}
+                </p>
               )}
-            </Button>
+
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="self-start"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : fields.length > 1 ? (
+                  "Create workspaces"
+                ) : (
+                  "Create workspace"
+                )}
+              </Button>
+            </form>
           </CardContent>
         </Card>
       )}

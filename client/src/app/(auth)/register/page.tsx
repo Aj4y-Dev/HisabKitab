@@ -35,6 +35,7 @@ import {
   useAuthControllerChoosePlan,
   useAuthControllerSetPassword,
 } from "@/api/generated/auth/auth";
+import { ChoosePlanDtoTenantType } from "@/api/generated/models/choosePlanDtoTenantType";
 import {
   getErrorCode,
   getErrorFields,
@@ -59,9 +60,10 @@ const OTP_DURATION_SECONDS = 150; // 2:30
 
 type RegisterForm = { fullName: string; email: string; phone: string };
 type PasswordForm = { password: string; confirmPassword: string };
-type TenantType = "business" | "family";
 
-const TENANT_TYPES: { id: TenantType; name: string; tagline: string }[] = [
+type TenantOption<T extends string> = { id: T; name: string; tagline: string };
+
+const ALL_TENANT_TYPES: TenantOption<"business" | "family" | "both">[] = [
   {
     id: "business",
     name: "Business",
@@ -72,7 +74,19 @@ const TENANT_TYPES: { id: TenantType; name: string; tagline: string }[] = [
     name: "Family",
     tagline: "Keep a shared household or personal ledger",
   },
+  {
+    id: "both",
+    name: "Both",
+    tagline: "Manage your business and your household in one account",
+  },
 ];
+
+// Only offer what the backend accepts. "Both" appears automatically once the
+// generated API types include it.
+const TENANT_TYPES = ALL_TENANT_TYPES.filter(
+  (type): type is TenantOption<ChoosePlanDtoTenantType> =>
+    (Object.values(ChoosePlanDtoTenantType) as string[]).includes(type.id),
+);
 
 function formatTime(totalSeconds: number) {
   const m = Math.floor(totalSeconds / 60);
@@ -98,9 +112,8 @@ function RegisterPageInner() {
 
   // Arrived via /invite/[token]'s "Create an account" link
   // (?invite=<token>) — carried through every step as plain component
-  // state (this is a single page, so it never has to survive a
-  // navigation), then used at the very end to accept the invite instead
-  // of sending the new account into "create your first workspace".
+  // state, then used at the very end to accept the invite instead of
+  // sending the new account into "create your first workspace".
   const [inviteToken] = useState(() => searchParams.get("invite"));
   const { data: invite } = useInvite(inviteToken ?? "");
   const acceptInviteMutation = useAcceptInvite(inviteToken ?? "");
@@ -133,7 +146,7 @@ function RegisterPageInner() {
   );
 
   const [selectedTenantType, setSelectedTenantType] =
-    useState<TenantType | null>(null);
+    useState<ChoosePlanDtoTenantType | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
 
   const [passwordForm, setPasswordForm] = useState<PasswordForm>({
@@ -197,8 +210,7 @@ function RegisterPageInner() {
 
   // ---- Step 1: Register ----
   // Client-side format/required checks disabled for now so the mock flow
-  // can be clicked through with placeholder input — the mock backend
-  // accepts whatever's submitted regardless.
+  // can be clicked through with placeholder input.
   function validateRegister() {
     setRegisterErrors({});
     return true;
@@ -256,7 +268,6 @@ function RegisterPageInner() {
     }
   }
 
-  // Calls the real resend endpoint backed by AuthService.resendCode().
   // ResendOtpDto only takes `identifier` (email or phone) — we use the
   // email collected in step 1 since that's what's shown to the user.
   async function handleResendOtp() {
@@ -271,9 +282,7 @@ function RegisterPageInner() {
       setOtp("");
       startCountdown();
     } catch (err) {
-      // Surfaces backend messages as-is, e.g. "Current OTP is still
-      // valid. Please wait before requesting another." or
-      // "Account is already verified."
+      // Surfaces backend messages as-is
       setOtpError(getErrorMessage(err, "Couldn't resend the code. Try again."));
     } finally {
       setResending(false);
@@ -331,11 +340,9 @@ function RegisterPageInner() {
 
       setStep("success");
 
-      // An invite can expire (or get accepted/revoked elsewhere) in the
-      // minute or two it takes to click through registration — re-attempt
-      // acceptance fresh here rather than trusting the state fetched when
-      // the page first loaded, and fall back to normal onboarding if it
-      // no longer goes through instead of stranding the new account.
+      // An invite can expire (or get accepted/revoked elsewhere) while
+      // registering — re-attempt acceptance here, and fall back to normal
+      // onboarding if it no longer goes through.
       if (inviteToken) {
         try {
           const result = await acceptInviteMutation.mutateAsync();
@@ -359,8 +366,9 @@ function RegisterPageInner() {
         }
       }
 
+      // Client-side navigation keeps the user stored by setUser
       setTimeout(() => {
-        window.location.href = "/onboarding/create-workspace";
+        router.push("/onboarding/create-workspace");
       }, 1200);
     } catch (err) {
       setFormError(
@@ -642,8 +650,8 @@ function RegisterPageInner() {
                   What&apos;s this khata for?
                 </h1>
                 <p className="mt-1.5 text-sm text-muted-text dark:text-dark-muted">
-                  Free for your first 14 days, either way pick a plan anytime
-                  from the Pricing page afterwards.
+                  Free for your first 14 days, whichever you choose. Pick a plan
+                  anytime from the Pricing page afterwards.
                 </p>
 
                 <div className="mt-8 space-y-3">
@@ -651,6 +659,7 @@ function RegisterPageInner() {
                     <button
                       key={type.id}
                       type="button"
+                      aria-pressed={selectedTenantType === type.id}
                       onClick={() => {
                         setSelectedTenantType(type.id);
                         setPlanError(null);
